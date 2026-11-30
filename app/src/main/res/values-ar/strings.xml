@@ -161,8 +161,6 @@
         <item quantity="many">%1$d كاميرا على هذا المسار</item>
         <item quantity="other">%1$d كاميرا على هذا المسار</item>
     </plurals>
-    <string name="settings_read_all_reviews">زر «قراءة كل المراجعات»</string>
-    <string name="settings_read_all_reviews_hint">يضيف زر «قراءة كل المراجعات» الذي يفتح صفحة مراجعات Google الكاملة داخل التطبيق مع كل المراجعات. إيقافه = قائمة مراجعات Vela الخاصة فقط.</string>
     <string name="settings_buildings_3d">المباني ثلاثية الأبعاد</string>
     <string name="settings_buildings_3d_hint">مبانٍ بارزة عند التقريب الشديد حين تكون الخريطة مائلة. قد يجعل إيقاف هذا الخيار التحريك أكثر سلاسة على الهواتف القديمة.</string>
     <string name="settings_building_overlay">ملء المباني الناقصة</string>
@@ -181,8 +179,6 @@
     <string name="settings_texture_render_auto_hint">فُعِّل تلقائياً على %1$s بعد أن تسبّبت الخريطة في تعطل التطبيق عند بدء التشغيل مرتين. إذا عملت الخريطة والخيار معطّل فاتركه معطّلاً: فهو أبطأ وقد يجعل الخريطة تتقطع أثناء القيادة. يتطلب إعادة تشغيل التطبيق ليسري.</string>
     <string name="settings_show_reviews">عرض المراجعات</string>
     <string name="settings_show_reviews_hint">إيقاف = لا تعرض صفحات الأماكن أي مراجعات، ولا يجلبها Vela أبداً.</string>
-    <string name="settings_load_photos">تحميل الصور</string>
-    <string name="settings_load_photos_hint">إيقاف = لا تعرض صفحات الأماكن أي صور، ولا يُنزَّل شيء لها. يوفّر البيانات.</string>
     <string name="settings_hide_adult">إخفاء فئات البالغين</string>
     <string name="settings_hide_adult_hint">تشغيل = إخفاء البارات والنوادي والكازينوهات ومتاجر المشروبات وغيرها من أماكن البالغين والسهر من البحث ومن الخريطة.</string>
     <string name="settings_hide_external_links">إخفاء المواقع والروابط الخارجية</string>
@@ -375,7 +371,6 @@
     <string name="nav_stops_remove_action">إزالة</string>
     <string name="nav_stop_offer_remove">إزالة المحطة</string>
     <string name="settings_google_session">جلسة Google</string>
-    <string name="settings_block_google_telemetry">حظر قياسات صفحات Google عن بُعد</string>
     <string name="settings_google_usage">الطلبات إلى Google</string>
     <string name="settings_google_usage_hint">تُحتسب على هذا الهاتف ولا تُرسل إلى أي مكان. لا تشمل بلاط الخريطة لحركة المرور المباشرة وبعض صور الأقمار الصناعية.</string>
     <string name="google_usage_kind_page_resources">ما تحمّله صفحات Google (صور، سكربتات، تسجيل)</string>
@@ -385,7 +380,6 @@
     <string name="google_usage_kind_search">البحث وطلبات الأماكن</string>
     <string name="google_usage_kind_nearby">الأماكن حول الخريطة</string>
     <string name="google_usage_kind_details">تفاصيل المكان</string>
-    <string name="google_usage_kind_photos">الصور</string>
     <string name="google_usage_kind_reviews">المراجعات</string>
     <string name="google_usage_kind_images">الصور</string>
     <string name="google_usage_kind_directions">الاتجاهات وحركة المرور</string>
@@ -395,7 +389,6 @@
     <string name="google_usage_kind_lists">القوائم المشتركة</string>
     <string name="google_usage_kind_page">صفحات Google (%1$s)</string>
     <string name="google_usage_kind_other">أخرى</string>
-    <string name="settings_block_google_telemetry_hint">تُبلّغ صفحات Google عن نفسها: نبضات تسجيل واستدعاءات خلفية من شريط الحساب. لا شيء مما يعرضه Vela يحتاج إليها. تُرسل افتراضياً لأن المتصفح الذي لا يرسلها يبدو أقل شبهاً بالبشر في نظر Google، وهذا جزء مما يحدد ما إذا كانت جلستك ستحصل على العرض المحدود. شغّل هذا الخيار للرد عليها على الهاتف بدلاً من ذلك.</string>
     <string name="settings_google_session_limited">تمنح Google هذا الهاتف حالياً عرضاً محدوداً: صور أقل في كل صفحة، وغياب أوقات الذروة في بعض الأماكن، و«مزيد من المراجعات» لا يحمّل شيئاً. يزول ذلك عادةً من تلقاء نفسه بعد فترة. والجلسة الجديدة تبدأ محدودة أيضاً، لذا نادراً ما يفيد بدء جلسة جديدة.</string>
     <string name="place_limited_view">تعرض Google عرضاً محدوداً الآن، لذا قد تغيب أوقات الذروة ومزيد من المراجعات هنا.</string>
     <string name="settings_google_session_hint">تتذكّر Google هذا الهاتف عبر ملف تعريف ارتباط، فيمكن ربط ما يبحث عنه Vela طوال بقائه، دون أي اسم أو حساب. بدء جلسة جديدة يحدّ من ذلك. والجلسة الجديدة تحصل على عرض أقصر من Google لفترة (مراجعات أقل، وغياب أوقات الذروة في بعض الأماكن).</string>
@@ -509,8 +502,6 @@
     <string name="settings_voice_row_downloaded">تم التنزيل · %1$s · %2$s · %3$s ميغابايت</string>
     <string name="settings_voice_row_use">استخدام</string>
     <string name="settings_voice_row_remove">إزالة %1$s</string>
-    <string name="place_photo_number">الصورة %1$d</string>
-    <string name="place_photo_category_all">الكل</string>
     <string name="place_saved">محفوظ</string>
     <string name="place_save">حفظ</string>
     <string name="place_more_options">خيارات إضافية</string>
@@ -534,7 +525,6 @@
     <string name="place_also_at_location">في هذا الموقع أيضاً</string>
     <string name="place_open">مفتوح</string>
     <string name="place_people_also_search">يبحث الناس أيضاً عن</string>
-    <string name="place_photo_caption">صورة · %1$s</string>
     <string name="place_change_start">تغيير نقطة البداية</string>
     <string name="place_move_stop_up">نقل المحطة لأعلى</string>
     <string name="place_move_stop_down">نقل المحطة لأسفل</string>
@@ -578,11 +568,9 @@
     <string name="place_hide_steps">إخفاء الخطوات</string>
     <string name="place_show_steps">عرض الخطوات</string>
     <string name="place_walk">مشي</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">البحث في المراجعات</string>
     <string name="place_sort_reviews">ترتيب المراجعات</string>
     <string name="place_tab_reviews">المراجعات</string>
-    <string name="place_tab_menu">القائمة</string>
     <string name="place_tab_about">نبذة</string>
     <string name="place_sort_relevant">الأكثر صلة</string>
     <string name="place_sort_newest">الأحدث</string>
@@ -596,7 +584,6 @@
         <item quantity="many">%1$d مراجعة</item>
         <item quantity="other">%1$d مراجعة</item>
     </plurals>
-    <string name="place_more_photos">مزيد من الصور</string>
     <string name="place_more_reviews">مزيد من المراجعات</string>
     <string name="place_reviews_limited">تعرض Google قائمة مراجعات أقصر الآن.</string>
     <string name="place_reviews_so_far">المراجعات · %1$d حتى الآن</string>

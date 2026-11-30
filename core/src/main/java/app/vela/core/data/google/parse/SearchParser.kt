@@ -229,7 +229,6 @@ object SearchParser {
             // the hours from [118] first too - status and table then describe the same schedule.
             hours = parseHours(entry, paths, prefer118 = rich == null && s118 != null),
             departments = parseDepartments(entry, paths, name),
-            photoUrls = parsePhotos(entry, paths),
             featuredReview = field("featuredReview").str()
                 ?.trim()?.trim('"', '“', '”')?.ifBlank { null },
             svPanoId = sv?.first,
@@ -290,11 +289,10 @@ object SearchParser {
      *  The keyless OkHttp search **strips `[84]`** (bot-degraded, TLS-fingerprint),
      *  and a bare-name search returns a 20-result list trimmed of it too — so this
      *  stays null on a plain keyless response and the UI section just doesn't show.
-     *  It's populated by fetching through a real Chromium WebView with a *specific*
-     *  query (name + address), which comes back as the single focused result that
-     *  keeps `[84]` (corrected 2026-06-19 — the earlier "login-gated" read was wrong;
-     *  it's the same bot-degradation as photos/transit). See
-     *  [app.vela.web.WebPopularTimesFetcher] and [PopularTimesParser]. */
+     *  It's populated by the place-details fetch with a *specific* query (name +
+     *  address), which comes back as the single focused result that keeps `[84]`
+     *  (corrected 2026-06-19 — the earlier "login-gated" read was wrong; it's a
+     *  bot-degradation). See [PopularTimesParser]. */
     internal fun parsePopularTimes(entry: JsonElement, paths: Map<String, List<Int>>): PopularTimes? {
         val days = entry.atPath(pathOf(paths, "popularTimes")).at(0).arr() ?: return null
         val parsed = days.mapNotNull { d ->
@@ -319,7 +317,6 @@ object SearchParser {
                 postedEpochSec = (u.at(2, 0) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull(),
                 url = u.at(4, 1).str()?.takeIf { it.startsWith("http") },
                 linkLabel = u.at(4, 2).str(),
-                imageUrl = u.at(5, 0, 0).str()?.takeIf { it.contains("googleusercontent") },
             )
         }?.sortedByDescending { it.postedEpochSec ?: 0 }?.take(10).orEmpty()
 
@@ -330,24 +327,6 @@ object SearchParser {
             val items = s.at(2).arr()?.mapNotNull { it.at(1).str()?.ifBlank { null } }.orEmpty()
             if (items.isEmpty()) null else AboutSection(title, items)
         }
-    }
-
-    /** Business photos. Google **gutted the keyless preview** (2026-06: the old ~10-photo
-     *  `[105]` block is gone). An ordinary business now exposes a SINGLE hero photo at the
-     *  calibrated `photos` block (`[1][72][0]`, URL leaf `[6][0]`) — and serves it
-     *  **duplicated**, so we de-dup. Big/landmark places additionally carry a small
-     *  "gallery preview" at `[1][204][0]` (URL leaf `[1][2][0][0]`); we fold those in where
-     *  present. The full gallery (~30+) is **login-gated** now (see [PhotosParser]) — this is
-     *  the most photos available keyless. De-dup by the re-sized URL so the hero never repeats. */
-    private fun parsePhotos(entry: JsonElement, paths: Map<String, List<Int>>): List<String> {
-        val urls = LinkedHashSet<String>()
-        fun add(u: String?) {
-            if (u != null && u.contains("googleusercontent"))
-                urls += u.replace(Regex("=w\\d+-h\\d+.*$"), "=w500-h350")
-        }
-        entry.atPath(pathOf(paths, "photos")).arr()?.forEach { add(it.at(6, 0).str()) }
-        entry.at(1, 204, 0).arr()?.forEach { add(it.at(1, 2, 0, 0).str()) }
-        return urls.take(12)
     }
 
     /** Drop a leading business-name from a formatted address ("Safeway, 1451 W Covell Blvd" to "1451 ...").

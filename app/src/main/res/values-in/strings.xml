@@ -151,8 +151,6 @@
     <plurals name="dir_cameras_on_route">
         <item quantity="other">%1$d kamera di rute ini</item>
     </plurals>
-    <string name="settings_read_all_reviews">Tombol “Baca semua ulasan”</string>
-    <string name="settings_read_all_reviews_hint">Menambahkan tombol “Baca semua ulasan” yang membuka halaman ulasan lengkap Google di dalam aplikasi, dengan semua ulasan. Nonaktif = Hanya daftar ulasan milik Vela.</string>
     <string name="settings_buildings_3d">Gedung 3D</string>
     <string name="settings_buildings_3d_hint">Gedung yang menjulang pada perbesaran jarak dekat saat peta dimiringkan. Menonaktifkan ini dapat membuat pergerakan peta lebih mulus di ponsel yang lebih lama.</string>
     <string name="settings_building_overlay">Isi gedung yang hilang</string>
@@ -171,8 +169,6 @@
     <string name="settings_texture_render_auto_hint">Diaktifkan secara otomatis pada %1$s setelah peta mengalami macet saat memulai aplikasi sebanyak dua kali. Jika peta berfungsi dengan opsi ini nonaktif, biarkan nonaktif: opsi ini lebih lambat dan dapat membuat peta tersendat saat berkendara. Memerlukan mulai ulang aplikasi agar diterapkan.</string>
     <string name="settings_show_reviews">Tampilkan ulasan</string>
     <string name="settings_show_reviews_hint">Nonaktif = halaman tempat tidak menampilkan ulasan, dan Vela tidak pernah mengambilnya.</string>
-    <string name="settings_load_photos">Muat foto</string>
-    <string name="settings_load_photos_hint">Nonaktif = halaman tempat tidak menampilkan foto, dan tidak ada yang diunduh untuk itu. Menghemat data.</string>
     <string name="settings_hide_adult">Sembunyikan kategori dewasa</string>
     <string name="settings_hide_adult_hint">Aktif = menyembunyikan bar, klub, kasino, toko minuman keras, dan tempat dewasa/kehidupan malam lainnya dari penelusuran dan peta.</string>
     <string name="settings_hide_external_links">Sembunyikan situs web &amp; tautan eksternal</string>
@@ -350,7 +346,6 @@
     <string name="nav_stops_remove_action">Hapus</string>
     <string name="nav_stop_offer_remove">Hapus perhentian</string>
     <string name="settings_google_session">Sesi Google</string>
-    <string name="settings_block_google_telemetry">Blokir telemetri halaman Google</string>
     <string name="settings_google_usage">Permintaan ke Google</string>
     <string name="settings_google_usage_hint">Dihitung di ponsel ini dan tidak pernah dikirim ke mana pun. Potongan peta untuk lalu lintas langsung dan beberapa citra satelit tidak disertakan.</string>
     <string name="google_usage_kind_page_resources">Apa yang dimuat halaman Google (gambar, skrip, pencatatan log)</string>
@@ -360,7 +355,6 @@
     <string name="google_usage_kind_search">Penelusuran dan pencarian tempat</string>
     <string name="google_usage_kind_nearby">Tempat di sekitar peta</string>
     <string name="google_usage_kind_details">Detail tempat</string>
-    <string name="google_usage_kind_photos">Foto</string>
     <string name="google_usage_kind_reviews">Ulasan</string>
     <string name="google_usage_kind_images">Gambar</string>
     <string name="google_usage_kind_directions">Petunjuk arah dan lalu lintas</string>
@@ -370,7 +364,6 @@
     <string name="google_usage_kind_lists">Daftar bersama</string>
     <string name="google_usage_kind_page">Halaman Google (%1$s)</string>
     <string name="google_usage_kind_other">Lainnya</string>
-    <string name="settings_block_google_telemetry_hint">Halaman Google melaporkan dirinya sendiri: mencatat ping dan panggilan latar belakang bar akun. Tidak ada yang ditampilkan Vela yang memerlukannya. Panggilan ini dikirim secara default karena browser yang tidak pernah mengirimkannya akan terlihat kurang seperti manusia bagi Google, dan itu adalah bagian dari penentu apakah sesi Anda mendapatkan tampilan terbatas. Aktifkan ini untuk menjawabnya langsung di ponsel.</string>
     <string name="settings_google_session_limited">Saat ini Google memberikan tampilan terbatas pada ponsel ini: lebih sedikit foto per halaman, tidak ada waktu populer di beberapa tempat, dan Baca ulasan selengkapnya tidak memuat apa pun. Biasanya pembatasan ini akan pulih sendiri setelah beberapa waktu. Sesi baru juga dimulai dengan tampilan terbatas, jadi memulai sesi baru jarang membantu.</string>
     <string name="place_limited_view">Google sedang menampilkan tampilan terbatas saat ini, sehingga waktu populer dan ulasan tambahan mungkin tidak tersedia di sini.</string>
     <string name="settings_google_session_hint">Google mengenali ponsel ini melalui cookie, sehingga apa yang dicari Vela selama sesi berlangsung dapat dihubungkan bersama tanpa nama atau akun apa pun. Memulai sesi baru akan membatasi hal tersebut. Sesi baru akan mendapatkan tampilan yang lebih ringkas dari Google untuk sementara waktu (lebih sedikit ulasan, waktu populer hilang di beberapa tempat).</string>
@@ -484,8 +477,6 @@
     <string name="settings_voice_row_downloaded">Diunduh · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Gunakan</string>
     <string name="settings_voice_row_remove">Hapus %1$s</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Semua</string>
     <string name="place_saved">Tersimpan</string>
     <string name="place_save">Simpan</string>
     <string name="place_more_options">Opsi lainnya</string>
@@ -509,7 +500,6 @@
     <string name="place_also_at_location">Juga di lokasi ini</string>
     <string name="place_open">Buka</string>
     <string name="place_people_also_search">Orang juga menelusuri</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Ubah titik awal</string>
     <string name="place_move_stop_up">Pindahkan perhentian ke atas</string>
     <string name="place_move_stop_down">Pindahkan perhentian ke bawah</string>
@@ -553,11 +543,9 @@
     <string name="place_hide_steps">Sembunyikan langkah</string>
     <string name="place_show_steps">Tampilkan langkah</string>
     <string name="place_walk">Jalan kaki</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Telusuri ulasan</string>
     <string name="place_sort_reviews">Urutkan ulasan</string>
     <string name="place_tab_reviews">Ulasan</string>
-    <string name="place_tab_menu">Menu</string>
     <string name="place_tab_about">Tentang</string>
     <string name="place_sort_relevant">Paling relevan</string>
     <string name="place_sort_newest">Terbaru</string>
@@ -566,7 +554,6 @@
     <plurals name="place_review_count">
         <item quantity="other">%1$d ulasan</item>
     </plurals>
-    <string name="place_more_photos">Foto lainnya</string>
     <string name="place_more_reviews">Ulasan lainnya</string>
     <string name="place_reviews_limited">Google sedang menampilkan daftar ulasan yang lebih singkat saat ini.</string>
     <string name="place_reviews_so_far">Ulasan · %1$d sejauh ini</string>
@@ -1359,15 +1346,8 @@
     <string name="place_traffic_not_loaded">Waktu tempuh tanpa data lalu lintas langsung.</string>
     <string name="place_show_traffic">Tampilkan lalu lintas</string>
     <string name="place_tab_overview">Ringkasan</string>
-    <string name="place_all_reviews_short">Semua ulasan</string>
-    <string name="place_tab_photos">Foto</string>
-    <string name="place_photos_all">Semua</string>
-    <string name="settings_photos_on_tap">Muat foto hanya saat saya mengetuk</string>
-    <string name="settings_photos_on_tap_hint">Halaman tempat menampilkan tombol Tampilkan foto alih-alih langsung memuat fotonya. Mengurangi satu permintaan ke Google untuk setiap tempat.</string>
     <string name="settings_details_retry">Tunggu data jam ramai</string>
     <string name="settings_details_retry_hint">Google sering tidak menyertakan data jam ramai dalam respons pertama, sehingga Vela mengirim hingga dua permintaan tambahan. Jika nonaktif, hanya satu permintaan dikirim untuk setiap tempat, dan data jam ramai mungkin tidak tersedia.</string>
-    <string name="place_show_photos">Tampilkan foto</string>
-    <string name="place_no_photos">Belum ada foto</string>
     <string name="place_all_n_reviews_open">Semua %1$d ulasan</string>
     <string name="place_updates">Pembaruan</string>
     <string name="place_updates_all">Tampilkan semua %1$d pembaruan</string>

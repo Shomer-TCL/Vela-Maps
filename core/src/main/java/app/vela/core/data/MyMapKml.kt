@@ -101,9 +101,6 @@ object MyMapKml {
                     val name = tag(body, NAME).orEmpty()
                     val rawNote = tag(body, DESCRIPTION)
                     val note = rawNote?.let(::plainText)?.ifBlank { null }
-                    // Photos: Google lists them in gx_media_links, and as <img> tags in the description.
-                    val photos = (MEDIA.find(body)?.groupValues?.get(1)?.let(::cdata)?.trim()?.split(SPACES).orEmpty() +
-                        IMG.findAll(rawNote.orEmpty()).map { it.groupValues[1] }).filter { it.startsWith("http") }.distinct().take(12)
                     val styleId = tag(body, STYLE_URL)?.removePrefix("#")
                     val style = styleId?.let { styles[it] }
                     val iconId = styleId?.let { ICON_STYLE.find(it) }
@@ -115,7 +112,7 @@ object MyMapKml {
                             places += Place(
                                 id = "mymap:" + (mid + "|" + name + "|" + c.lat + "," + c.lng).hashCode().toString(16),
                                 name = name.ifBlank { layer ?: title }, location = c, category = layer.takeIf { layered }, savedNote = note,
-                                pinColor = style?.icon, mapLayer = layer, photoUrls = photos, pinIconUrl = iconUrl,
+                                pinColor = style?.icon, mapLayer = layer, pinIconUrl = iconUrl,
                             )
                         }
                     }
@@ -151,9 +148,6 @@ object MyMapKml {
     private val POINT = Regex("<Point>.*?<coordinates>(.*?)</coordinates>.*?</Point>", RegexOption.DOT_MATCHES_ALL)
     private val LINE = Regex("<LineString>.*?<coordinates>(.*?)</coordinates>.*?</LineString>", RegexOption.DOT_MATCHES_ALL)
     private val POLYGON = Regex("<Polygon>.*?<outerBoundaryIs>.*?<coordinates>(.*?)</coordinates>.*?</outerBoundaryIs>.*?</Polygon>", RegexOption.DOT_MATCHES_ALL)
-
-    private val MEDIA = Regex("<Data name=\"gx_media_links\">\\s*<value>(.*?)</value>", RegexOption.DOT_MATCHES_ALL)
-    private val IMG = Regex("<img[^>]*\\ssrc=\"([^\"]+)\"", RegexOption.IGNORE_CASE)
 
     // Every pattern is built once, here, never inside parse: a map holds up to MAX_PLACES
     // placemarks, and a pattern built per placemark is thousands of compilations for one import.

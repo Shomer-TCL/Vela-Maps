@@ -5,9 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 
 /**
  * Whether place pages show reviews at all. OFF means the sheet renders no review
- * section and the app never fetches reviews for a selected place (no hidden
- * WebView scrape, no review traffic). Same process-wide reactive holder shape as
- * [LiveReviews] / [Traffic], persisted in vela_settings.
+ * section and the app never fetches reviews for a selected place (no review
+ * traffic). Same process-wide reactive holder shape as [Traffic], persisted in
+ * vela_settings.
  */
 object ShowReviews {
     val on = mutableStateOf(true)
@@ -26,30 +26,8 @@ object ShowReviews {
 }
 
 /**
- * Whether place pages load photos. OFF means no hero strip, no gallery, and no
- * photo fetch at all (the WebView gallery scrape is the heaviest per-place
- * request, so this is also the data-saver switch).
- */
-object LoadPhotos {
-    val on = mutableStateOf(true)
-
-    fun init(context: Context) {
-        on.value = prefs(context).getBoolean(KEY, true)
-    }
-
-    fun set(context: Context, value: Boolean) {
-        on.value = value
-        prefs(context).edit().putBoolean(KEY, value).apply()
-    }
-
-    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-    private const val KEY = "load_photos"
-}
-
-/**
  * Whether viewed places are cached for offline use. ON (default): every successful
- * online detail + review load is written to disk (tiny JSON), photos are prefetched
- * into Coil's disk cache, and opening a cached place with no network serves the
+ * online detail + review load is written to disk (tiny JSON), and opening a cached place with no network serves the
  * stored copy instead of an empty sheet. Text menus are not parsed anywhere yet,
  * so there is nothing of them to cache.
  */
@@ -74,7 +52,7 @@ object OfflinePlaces {
  * gambling, …) from search results and the ambient map. OFF by default (everything shown); ON drops
  * those places at the data-source seam via [app.vela.core.data.CategoryFilter]. Matches on Google's
  * free-text CATEGORY only, never the name, so a place categorized "Restaurant" is always kept. Same
- * process-wide reactive holder shape as [ShowReviews] / [LoadPhotos], persisted in vela_settings.
+ * process-wide reactive holder shape as [ShowReviews], persisted in vela_settings.
  */
 object HideAdult {
     val on = mutableStateOf(false)
@@ -99,7 +77,7 @@ object HideAdult {
  * the Street View pano (opens Google externally), and the Book online / Reserve / Order online action.
  * OFF by default (everything shown); ON suppresses those so no place-detail control opens an arbitrary
  * site. Internal actions (dial, directions, share a `geo:` pin) are unaffected. Same process-wide
- * reactive holder shape as [ShowReviews] / [LoadPhotos], persisted in vela_settings.
+ * reactive holder shape as [ShowReviews], persisted in vela_settings.
  */
 object HideExternalLinks {
     val on = mutableStateOf(false)
@@ -150,23 +128,6 @@ object RouteTrafficOnTap {
 
     private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private const val KEY = "route_traffic_on_tap"
-}
-
-/** Place photos load only when the user taps Show photos (pref `photos_on_tap`, off). */
-object PhotosOnTap {
-    val on = mutableStateOf(false)
-
-    fun init(context: Context) {
-        on.value = prefs(context).getBoolean(KEY, false)
-    }
-
-    fun set(context: Context, value: Boolean) {
-        on.value = value
-        prefs(context).edit().putBoolean(KEY, value).apply()
-    }
-
-    private fun prefs(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-    private const val KEY = "photos_on_tap"
 }
 
 /** Retry a place's details while popular times are missing (pref `details_retry`, on). Off = one request. */

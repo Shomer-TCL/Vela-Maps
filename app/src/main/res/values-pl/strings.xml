@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Cieniuje drogi według korków podczas przeglądania. Nawigacja i tak koloruje trasę według ruchu.</string>
     <string name="settings_transit_layer">Wyróżnij linie transportu</string>
     <string name="settings_transit_layer_hint">Rysuje na mapie linie kolejowe i metra – każdą w przypisanym jej kolorze, o ile jest on określony w otwartych danych transportowych.</string>
-    <string name="settings_read_all_reviews">Przycisk „Czytaj wszystkie opinie”</string>
-    <string name="settings_read_all_reviews_hint">Dodaje przycisk otwierający pełną stronę opinii Google w aplikacji ze wszystkimi opiniami. Wył. = tylko lista Veli.</string>
     <string name="settings_buildings_3d">Budynki 3D</string>
     <string name="settings_buildings_3d_hint">Wypukłe budynki przy dużym zbliżeniu gdy mapa jest pochylona. Wyłączenie może wygładzić przesuwanie na starszych telefonach.</string>
     <string name="settings_show_reviews">Pokazuj recenzje</string>
     <string name="settings_show_reviews_hint">Wył. = strony miejsc nie pokazują recenzji i Vela nigdy ich nie pobiera.</string>
-    <string name="settings_load_photos">Wczytuj zdjęcia</string>
-    <string name="settings_load_photos_hint">Wył. = strony miejsc nie pokazują zdjęć i nic nie jest pobierane. Oszczędza dane.</string>
     <string name="settings_hide_adult">Ukryj kategorie dla dorosłych</string>
     <string name="settings_hide_adult_hint">Wł. = ukrywa bary, kluby, kasyna, sklepy monopolowe i inne miejsca dla dorosłych / nocnego życia z wyników i mapy.</string>
     <string name="settings_hide_external_links">Ukryj stronę WWW i linki zewnętrzne</string>
@@ -176,8 +172,6 @@
     <string name="settings_voice_row_downloaded">Pobrano · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Użyj</string>
     <string name="settings_voice_row_remove">Usuń %1$s</string>
-    <string name="place_photo_number">Zdjęcie %1$d</string>
-    <string name="place_photo_category_all">Wszystkie</string>
     <string name="place_saved">Zapisano</string>
     <string name="place_save">Zapisz</string>
     <string name="place_more_options">Więcej opcji</string>
@@ -218,7 +212,6 @@
     <string name="place_also_at_location">Również w tej lokalizacji</string>
     <string name="place_open">Otwarte</string>
     <string name="place_people_also_search">Inni szukają też</string>
-    <string name="place_photo_caption">Zdjęcie · %1$s</string>
     <string name="place_change_start">Zmień punkt początkowy</string>
     <string name="place_move_stop_up">Przesuń przystanek w górę</string>
     <string name="place_move_stop_down">Przesuń przystanek w dół</string>
@@ -261,7 +254,6 @@
     <string name="place_hide_steps">Ukryj etapy</string>
     <string name="place_show_steps">Pokaż etapy</string>
     <string name="place_walk">Pieszo</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Szukaj w opiniach</string>
     <string name="place_sort_reviews">Sortuj opinie</string>
     <plurals name="place_review_count">
@@ -271,7 +263,6 @@
         <item quantity="many">%1$d opinii</item>
         <item quantity="other">%1$d opinii</item>
     </plurals>
-    <string name="place_more_photos">Więcej zdjęć</string>
     <string name="place_more_reviews">Więcej opinii</string>
     <string name="place_reviews_limited">Google pokazuje teraz krótszą listę opinii.</string>
     <string name="place_reviews_so_far">Opinie · %1$d jak dotąd</string>
@@ -870,8 +861,6 @@
     <string name="nav_stops_remove_action">Usuń</string>
     <string name="nav_stop_offer_remove">Usuń przystanek</string>
     <string name="settings_google_session">Sesja Google</string>
-    <string name="settings_block_google_telemetry">Blokuj telemetrię stron Google</string>
-    <string name="settings_block_google_telemetry_hint">Strony Google raportują same o sobie: pingi logujące i zapytania w tle z paska konta. Nic co pokazuje Vela ich nie potrzebuje. Domyślnie są wysyłane bo przeglądarka która nigdy ich nie wysyła mniej przypomina dla Google człowieka a to po części decyduje czy twoja sesja dostanie ograniczony widok. Włącz to aby zamiast tego odpowiadać na nie na telefonie.</string>
     <string name="settings_google_session_limited">Google daje teraz temu telefonowi ograniczony widok: mniej zdjęć na stronę, brak popularnych godzin przy niektórych miejscach, a Więcej opinii nic nie wczytuje. Zwykle mija to samo po jakimś czasie. Zupełnie nowa sesja też zaczyna od ograniczonego widoku więc rozpoczęcie nowej rzadko pomaga.</string>
     <string name="place_limited_view">Google pokazuje teraz ograniczony widok, więc może tu brakować popularnych godzin i dalszych opinii.</string>
     <string name="settings_google_session_hint">Google rozpoznaje ten telefon po pliku cookie więc to czego Vela szuka póki ten plik jest ważny można ze sobą powiązać bez imienia ani konta. Rozpoczęcie nowej sesji to ogranicza. Nowa sesja przez jakiś czas dostaje od Google skrócony widok (mniej opinii, przy niektórych miejscach brak popularnych godzin).</string>
@@ -918,7 +907,6 @@
     <string name="trip_name_prompt_save">Zapisz nazwę</string>
     <string name="trip_name_prompt_skip">Nie teraz</string>
     <string name="donate_no_browser">Brak zainstalowanej przeglądarki, aby otworzyć stronę wsparcia</string>
-    <string name="place_tab_menu">Menu</string>
     <string name="place_sort_relevant">Najtrafniejsze</string>
     <string name="place_sort_newest">Najnowsze</string>
     <string name="place_sort_highest">Najwyższa ocena</string>
@@ -1060,15 +1048,8 @@
     <string name="place_traffic_not_loaded">Czasy bez ruchu na żywo.</string>
     <string name="place_show_traffic">Pokaż ruch</string>
     <string name="place_tab_overview">Przegląd</string>
-    <string name="place_all_reviews_short">Wszystkie opinie</string>
-    <string name="place_tab_photos">Zdjęcia</string>
-    <string name="place_photos_all">Wszystkie</string>
-    <string name="settings_photos_on_tap">Wczytuj zdjęcia tylko po dotknięciu</string>
-    <string name="settings_photos_on_tap_hint">Miejsce pokazuje przycisk Pokaż zdjęcia zamiast je wczytywać. Oszczędza jedno zapytanie do Google na miejsce.</string>
     <string name="settings_details_retry">Czekaj na godziny szczytu</string>
     <string name="settings_details_retry_hint">Google często pomija godziny szczytu w pierwszej odpowiedzi, więc Vela pyta ponownie do dwóch razy. Wyłączone = jedno zapytanie na miejsce, a godzin szczytu może zabraknąć.</string>
-    <string name="place_show_photos">Pokaż zdjęcia</string>
-    <string name="place_no_photos">Brak zdjęć</string>
     <string name="place_all_n_reviews_open">Wszystkie opinie (%1$d)</string>
     <!-- format -->
     <string name="place_updates">Aktualności</string>
@@ -1104,7 +1085,6 @@
     <string name="google_usage_kind_search">Wyszukiwanie i odnajdywanie miejsc</string>
     <string name="google_usage_kind_nearby">Miejsca w widoku mapy</string>
     <string name="google_usage_kind_details">Szczegóły miejsc</string>
-    <string name="google_usage_kind_photos">Zdjęcia</string>
     <string name="google_usage_kind_reviews">Opinie</string>
     <string name="google_usage_kind_images">Obrazy</string>
     <string name="google_usage_kind_directions">Trasy i ruch</string>

@@ -145,7 +145,6 @@
     <string name="place_mode_transit">حمل‌ونقل عمومی</string>
     <string name="place_mode_walk">پیاده‌روی</string>
     <string name="place_more_options">گزینه‌های بیشتر</string>
-    <string name="place_more_photos">عکس‌های بیشتر</string>
     <string name="place_more_reviews">نظرات بیشتر</string>
     <string name="place_move_stop_down">انتقال توقف به پایین</string>
     <string name="place_move_stop_up">انتقال توقف به بالا</string>
@@ -157,8 +156,6 @@
     <string name="place_open_web">باز کردن در وب</string>
     <string name="place_people_also_search">افراد همچنین جست‌وجو می‌کنند</string>
     <string name="place_permanently_closed">برای همیشه تعطیل</string>
-    <string name="place_photo_category_all">همه</string>
-    <string name="place_photo_number">عکس %1$d</string>
     <string name="place_popular_times">زمان‌های شلوغی</string>
     <string name="place_remove_stop">حذف توقف</string>
     <string name="place_review_less">کمتر</string>
@@ -192,7 +189,6 @@
     <string name="place_street_view">نمای خیابان</string>
     <string name="place_swap_start_destination">جابه‌جایی مبدا و مقصد</string>
     <string name="place_tab_about">درباره</string>
-    <string name="place_tab_menu">منو</string>
     <string name="place_tab_reviews">نظرات</string>
     <string name="place_temporarily_closed">موقتاً تعطیل</string>
     <string name="place_traffic_heavy">ترافیک سنگین</string>
@@ -304,8 +300,6 @@
     <string name="settings_language_hint">زبان نمایش بخش‌های مختلف برنامه را تغییر می‌دهد. دستورهای مسیریابی نیز از همین زبان پیروی می‌کنند، مگر اینکه در بخش زیر زبان دیگری انتخاب کنید.</string>
     <string name="settings_live_traffic">ترافیک زنده</string>
     <string name="settings_live_traffic_hint">تراکم ترافیک را هنگام مرور نقشه نمایش می‌دهد.</string>
-    <string name="settings_load_photos">بارگیری عکس‌ها</string>
-    <string name="settings_load_photos_hint">در حالت خاموش، صفحه مکان‌ها عکس نشان نمی‌دهد و چیزی دریافت نمی‌شود؛ در مصرف اینترنت صرفه‌جویی می‌کند.</string>
     <string name="settings_map">نقشه</string>
     <string name="settings_map_names">نام مکان‌ها روی نقشه</string>
     <string name="settings_map_names_english_latin">نام انگلیسی در صورت وجود، وگرنه آوانویسی لاتین</string>
@@ -338,8 +332,6 @@
     <string name="settings_pause_in_bar">دکمه مکث در نوار مسیریابی</string>
     <string name="settings_pause_in_bar_hint">دکمه مکث را کنار اطلاعات سفر قرار می‌دهد و بی‌صدا کردن را کنار دکمه‌های نقشه نگه می‌دارد.</string>
     <string name="settings_pause_in_bar_hint_buttons">با فعال بودن ترجیح دکمه‌ها، مکث و فهرست گام‌ها کنار هم قرار می‌گیرند و اطلاعات سفر کوچک‌تر می‌شوند.</string>
-    <string name="settings_photos_on_tap">دریافت عکس‌ها فقط با لمس</string>
-    <string name="settings_photos_on_tap_hint">به‌جای بارگیری خودکار عکس‌ها، دکمه نمایش عکس‌ها نشان داده می‌شود.</string>
     <string name="settings_pip_turn_card">کارت گردش در نقشه شناور</string>
     <string name="settings_pip_turn_card_hint">هنگام مسیریابی در حالت تصویر در تصویر، گردش بعدی را بالای صفحه و زمان باقی‌مانده را پایین آن نشان می‌دهد.</string>
     <string name="settings_prefer_buttons">ترجیح دکمه به کشیدن</string>
@@ -365,8 +357,6 @@
     <string name="settings_quick_chips">دکمه‌های جست‌وجوی سریع</string>
     <string name="settings_quick_chips_reset">بازنشانی پیش‌فرض</string>
     <string name="settings_quick_chips_sub">موارد قابل نمایش و ترتیب آن‌ها</string>
-    <string name="settings_read_all_reviews">دکمه «خواندن همه نظرات»</string>
-    <string name="settings_read_all_reviews_hint">صفحه کامل نظرات گوگل را درون برنامه باز می‌کند. در حالت خاموش فقط فهرست نظرات خود Vela نمایش داده می‌شود.</string>
     <string name="settings_reviews_on_tap">دریافت نظرات فقط با لمس</string>
     <string name="settings_reviews_on_tap_hint">به‌جای بارگیری خودکار نظرات، دکمه نمایش نظرات نشان داده می‌شود.</string>
     <string name="settings_road_label">نام خیابان فعلی</string>
@@ -730,7 +720,6 @@
     <string name="nav_stops_remove_action">حذف</string>
     <string name="nav_stop_offer_remove">حذف توقف</string>
     <string name="settings_google_session">نشست Google</string>
-    <string name="settings_block_google_telemetry">مسدودکردن تله‌متری صفحات Google</string>
     <string name="settings_google_usage">درخواست‌ها به Google</string>
     <string name="settings_google_usage_hint">این درخواست‌ها فقط روی همین تلفن شمرده می‌شوند و به هیچ‌جا ارسال نمی‌شوند. کاشی‌های نقشه برای ترافیک زنده و برخی تصاویر ماهواره‌ای در این شمارش نیستند.</string>
     <string name="google_usage_kind_page_resources">موارد بارگیری‌شده توسط صفحات Google (تصاویر، اسکریپت‌ها و گزارش‌ها)</string>
@@ -740,7 +729,6 @@
     <string name="google_usage_kind_search">جست‌وجو و یافتن مکان</string>
     <string name="google_usage_kind_nearby">مکان‌های اطراف نقشه</string>
     <string name="google_usage_kind_details">جزئیات مکان</string>
-    <string name="google_usage_kind_photos">عکس‌ها</string>
     <string name="google_usage_kind_reviews">نظرها</string>
     <string name="google_usage_kind_images">تصاویر</string>
     <string name="google_usage_kind_directions">مسیریابی و ترافیک</string>
@@ -750,7 +738,6 @@
     <string name="google_usage_kind_lists">فهرست‌های اشتراکی</string>
     <string name="google_usage_kind_page">صفحات Google (%1$s)</string>
     <string name="google_usage_kind_other">سایر</string>
-    <string name="settings_block_google_telemetry_hint">صفحات Google گزارش‌های داخلی خود را ارسال می‌کنند: درخواست‌های ثبت رویداد و تماس‌های پس‌زمینهٔ نوار حساب. هیچ‌کدام برای قابلیت‌هایی که Vela نمایش می‌دهد لازم نیستند. این درخواست‌ها به‌طور پیش‌فرض ارسال می‌شوند، چون مرورگری که آن‌ها را نفرستد برای Google کمتر شبیه یک کاربر واقعی به نظر می‌رسد و این موضوع در تعیین دسترسی نشست به نمای محدود نقش دارد. با فعال‌کردن این گزینه، پاسخ این درخواست‌ها روی خود تلفن داده می‌شود.</string>
     <string name="settings_google_session_limited">در حال حاضر Google نمای محدودی به این تلفن می‌دهد: عکس‌های کمتر در هر صفحه، نبود زمان‌های شلوغی برای بعضی مکان‌ها و خالی‌بودن بخش بارگیری نظرهای بیشتر. این محدودیت معمولاً پس از مدتی خودبه‌خود برداشته می‌شود. نشست تازه نیز ابتدا محدود است؛ بنابراین شروع نشست جدید به‌ندرت کمک می‌کند.</string>
     <string name="settings_google_session_hint">Google این تلفن را با یک کوکی به خاطر می‌سپارد؛ بنابراین جست‌وجوهای Vela تا زمانی که کوکی معتبر است، بدون نام یا حساب کاربری به یکدیگر پیوند می‌خورند. شروع نشست تازه این پیوند را محدود می‌کند. نشست جدید برای مدتی نمای کوتاه‌تری از Google می‌گیرد؛ از جمله نظرهای کمتر و نبود زمان‌های شلوغی برای برخی مکان‌ها.</string>
     <string name="settings_google_session_week">هر هفته یک نشست تازه آغاز شود (پیشنهادی)</string>
@@ -874,7 +861,6 @@
     <string name="place_origin_unlinked">از %1$s · بدون تطابق در گوگل</string>
     <string name="place_origin_plain">از %1$s</string>
     <string name="place_also_at_location">در این مکان نیز قرار دارد</string>
-    <string name="place_photo_caption">عکس · %1$s</string>
     <string name="stops_editor_title">توقف‌ها</string>
     <string name="stops_edit">ویرایش توقف‌ها</string>
     <string name="steps_stop_at">توقف: %1$s</string>
@@ -884,7 +870,6 @@
     <string name="place_arriveby_leave">رسیدن تا %1$s · حرکت %2$s</string>
     <string name="place_arrive_approx">رسیدن حدود %1$s</string>
     <string name="place_usually_range">معمولاً %1$s – %2$s</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_no_reviews_mention">هیچ نظری به «%1$s» اشاره‌ای نکرده است (جستجو در %2$d نظر بارگذاری‌شده).</string>
     <string name="street_view_none">تصویر Street View در این مکان موجود نیست</string>
     <string name="street_view_offline">نمایش Street View در این مکان نیاز به اتصال دارد: این نقطه قبلاً مشاهده نشده است</string>
@@ -1456,11 +1441,6 @@
     <string name="place_traffic_not_loaded">زمان‌ها بدون ترافیک زنده.</string>
     <string name="place_show_traffic">نمایش ترافیک</string>
     <string name="place_tab_overview">نمای کلی</string>
-    <string name="place_all_reviews_short">همه نظرات</string>
-    <string name="place_tab_photos">عکس‌ها</string>
-    <string name="place_photos_all">همه</string>
-    <string name="place_show_photos">نمایش عکس‌ها</string>
-    <string name="place_no_photos">هنوز عکسی وجود ندارد</string>
     <string name="place_all_n_reviews_open">همه %1$d نظر</string>
     <string name="place_updates">به‌روزرسانی‌ها</string>
     <string name="place_updates_all">نمایش همه %1$d به‌روزرسانی</string>

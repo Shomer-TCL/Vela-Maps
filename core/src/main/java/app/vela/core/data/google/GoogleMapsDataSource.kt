@@ -21,7 +21,6 @@ import app.vela.core.data.google.BrowserHeaders.browserHeaders
 import app.vela.core.data.google.BrowserHeaders.browserXhrHeaders
 import app.vela.core.data.google.parse.DirectionsParser
 import app.vela.core.data.google.parse.EntityListParser
-import app.vela.core.data.google.parse.PhotosParser
 import app.vela.core.data.google.parse.ReviewsParser
 import app.vela.core.data.google.parse.SearchParser
 import app.vela.core.model.LatLng
@@ -613,7 +612,7 @@ class GoogleMapsDataSource @Inject constructor(
         val url = "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=%2Fmaps&hl=en&gl=us" +
             "&_reqid=${RequestShape.nextReqId()}&rt=c"
         runCatching {
-            val raw = post(url.localized(hl), "f.req=${freq.enc()}&", aged = true)
+            val raw = post(url.localized(hl), "f.req=${freq.enc()}&")
             ReviewFeedDebug.sink?.let { sink -> runCatching { sink(raw) } }
             app.vela.core.data.google.parse.ReviewFeedParser.parse(raw)
         }
@@ -626,53 +625,11 @@ class GoogleMapsDataSource @Inject constructor(
         if (app.vela.core.data.NoGoogle.enabled || place.name.isBlank()) return@io null
         session.ensure()
         val cal = calibration.current()
-        // Same query the WebView details fetch builds (WebPopularTimesFetcher.specificQuery): name +
-        // comma-less address, so the reply is the single focused result that carries [84].
+        // Name + comma-less address, so the reply is the single focused result that carries [84].
         val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         val query = if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
         val url = "${cal.searchEndpoint}&q=${query.enc()}&pb=${SearchPb.build(query, place.location, cal.searchPb).enc()}".localized()
-        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, aged = true, kind = "place details"), place.featureId, cal.paths) }.getOrNull()
-    }
-
-    override suspend fun placePhotoPage(featureId: String, pageToken: String): app.vela.core.data.google.parse.PhotoPage? = io {
-        if (app.vela.core.data.NoGoogle.enabled || !featureId.contains(":")) return@io null
-        session.ensure()
-        val cal = calibration.current()
-        var inner = cal.photosProto.replace("{FID}", featureId).replace("{COUNT}", PHOTO_COUNT.toString())
-            .replace("[1200,1000]", "[${BrowserViewport.width},${BrowserViewport.height}]")
-        if (pageToken.isNotEmpty()) {
-            // The cursor goes at [4][2][2], beside the page size (found by trying each slot against a
-            // live reply, 2026-09-23). A template of another shape gets no paging rather than a
-            // malformed request.
-            inner = runCatching {
-                val root = kotlinx.serialization.json.Json.parseToJsonElement(inner).jsonArray
-                val paging = root[4].jsonArray[2].jsonArray
-                val newPaging = kotlinx.serialization.json.JsonArray(paging.toMutableList().also { it[2] = JsonPrimitive(pageToken) })
-                val new4 = kotlinx.serialization.json.JsonArray(root[4].jsonArray.toMutableList().also { it[2] = newPaging })
-                kotlinx.serialization.json.JsonArray(root.toMutableList().also { it[4] = new4 }).toString()
-            }.getOrNull() ?: return@io null
-        }
-        val freq = "[[[\"hspqX\",${JsonPrimitive(inner)},null,\"generic\"]]]"
-        runCatching { app.vela.core.data.google.parse.PhotosParser.parsePage(post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)) }
-            .onFailure { diag.record("photos", "gallery page failed: ${it.javaClass.simpleName}") }
-            .getOrNull()
-    }
-
-    override suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = io {
-        if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
-        // batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos) — a keyless POST
-        // (no `at` token, just the warmed session cookies). The feature id goes in
-        // the proto verbatim ([2][0]); the response carries the full gallery, URL at
-        // each entry's [6][0]. (Calibrated live 2026-06-17.) Best-effort: any failure
-        // returns empty so the caller keeps the search-preview photos.
-        if (!featureId.contains(":")) return@io emptyList()
-        session.ensure()
-        val cal = calibration.current()
-        val inner = cal.photosProto.replace("{FID}", featureId).replace("{COUNT}", PHOTO_COUNT.toString())
-            .replace("[1200,1000]", "[${BrowserViewport.width},${BrowserViewport.height}]") // this install's window, not one shared size
-        // JsonPrimitive(...).toString() = the proto as a properly-escaped JSON string literal.
-        val freq = "[[[\"hspqX\",${JsonPrimitive(inner)},null,\"generic\"]]]"
-        runCatching { PhotosParser.parse(post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)) }.getOrDefault(emptyList())
+        runCatching { app.vela.core.data.google.parse.PopularTimesParser.parse(get(url, kind = "place details"), place.featureId, cal.paths) }.getOrNull()
     }
 
     override suspend fun streetView(location: LatLng, preferStreet: String?): app.vela.core.model.StreetViewPano? = io {
@@ -2220,18 +2177,12 @@ class GoogleMapsDataSource @Inject constructor(
             .build()
     }
 
-    /** [aged]: a per-place request (details, photos, the review feed) that rides the WebView's aged
-     *  Google session when calibration `agedSession` is on (default 1), see [AgedSession]. */
-    private fun agedTag(b: Request.Builder, aged: Boolean): Request.Builder =
-        if (aged && calibration.current().tune("agedSession", 1.0) >= 0.5) b.tag(app.vela.core.net.AgedSession::class.java, app.vela.core.net.AgedSession) else b
-
-    private fun get(url: String, aged: Boolean = false, kind: String? = null, client: OkHttpClient = http): String {
+    private fun get(url: String, kind: String? = null, client: OkHttpClient = http): String {
         val cal = calibration.current()
         val req = Request.Builder()
             .url(url)
             .apply { kind?.let { tag(app.vela.core.net.GoogleUsage.Kind::class.java, app.vela.core.net.GoogleUsage.Kind(it)) } }
             .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
-            .let { agedTag(it, aged) }
             .build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
@@ -2241,7 +2192,7 @@ class GoogleMapsDataSource @Inject constructor(
         }
     }
 
-    private fun post(url: String, body: String, aged: Boolean = false): String {
+    private fun post(url: String, body: String): String {
         val cal = calibration.current()
         val media = "application/x-www-form-urlencoded;charset=UTF-8".toMediaType()
         val req = Request.Builder()
@@ -2250,7 +2201,6 @@ class GoogleMapsDataSource @Inject constructor(
             .browserXhrHeaders(cal.userAgent, cal.secChUa, MAPS_REFERER)
             .header("X-Same-Domain", "1") // batchexecute expects this from a same-origin caller
             .apply { if (cal.rpcContext.isNotBlank()) header("x-maps-diversion-context-bin", cal.rpcContext) } // the gate; see Calibration.rpcContext
-            .let { agedTag(it, aged) }
             .build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
@@ -2383,7 +2333,6 @@ class GoogleMapsDataSource @Inject constructor(
         // Fallback viewport when no user location is available — search is
         // viewport-driven and needs one. Callers normally pass the real location.
         val DEFAULT_VIEWPORT = LatLng(37.7749, -122.4194)
-        const val PHOTO_COUNT = 50 // gallery page size for the hspqX request
         // Follow Google's jam-avoiding reroute only if its live ETA is within this ×OSRM-free-flow-best
         // (its detour is time-competitive with OSRM's ideal → the jam justifies the reroute). Tunable from
         // real side-by-side data — the `directions` diag logs gEta/osrmFF so the threshold can be pinned.

@@ -118,20 +118,9 @@ interface MapDataSource {
     /** A Google My Maps custom map shared by link, by its `mid` (issue #669). */
     suspend fun importMyMap(mid: String): app.vela.core.model.ImportedList? = null
 
-    /** The full place photo gallery (~40+), by Google feature id, each with its
-     *  posted date when the response carried one. The search response only holds a
-     *  ~10-photo preview; this pulls the rest via the keyless `hspqX` RPC. The app's
-     *  primary gallery source is the WebView page walk (which has category tags but
-     *  NO dates), so this doubles as the DATE side of that join. Best-effort —
-     *  empty (→ keep the preview) on failure. */
-    suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = emptyList()
-
-    /** One gallery page (10 photos) and the cursor for the next; [pageToken] "" = the first page. */
     /** The place's full details in ONE plain request: the focused "name address" search the details
-     *  page runs inside a WebView, parsed the same way. Null on failure. */
+     *  page used to load, parsed the same way. Null on failure. */
     suspend fun placeDetails(place: app.vela.core.model.Place): app.vela.core.model.PlaceDetails? = null
-
-    suspend fun placePhotoPage(featureId: String, pageToken: String = ""): app.vela.core.data.google.parse.PhotoPage? = null
 
     suspend fun directions(
         origin: LatLng,

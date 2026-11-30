@@ -10,8 +10,8 @@ import kotlinx.serialization.json.JsonNull
 /**
  * Extracts the rich place fields the keyless/list search trims out — popular times
  * (`[84]`), the editorial one-liner (`[32][1][1]`) and the owner's "From the owner"
- * blurb (`[154][0][0]`) — from a **WebView** `/search?tbm=map` response (see
- * [app.vela.web.WebPopularTimesFetcher] for why a WebView and why a *specific* query).
+ * blurb (`[154][0][0]`) — from a `/search?tbm=map` place-details response (a *specific*
+ * name + address query).
  *
  * A specific query (name + address) resolves to a single focused result whose place
  * node at `[0][1][0][14]` keeps all of these. [SearchParser] already snaps to that

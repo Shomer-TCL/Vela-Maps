@@ -95,12 +95,6 @@ internal fun PrivacySettingsScreen(vm: app.vela.ui.map.MapViewModel, onBack: () 
                         },
                     ) { Text(stringResource(R.string.settings_google_session_now)) }
                 }
-                app.vela.ui.settings.ToggleRow(
-                    label = stringResource(R.string.settings_block_google_telemetry),
-                    checked = app.vela.web.GoogleTelemetry.block.value,
-                    onCheckedChange = { app.vela.web.GoogleTelemetry.set(context, it) },
-                    hint = stringResource(R.string.settings_block_google_telemetry_hint),
-                )
             }
         }
         MapsLinksGroup()
@@ -201,7 +195,6 @@ private fun googleUsageLabel(kind: String): String = when {
     kind == "search" -> stringResource(R.string.google_usage_kind_search)
     kind == "nearby places" -> stringResource(R.string.google_usage_kind_nearby)
     kind == "place details" -> stringResource(R.string.google_usage_kind_details)
-    kind == "photos" -> stringResource(R.string.google_usage_kind_photos)
     kind == "reviews" -> stringResource(R.string.google_usage_kind_reviews)
     kind == "images" -> stringResource(R.string.google_usage_kind_images)
     kind == "directions" -> stringResource(R.string.google_usage_kind_directions)

@@ -254,9 +254,8 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.webkit)
     // Cronet, Chromium's own network stack, for Google-host requests (app/net/CronetTransport,
-    // calibration `useCronet`) and the WebView proxy (`webProxy`). Chromium's OWN prebuilt Release
+    // calibration `useCronet`). Chromium's OWN prebuilt Release
     // build for the Chrome for Android version in gradle.properties `vela.cronetVersion`, packed into
     // one AAR by scripts/build-cronet-aar.sh (gitignored; CI fetches it from the `cronet-runtime`
     // infra release). Chromium license (BSD) plus third-party licenses, LICENSE inside the AAR.

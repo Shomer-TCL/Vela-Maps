@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Подкрашивает дороги по загруженности при просмотре. Навигация и так раскрашивает маршрут по пробкам.</string>
     <string name="settings_transit_layer">Выделять линии транспорта</string>
     <string name="settings_transit_layer_hint">Рисует на карте линии поездов и метро.</string>
-    <string name="settings_read_all_reviews">Кнопка «Все отзывы»</string>
-    <string name="settings_read_all_reviews_hint">Добавляет кнопку, открывающую полную страницу отзывов Google в приложении, со всеми отзывами. Выкл. = только собственный список Vela.</string>
     <string name="settings_buildings_3d">3D-здания</string>
     <string name="settings_buildings_3d_hint">Объёмные здания при сильном приближении, когда карта наклонена. Отключение может сделать прокрутку плавнее на старых телефонах.</string>
     <string name="settings_show_reviews">Показывать отзывы</string>
     <string name="settings_show_reviews_hint">Выкл. = страницы мест не показывают отзывы, и Vela их никогда не загружает.</string>
-    <string name="settings_load_photos">Загружать фото</string>
-    <string name="settings_load_photos_hint">Выкл. = страницы мест не показывают фото, и ничего не скачивается. Экономит трафик.</string>
     <string name="settings_hide_adult">Скрывать категории для взрослых</string>
     <string name="settings_hide_adult_hint">Вкл. = скрывает бары, клубы, казино, алкогольные магазины и другие места для взрослых / ночной жизни из поиска и карты.</string>
     <string name="settings_hide_external_links">Скрывать веб-сайт и внешние ссылки</string>
@@ -154,8 +150,6 @@
     <string name="settings_voice_row_downloaded">Загружен · %1$s · %2$s · %3$s МБ</string>
     <string name="settings_voice_row_use">Выбрать</string>
     <string name="settings_voice_row_remove">Удалить %1$s</string>
-    <string name="place_photo_number">Фото %1$d</string>
-    <string name="place_photo_category_all">Все</string>
     <string name="place_saved">Сохранено</string>
     <string name="place_save">Сохранить</string>
     <string name="place_more_options">Ещё</string>
@@ -187,7 +181,6 @@
     <string name="place_also_at_location">Также по этому адресу</string>
     <string name="place_open">Открыто</string>
     <string name="place_people_also_search">Также ищут</string>
-    <string name="place_photo_caption">Фото · %1$s</string>
     <string name="place_change_start">Изменить точку отправления</string>
     <string name="place_move_stop_up">Переместить остановку вверх</string>
     <string name="place_move_stop_down">Переместить остановку вниз</string>
@@ -228,7 +221,6 @@
     <string name="place_hide_steps">Скрыть шаги</string>
     <string name="place_show_steps">Показать шаги</string>
     <string name="place_walk">Пешком</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Поиск по отзывам</string>
     <string name="place_sort_reviews">Сортировать отзывы</string>
     <plurals name="place_review_count">
@@ -809,7 +801,6 @@
     <string name="trip_name_prompt_save">Сохранить название</string>
     <string name="trip_name_prompt_skip">Не сейчас</string>
     <string name="donate_no_browser">Нет браузера, чтобы открыть страницу пожертвований</string>
-    <string name="place_tab_menu">Меню</string>
     <string name="place_sort_relevant">Самые релевантные</string>
     <string name="place_sort_newest">Сначала новые</string>
     <string name="place_sort_highest">Сначала высокий рейтинг</string>
@@ -972,8 +963,6 @@
     <string name="nav_stops_remove_action">Убрать</string>
     <string name="nav_stop_offer_remove">Убрать остановку</string>
     <string name="settings_google_session">Сеанс Google</string>
-    <string name="settings_block_google_telemetry">Блокировать телеметрию страниц Google</string>
-    <string name="settings_block_google_telemetry_hint">Страницы Google сами отчитываются о себе: пинги журналирования и фоновые запросы панели аккаунта. Ничему из того, что показывает Vela, они не нужны. По умолчанию они отправляются, потому что браузер, который их никогда не шлёт, меньше похож для Google на человека, а от этого отчасти зависит, получит ли ваш сеанс ограниченную версию. Включите, чтобы отвечать на них прямо на телефоне.</string>
     <string name="settings_google_session_limited">Сейчас Google показывает этому телефону ограниченную версию: меньше фото на странице, у некоторых мест нет популярного времени, а «Ещё отзывы» ничего не загружает. Обычно через какое-то время это проходит само. Новый сеанс тоже поначалу ограничен, так что начинать его редко помогает.</string>
     <string name="place_limited_view">Google сейчас показывает ограниченную версию, поэтому популярного времени и дополнительных отзывов здесь может не быть.</string>
     <string name="settings_google_session_hint">Google узнаёт этот телефон по cookie, поэтому всё, что Vela ищет, пока он действует, можно связать между собой, хоть и без имени и аккаунта. Новый сеанс это ограничивает. Новый сеанс какое-то время получает от Google сокращённую версию (меньше отзывов, у некоторых мест нет популярного времени).</string>
@@ -1009,7 +998,6 @@
     <string name="place_origin_plain">Источник: %1$s</string>
     <string name="steps_stop_at">Остановка: %1$s</string>
     <string name="steps_stop">Остановка</string>
-    <string name="place_more_photos">Ещё фото</string>
     <string name="place_more_reviews">Ещё отзывы</string>
     <string name="place_reviews_limited">Google сейчас показывает сокращённый список отзывов.</string>
     <string name="place_open_other_app">Открыть в другом приложении карт</string>
@@ -1075,15 +1063,8 @@
     <string name="place_traffic_not_loaded">Время без учёта пробок.</string>
     <string name="place_show_traffic">Показать пробки</string>
     <string name="place_tab_overview">Обзор</string>
-    <string name="place_all_reviews_short">Все отзывы</string>
-    <string name="place_tab_photos">Фото</string>
-    <string name="place_photos_all">Все</string>
-    <string name="settings_photos_on_tap">Загружать фото только по нажатию</string>
-    <string name="settings_photos_on_tap_hint">Вместо загрузки фото на странице места появится кнопка Показать фото. Экономит один запрос к Google на место.</string>
     <string name="settings_details_retry">Ждать данных о загруженности</string>
     <string name="settings_details_retry_hint">Google часто не включает загруженность в первый ответ, поэтому Vela переспрашивает до двух раз. Выключено = один запрос на место, и загруженность может не показаться.</string>
-    <string name="place_show_photos">Показать фото</string>
-    <string name="place_no_photos">Фото пока нет</string>
     <string name="place_all_n_reviews_open">Все отзывы (%1$d)</string>
     <!-- format -->
     <string name="place_updates">Новости</string>
@@ -1119,7 +1100,6 @@
     <string name="google_usage_kind_search">Поиск и сведения о местах</string>
     <string name="google_usage_kind_nearby">Места на карте</string>
     <string name="google_usage_kind_details">Сведения о месте</string>
-    <string name="google_usage_kind_photos">Фото</string>
     <string name="google_usage_kind_reviews">Отзывы</string>
     <string name="google_usage_kind_images">Изображения</string>
     <string name="google_usage_kind_directions">Маршруты и пробки</string>

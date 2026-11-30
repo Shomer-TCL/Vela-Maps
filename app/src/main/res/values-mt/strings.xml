@@ -127,7 +127,6 @@
         <item quantity="many">%1$d-il kamera fuq din ir-rotta</item>
         <item quantity="other">%1$d kamera fuq din ir-rotta</item>
     </plurals>
-    <string name="settings_read_all_reviews">Buttuna li tgħid “Aqra r-riċensjonijiet kollha”</string>
     <string name="settings_buildings_3d">Bini 3D</string>
     <string name="settings_building_overlay">Imla l-bini nieqes</string>
     <string name="settings_voice_vela_name">Vuċi ta\' Vela (%1$s)</string>
@@ -135,8 +134,6 @@
     <string name="settings_texture_render">Rendering kompatibbli</string>
     <string name="settings_show_reviews">Uri r-riċensjonijiet</string>
     <string name="settings_show_reviews_hint">Mitfija = paġni tal-postijiet ma juru l\'ebda riċensjonijiet, u Vela qatt ma ġġibhom.</string>
-    <string name="settings_load_photos">Illowdja r-ritratti</string>
-    <string name="settings_load_photos_hint">Mitfija = paġni tal-postijiet ma juru l\'ebda ritratti, u xejn ma jiġi mniżżel għalihom. Tuża inqas dejta.</string>
     <string name="settings_hide_adult">Aħbi kategoriji għall-adulti</string>
     <string name="settings_hide_adult_hint">Mixgħula = taħbi l-bars, klabbijiet, każinos, ħwienet tax-xorb u kwalunkwe postijiet oħra għall-adulti mit-tfittxijiet u l-mappa.</string>
     <string name="settings_offline">Mapep bla internet</string>
@@ -225,14 +222,12 @@
     <string name="nav_stops_remove_action">Neħħi</string>
     <string name="nav_stop_offer_remove">Neħħi l-waqfa</string>
     <string name="settings_google_session">Sessjoni ta\' Google</string>
-    <string name="settings_block_google_telemetry">Imblokka t-telemetrija tal-paġni ta\' Google</string>
     <string name="google_usage_kind_page_resources">X\'jillowdjaw il-paġni ta\' Google (ritratti, skripts, logging)</string>
     <string name="settings_google_usage_summary">Illum: %1$d. L-aħħar 7 ijiem: madwar %2$d kull ġurnata.</string>
     <string name="settings_google_usage_none">Xejn s\'issa.</string>
     <string name="settings_google_usage_row">%1$s: %2$d illum, %3$d dil-ġimgħa</string>
     <string name="google_usage_kind_nearby">Postijiet madwar il-mappa</string>
     <string name="google_usage_kind_details">Dettallji tal-postijiet</string>
-    <string name="google_usage_kind_photos">Ritratti</string>
     <string name="google_usage_kind_reviews">Riċensjonijiet</string>
     <string name="google_usage_kind_images">Ritratti</string>
     <string name="google_usage_kind_directions">Direzzjonijiet u traffiku</string>
@@ -308,8 +303,6 @@
     <string name="settings_voice_row_downloaded">Imniżżla · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Uża</string>
     <string name="settings_voice_row_remove">Neħħi lil %1$s</string>
-    <string name="place_photo_number">Ritratt %1$d</string>
-    <string name="place_photo_category_all">Kollha</string>
     <string name="place_saved">Issejvjati</string>
     <string name="place_save">Issejvja</string>
     <string name="place_more_options">Iktar preferenzi</string>
@@ -333,7 +326,6 @@
     <string name="place_also_at_location">Ukoll f\'dan il-post</string>
     <string name="place_open">Iftaħ</string>
     <string name="place_people_also_search">Oħrajn ukoll ifittxu għal</string>
-    <string name="place_photo_caption">Ritratt · %1$s</string>
     <string name="place_change_start">Biddel minn fejn tibda</string>
     <string name="place_move_stop_up">Imxi l-waqfa \'l fuq</string>
     <string name="place_move_stop_down">Imxi l-waqfa l-isfel</string>
@@ -377,11 +369,9 @@
     <string name="place_hide_steps">Aħbi l-passi</string>
     <string name="place_show_steps">Uri l-passi</string>
     <string name="place_walk">Imxi</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Fittex ir-riċensjonijiet</string>
     <string name="place_sort_reviews">L-ordni tar-riċensjonijiet</string>
     <string name="place_tab_reviews">Riċensjonijiet</string>
-    <string name="place_tab_menu">Menu</string>
     <string name="place_tab_about">Dwar hawn</string>
     <string name="place_sort_relevant">L-iktar rilevanti</string>
     <string name="place_sort_newest">L-iktar ġdid</string>
@@ -394,7 +384,6 @@
         <item quantity="many">%1$d-il riċensjoni</item>
         <item quantity="other">%1$d riċensjoni</item>
     </plurals>
-    <string name="place_more_photos">Iktar ritratti</string>
     <string name="place_more_reviews">Iktar riċensjonijiet</string>
     <string name="place_reviews_limited">Google qed juri lista iqsar ta\' riċensjonijiet bħalissa.</string>
     <string name="place_reviews_so_far">Riċensjonijiet · %1$d s\'issa</string>
@@ -704,7 +693,6 @@
     <string name="settings_parking_history_empty">L-ebda post tal-parkeġġ ma ġie ssejvjat s\'issa. Agħfas il-buttuna li tgħid P fuq il-mappa biex tissejvja fejn ipparkjajt.</string>
     <string name="settings_no_lists">M\'hawnx listi x\'tesporta s\'issa</string>
     <string name="lists_empty_hint">M\'hawnx listi s\'issa. Agħfas “Wieħed ġdid” biex tikkrea wieħed, jew issejvja post mill-paġna tiegħu stess.</string>
-    <string name="place_no_photos">M\'hawnx ritratti s\'issa</string>
     <string name="nav_overview">Sommarju tar-rotta</string>
     <string name="transit_nav_arrived">Wasalt fid-destinazzjoni tiegħek.</string>
     <string name="transit_nav_walk">Imxi %1$s</string>
@@ -751,7 +739,6 @@
     <string name="settings_google_usage">Rekwiżiti lil Google</string>
     <string name="settings_live_traffic">Saff tat-traffiku kurrenti</string>
     <string name="settings_flock_route_alert_hint">Tgħodd il-qarrejja tal-pjanċi tal-liċenzja (bħal ta’ Flock) fuq kull rotta (kamera mmirata lejn it-triq tinqabeż, peress li taqra t-traffiku trasversali) u tagħżel waħda b’inqas kameras awtomatikament meta tiswik biss ftit ħin iktar. Qatt ma tibgħatek ’l bogħod mit-triq oriġinali, ħalli fejn li tgħaddi minn fejn kamera huwa inevitabbli, turik biss l-għadd u tħalli l-agħżla f’idejk. Mitfija għall-ewwel.</string>
-    <string name="settings_read_all_reviews_hint">Żżid buttuna li tgħid “Aqra r-riċensjonijiet kollha” li tiftaħ il-paġna bir-riċensjonijiet kollha ta’ Google fl-app, għal kull riċensjoni. Jekk mitfija, tuża l-lista ta’ riċensjonijiet ta’ Vela biss.</string>
     <string name="settings_buildings_3d_hint">Bini mgħolli meta ż-zoom hi qribhom biżżejjed u l-mappa hi inklinata. Jista’ jkun li b’din mitfija t-tmexxija tal-mappa tkun iktar lixxa fuq mowbajls qodma.</string>
     <string name="settings_building_overlay_hint">Tpinġi l-forom tal-bini fis-subborgi fejn il-mappa għanda neqsin. Tinqabeż awtomatikament f’postijiet ippakjati li diġà għandhom. Itfiha biex il-bini żejjed ma jidhirx.</string>
     <string name="settings_building_debug">Saff tal-bini għad-debugging</string>

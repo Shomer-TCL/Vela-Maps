@@ -27,7 +27,7 @@ internal fun PlacesSettingsScreen(onBack: () -> Unit) {
         PlacesOnMapGroup()
         Spacer(Modifier.height(8.dp))
         SettingsGroup(title = stringResource(R.string.settings_place_pages)) {
-        ReviewAndPhotoRows()
+        ReviewRows()
         GroupDivider()
         ToggleRow(
             label = stringResource(R.string.settings_hide_adult),

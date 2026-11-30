@@ -50,7 +50,6 @@ object GoogleUsage {
         return when {
             h.endsWith("googleusercontent.com") || h.endsWith("ggpht.com") || h.endsWith("gstatic.com") -> "images"
             h.startsWith("streetviewpixels") || path.contains("GeoPhotoService") || path.contains("/photometa/") -> "street view"
-            path.contains("batchexecute") && q.contains("hspqX") -> "photos"
             path.contains("batchexecute") && q.contains("qv9Egd") -> "reviews"
             path.startsWith("/maps/preview/directions") -> "directions"
             path == "/s" -> "suggestions"

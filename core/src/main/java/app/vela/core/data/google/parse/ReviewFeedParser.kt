@@ -19,8 +19,8 @@ data class ReviewFeed(val reviews: List<Review>, val end: Boolean, val nextToken
  * for its Reviews tab. Envelope `)]}'` + chunked `[["wrb.fr","qv9Egd","<payload json>",...]]`.
  * Payload (captured 2026-09-23): [1] the next page token (assumed, see below), [2] the reviews,
  * [5] true when no page follows.
- * Each review: [0][0] id, [0][1][4][5][0] author, [0][1][4][5][1] avatar, [0][1][6] "7 months ago",
- * [0][2][0][0] stars, [0][2][15][0][0] text, [0][2][2][k][1][6][0] the review's photos.
+ * Each review: [0][0] id, [0][1][4][5][0] author, [0][1][6] "7 months ago",
+ * [0][2][0][0] stars, [0][2][15][0][0] text. Pictures (avatar, photos) are not read.
  * An empty payload (`[null,null,null,null,null,true]`) is what a request WITHOUT the
  * `x-maps-diversion-context-bin` header gets.
  */
@@ -44,16 +44,11 @@ object ReviewFeedParser {
             val who = r.at(1, 4, 5)
             val author = who?.at(0).str() ?: return@mapNotNull null
             val stars = (r.at(2, 0, 0) as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-            val photos = (r.at(2, 2) as? JsonArray)?.mapNotNull { p ->
-                (p as? JsonArray)?.at(1, 6, 0).str()?.takeIf { it.startsWith("http") }
-            }.orEmpty()
             Review(
                 author = author,
-                authorPhoto = who.at(1).str(),
                 rating = stars,
                 relativeTime = r.at(1, 6).str(),
                 text = r.at(2, 15, 0, 0).str()?.takeIf { it.isNotBlank() },
-                photos = photos,
             )
         }
         return ReviewFeed(reviews, end, token)

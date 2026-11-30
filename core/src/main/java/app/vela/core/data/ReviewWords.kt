@@ -48,7 +48,7 @@ object ReviewWords {
      */
     val LEADING_RATING = Regex("""^\s*([1-5])(?:[.,]0)?\b""")
 
-    // ---- The full-screen review page (ReviewsPanel) keys on these as well (2026-09-13). ----
+    // ---- Words for the reviews tab and the more-reviews button (2026-09-13). ----
     // Each is a case-insensitive alternation the page script tests against a control's label.
     // Guessed for the languages nobody on the project speaks; a miss there leaves a Google
     // control visible or a summary row un-carved, never a wrong click. All remotely

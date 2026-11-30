@@ -14,10 +14,9 @@ data class ListPlace(
     val featureId: String? = null,
     // The place's own map icon (issue #629), overriding its list's; same keys as [PlaceList.icon].
     val icon: String? = null,
-    // From a custom map (issue #669): the marker's own color, its layer, and its photos.
+    // From a custom map (issue #669): the marker's own color and its layer.
     val color: Long? = null,
     val layer: String? = null,
-    val photos: List<String> = emptyList(),
     /** A custom map marker's own icon image (issue #669). */
     val iconUrl: String? = null,
 ) {
@@ -46,7 +45,7 @@ data class ListPlace(
         address = address,
         featureId = featureId,
         savedNote = note,
-        pinColor = color, mapLayer = layer, photoUrls = photos, pinIconUrl = iconUrl,
+        pinColor = color, mapLayer = layer, pinIconUrl = iconUrl,
     )
 
     companion object {
@@ -59,8 +58,6 @@ data class ListPlace(
             note = p.savedNote,
             featureId = p.featureId,
             color = p.pinColor, layer = p.mapLayer, iconUrl = p.pinIconUrl,
-            // Only a custom map's own photos are kept; a Google place's are fetched when opened.
-            photos = if (p.mapLayer != null || p.id.startsWith("mymap:")) p.photoUrls.take(12) else emptyList(),
         )
     }
 }
