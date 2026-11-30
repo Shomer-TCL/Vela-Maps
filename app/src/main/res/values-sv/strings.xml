@@ -798,11 +798,6 @@
     <string name="mapscreen_menu_rename">Byt namn</string>
     <string name="saved_rename_title">Byt namn på sparad plats</string>
     <string name="saved_rename_action">Byt namn</string>
-    <string name="whatsnew_title">Nyheter i %1$s</string>
-    <string name="whatsnew_got_it">Uppfattat</string>
-    <string name="whatsnew_full_notes">Alla nyheter</string>
-    <string name="settings_whatsnew">Nyheter i den här versionen</string>
-    <string name="settings_whatsnew_hint">Versionsinformationen för bygget du kör. Den visas också en gång efter varje uppdatering.</string>
     <string name="mapvm_export_trips_subject">Vela-resor: %1$d körningar (%2$d punkter)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-resa: %1$d punkter, ändarna beskurna</string>
     <string name="mapvm_area_uses_pack">Platser och adresser för det här området följer med nedladdningen av %1$s</string>
@@ -1233,7 +1228,6 @@
     <string name="settings_other_locations_auto">Hitta andra filialer automatiskt</string>
     <string name="settings_other_locations_auto_hint">När en namnsökning hamnar på en enda plats frågar Vela också Google efter dess andra filialer. Det blir några fler förfrågningar till Google vid varje sådan sökning. Av: knappen ”Visa andra filialer” gör det när du trycker på den.</string>
     <string name="mapscreen_view_map">Visa kartan</string>
-    <string name="whatsnew_show_after_updates">Visa nyheter efter uppdateringar</string>
     <string name="replay_play">Spela upp</string>
     <string name="replay_pause">Pausa</string>
     <string name="transit_min_late">%1$d min sen</string>

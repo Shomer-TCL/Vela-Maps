@@ -201,18 +201,6 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     },
                     onDismiss = { Onboarding.dismissDonatePrompt(context) },
                 )
-            } else if (app.vela.ui.WhatsNew.notes.value != null) {
-                // After an update: this build's release notes, once. Last in the chain so it
-                // never stacks on a setup prompt.
-                WhatsNewPrompt(
-                    version = app.vela.ui.WhatsNew.version.value,
-                    notes = app.vela.ui.WhatsNew.notes.value.orEmpty(),
-                    onOpenRelease = {
-                        app.vela.ui.WhatsNew.openRelease(context)
-                        app.vela.ui.WhatsNew.dismiss(context)
-                    },
-                    onDismiss = { app.vela.ui.WhatsNew.dismiss(context) },
-                )
             }
         }
         // The glance screen of a turn wake (Settings > Navigation), over everything.

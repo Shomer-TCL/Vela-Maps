@@ -878,11 +878,6 @@
     <string name="mapscreen_menu_rename">Átnevezés</string>
     <string name="saved_rename_title">Mentett hely átnevezése</string>
     <string name="saved_rename_action">Átnevezés</string>
-    <string name="whatsnew_title">Újdonságok a(z) %1$s verzióban</string>
-    <string name="whatsnew_got_it">Értem</string>
-    <string name="whatsnew_full_notes">Teljes kiadási jegyzet</string>
-    <string name="settings_whatsnew">Újdonságok ebben a verzióban</string>
-    <string name="settings_whatsnew_hint">A jelenleg használt build kiadási jegyzete. Minden frissítés után egyszer automatikusan is megjelenik.</string>
     <string name="mapvm_export_trips_subject">Vela utak: %1$d út (%2$d pont)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela út: %1$d pont, levágott végekkel</string>
     <string name="mapvm_area_uses_pack">Ennek a területnek a helyei és címei a(z) %1$s letöltésével érkeznek</string>
@@ -1189,7 +1184,6 @@
     <string name="settings_other_locations_auto">További helyszínek automatikus keresése</string>
     <string name="settings_other_locations_auto_hint">Ha egy névre keresés egyetlen helyet talál, a Vela a Google-től a többi helyszínét is lekéri. Ez minden ilyen keresésnél néhány további kérés a Google felé. Kikapcsolva a „További helyszínek megjelenítése” gomb teszi ezt meg, amikor rákoppintasz.</string>
     <string name="mapscreen_view_map">Térkép megtekintése</string>
-    <string name="whatsnew_show_after_updates">Újdonságok megjelenítése frissítés után</string>
     <string name="replay_play">Lejátszás</string>
     <string name="replay_pause">Szünet</string>
     <string name="transit_min_late">%1$d perc késés</string>

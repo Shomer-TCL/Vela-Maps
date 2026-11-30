@@ -178,22 +178,6 @@ Onboarding.openDonate(context)
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        GroupDivider()
-        // The release notes of this build, on demand (they also show once after an update).
-        Text(
-            stringResource(R.string.settings_whatsnew),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier
-                .dpadHighlight()
-                .clickable { app.vela.ui.WhatsNew.show(context, force = true) }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-        Hint(stringResource(R.string.settings_whatsnew_hint))
-        ToggleRow(
-            label = stringResource(R.string.whatsnew_show_after_updates),
-            checked = app.vela.ui.WhatsNew.enabled.value,
-            onCheckedChange = { app.vela.ui.WhatsNew.setEnabled(context, it) },
-        )
         }
         // Breathing room under the last control so the button doesn't sit right on the
         // gesture bar at the end of the scroll.

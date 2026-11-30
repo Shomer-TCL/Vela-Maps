@@ -798,11 +798,6 @@
     <string name="mapscreen_menu_rename">Umbenennen</string>
     <string name="saved_rename_title">Gespeicherten Ort umbenennen</string>
     <string name="saved_rename_action">Umbenennen</string>
-    <string name="whatsnew_title">Was ist neu in %1$s</string>
-    <string name="whatsnew_got_it">Verstanden</string>
-    <string name="whatsnew_full_notes">Vollständige Notizen</string>
-    <string name="settings_whatsnew">Was ist neu in dieser Version</string>
-    <string name="settings_whatsnew_hint">Die Versionshinweise zu dem Build, den Sie nutzen.</string>
     <string name="mapvm_export_trips_subject">Vela-Fahrten: %1$d Fahrten (%2$d Punkte)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-Fahrt: %1$d Punkte, Enden gekürzt</string>
     <string name="mapvm_area_uses_pack">Orte und Adressen für diesen Bereich sind im Download %1$s enthalten</string>
@@ -1220,7 +1215,6 @@
     <string name="settings_other_locations_auto">Weitere Standorte automatisch finden</string>
     <string name="settings_other_locations_auto_hint">Wenn eine Namenssuche bei einem einzelnen Ort landet, wird Google auch nach dessen weiteren Standorten gefragt. Das sind bei jeder solchen Suche ein paar zusätzliche Anfragen an Google. Wenn aus, erledigt das die Schaltfläche „Weitere Standorte anzeigen“, sobald Sie darauf tippen.</string>
     <string name="mapscreen_view_map">Karte ansehen</string>
-    <string name="whatsnew_show_after_updates">Nach Updates anzeigen, was neu ist</string>
     <string name="replay_play">Abspielen</string>
     <string name="replay_pause">Pause</string>
     <string name="transit_min_late">%1$d Min. verspätet</string>

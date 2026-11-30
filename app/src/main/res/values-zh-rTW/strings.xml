@@ -855,11 +855,6 @@
     <string name="mapscreen_menu_rename">重新命名</string>
     <string name="saved_rename_title">重新命名已儲存的地點</string>
     <string name="saved_rename_action">重新命名</string>
-    <string name="whatsnew_title">%1$s 的新功能</string>
-    <string name="whatsnew_got_it">知道了</string>
-    <string name="whatsnew_full_notes">完整說明</string>
-    <string name="settings_whatsnew">這個版本的新功能</string>
-    <string name="settings_whatsnew_hint">你目前使用版本的發行說明。每次更新後也會自動顯示一次。</string>
     <string name="mapvm_export_trips_subject">Vela 行程：%1$d 趟（%2$d 個定位點）</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela 行程：%1$d 個定位點，頭尾已修剪</string>
     <string name="mapvm_area_uses_pack">這個區域的地點和地址包含在%1$s下載中</string>
@@ -1270,7 +1265,6 @@
     <string name="settings_other_locations_auto">自動尋找其他分店</string>
     <string name="settings_other_locations_auto_hint">當名稱搜尋只找到一個地點時，也會向 Google 查詢它的其他分店。每次這類搜尋都會多向 Google 發出幾次請求。關閉時，改由「顯示其他分店」按鈕在你點按時查詢。</string>
     <string name="mapscreen_view_map">查看地圖</string>
-    <string name="whatsnew_show_after_updates">更新後顯示新功能</string>
     <string name="replay_play">播放</string>
     <string name="replay_pause">暫停</string>
     <string name="transit_min_late">晚 %1$d 分鐘</string>

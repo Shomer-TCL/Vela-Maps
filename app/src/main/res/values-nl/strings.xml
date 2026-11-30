@@ -898,11 +898,6 @@
     <string name="mapscreen_menu_rename">Hernoemen</string>
     <string name="saved_rename_title">Opgeslagen plaats hernoemen</string>
     <string name="saved_rename_action">Hernoemen</string>
-    <string name="whatsnew_title">Wat is er nieuw in %1$s</string>
-    <string name="whatsnew_got_it">Begrepen</string>
-    <string name="whatsnew_full_notes">Volledige notities</string>
-    <string name="settings_whatsnew">Wat is er nieuw in deze versie</string>
-    <string name="settings_whatsnew_hint">De releasenotities van de build die je gebruikt.</string>
     <string name="mapvm_export_trips_subject">Vela-ritten: %1$d ritten (%2$d punten)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-rit: %1$d punten, uiteinden ingekort</string>
     <string name="mapvm_area_uses_pack">Plaatsen en adressen voor dit gebied komen mee met de download van %1$s</string>
@@ -1220,7 +1215,6 @@
     <string name="settings_other_locations_auto">Andere locaties automatisch zoeken</string>
     <string name="settings_other_locations_auto_hint">Als een zoekopdracht op naam bij één plaats uitkomt, vraagt Vela Google ook naar de andere locaties. Dat zijn bij elke zoekopdracht van dit soort een paar extra verzoeken aan Google. Uit: een knop \"Andere locaties tonen\" doet dit wanneer je erop tikt.</string>
     <string name="mapscreen_view_map">Kaart bekijken</string>
-    <string name="whatsnew_show_after_updates">Na updates tonen wat er nieuw is</string>
     <string name="replay_play">Afspelen</string>
     <string name="replay_pause">Pauzeren</string>
     <string name="transit_min_late">%1$d min vertraagd</string>

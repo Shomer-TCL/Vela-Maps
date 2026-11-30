@@ -762,12 +762,6 @@
     <string name="welcome_google_off_title">دون Google</string>
     <string name="welcome_google_off_gives">بيانات مفتوحة فقط. دون مراجعات أو صور أو حركة مرور مباشرة.</string>
     <string name="welcome_google_off_sends">لا يُرسل شيء إلى Google.</string>
-    <string name="whatsnew_title">ما الجديد في %1$s</string>
-    <string name="whatsnew_got_it">حسناً</string>
-    <string name="whatsnew_full_notes">الملاحظات الكاملة</string>
-    <string name="settings_whatsnew">ما الجديد في هذا الإصدار</string>
-    <string name="settings_whatsnew_hint">ملاحظات الإصدار للنسخة التي تستخدمها.</string>
-    <string name="whatsnew_show_after_updates">عرض ما الجديد بعد التحديثات</string>
     <string name="welcome_donate_title">هل يعجبك Vela؟</string>
     <string name="welcome_donate_body">Vela مجاني وخالٍ من الإعلانات، ويُبنى بإمكانات متواضعة. إذا أصبح مفيداً لك، فإن تبرعاً صغيراً لمرة واحدة يساعد على استمراره. اختياري تماماً، وهذه هي المرة الوحيدة التي سيُطلب فيها ذلك. وهناك دائماً خيار «الدعم» في الإعدادات أيضاً.</string>
     <string name="welcome_donate_confirm">ادعم Vela</string>

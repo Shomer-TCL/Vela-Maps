@@ -878,11 +878,6 @@
     <string name="mapscreen_menu_rename">שנה שם</string>
     <string name="saved_rename_title">שנה שם של מקום שמור</string>
     <string name="saved_rename_action">שנה שם</string>
-    <string name="whatsnew_title">מה חדש ב-%1$s</string>
-    <string name="whatsnew_got_it">הבנתי</string>
-    <string name="whatsnew_full_notes">הערות מלאות</string>
-    <string name="settings_whatsnew">מה חדש בגרסה הזו</string>
-    <string name="settings_whatsnew_hint">הערות המהדורה של גרסת הבנייה שפועלת כעת.</string>
     <string name="mapvm_export_trips_subject">נסיעות של Vela: %1$d נסיעות (%2$d נקודות)</string>
     <string name="mapvm_export_trip_scrubbed_subject">נסיעה של Vela: %1$d נקודות, הקצוות נגזמו</string>
     <string name="mapvm_area_uses_pack">מקומות וכתובות לאזור הזה מגיעים עם ההורדה של %1$s</string>
@@ -1209,7 +1204,6 @@
     <string name="settings_other_locations_auto">מצא סניפים אחרים אוטומטית</string>
     <string name="settings_other_locations_auto_hint">כשחיפוש לפי שם מגיע למקום אחד, היישום מבקש מ־Google גם את הסניפים האחרים שלו. אלה כמה בקשות נוספות ל־Google בכל חיפוש כזה. כשכבוי, כפתור \"הצגת סניפים אחרים\" עושה זאת כשמקישים עליו.</string>
     <string name="mapscreen_view_map">הצג מפה</string>
-    <string name="whatsnew_show_after_updates">הצג מה חדש אחרי עדכונים</string>
     <string name="replay_play">נגן</string>
     <string name="replay_pause">השהה</string>
     <string name="transit_min_late">איחור של %1$d דק׳</string>

@@ -729,12 +729,6 @@
     <string name="welcome_google_off_title">Fără Google</string>
     <string name="welcome_google_off_gives">Doar date deschise. Fără recenzii, fotografii sau informații în timp real despre trafic.</string>
     <string name="welcome_google_off_sends">Nu se transmite nimic către Google.</string>
-    <string name="whatsnew_title">Noutăți în %1$s</string>
-    <string name="whatsnew_got_it">Am înțeles</string>
-    <string name="whatsnew_full_notes">Note complete</string>
-    <string name="settings_whatsnew">Noutăți în această versiune</string>
-    <string name="settings_whatsnew_hint">Notele de lansare pentru versiunea pe care o utilizezi.</string>
-    <string name="whatsnew_show_after_updates">Afișează noutățile după actualizări</string>
     <string name="welcome_donate_title">Îți place Vela?</string>
     <string name="welcome_donate_body">Vela este gratuită și fără reclame, fiind dezvoltată cu un buget foarte redus. Dacă ți s-a dovedit utilă, o mică donație unică ne ajută să o menținem în funcțiune. Este o acțiune complet opțională, iar aceasta este singura dată când ți se va solicita acest lucru. De asemenea, în Setări vei găsi întotdeauna o secțiune dedicată sprijinului.</string>
     <string name="welcome_donate_confirm">Susține Vela</string>

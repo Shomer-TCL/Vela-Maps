@@ -749,12 +749,6 @@
     <string name="welcome_google_off_title">ไม่ใช้ Google</string>
     <string name="welcome_google_off_gives">ใช้ข้อมูลแบบเปิดเท่านั้น ไม่มีรีวิว รูปภาพ หรือการจราจรสด</string>
     <string name="welcome_google_off_sends">ไม่มีข้อมูลใดส่งไปยัง Google</string>
-    <string name="whatsnew_title">มีอะไรใหม่ใน %1$s</string>
-    <string name="whatsnew_got_it">เข้าใจแล้ว</string>
-    <string name="whatsnew_full_notes">บันทึกฉบับเต็ม</string>
-    <string name="settings_whatsnew">มีอะไรใหม่ในเวอร์ชันนี้</string>
-    <string name="settings_whatsnew_hint">บันทึกประจำรุ่นของบิลด์ที่คุณใช้อยู่</string>
-    <string name="whatsnew_show_after_updates">แสดงสิ่งที่มีใหม่หลังการอัปเดต</string>
     <string name="welcome_donate_title">ชอบ Vela ไหม</string>
     <string name="welcome_donate_body">Vela ใช้ฟรีและไม่มีโฆษณา สร้างด้วยทุนอันจำกัด หากแอปมีประโยชน์กับคุณ การบริจาคเล็กๆ น้อยๆ ครั้งเดียวจะช่วยให้แอปไปต่อได้ ไม่บังคับแต่อย่างใด และจะถามแค่ครั้งนี้ครั้งเดียว ในการตั้งค่ายังมีเมนูสนับสนุนอยู่เสมอ</string>
     <string name="welcome_donate_confirm">สนับสนุน Vela</string>

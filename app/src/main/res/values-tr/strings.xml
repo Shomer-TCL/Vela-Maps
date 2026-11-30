@@ -734,12 +734,6 @@
     <string name="welcome_google_off_title">Google kullanma</string>
     <string name="welcome_google_off_gives">Yalnızca açık veriler. Yorum, fotoğraf veya canlı trafik yok.</string>
     <string name="welcome_google_off_sends">Google\'a hiçbir şey gönderilmez.</string>
-    <string name="whatsnew_title">%1$s sürümündeki yenilikler</string>
-    <string name="whatsnew_got_it">Anladım</string>
-    <string name="whatsnew_full_notes">Tüm notlar</string>
-    <string name="settings_whatsnew">Bu sürümdeki yenilikler</string>
-    <string name="settings_whatsnew_hint">Kullandığınız derlemenin sürüm notları.</string>
-    <string name="whatsnew_show_after_updates">Güncellemelerden sonra yenilikleri göster</string>
     <string name="welcome_donate_title">Vela\'yı beğendiniz mi?</string>
     <string name="welcome_donate_body">Vela ücretsiz, reklamsız ve kısıtlı bütçeyle geliştiriliyor. İşinize yarıyorsa tek seferlik küçük bir bağış devam etmesine yardımcı olur. Tamamen isteğe bağlıdır ve bu istek yalnızca bir kez gösterilir. Ayarlar\'da her zaman Destek seçeneği de vardır.</string>
     <string name="welcome_donate_confirm">Vela\'yı destekle</string>

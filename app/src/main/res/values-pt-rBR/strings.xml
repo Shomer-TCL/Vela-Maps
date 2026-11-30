@@ -897,11 +897,6 @@
     <string name="mapscreen_menu_rename">Renomear</string>
     <string name="saved_rename_title">Renomear o local salvo</string>
     <string name="saved_rename_action">Renomear</string>
-    <string name="whatsnew_title">Novidades da versão %1$s</string>
-    <string name="whatsnew_got_it">Entendi</string>
-    <string name="whatsnew_full_notes">Notas completas</string>
-    <string name="settings_whatsnew">Novidades desta versão</string>
-    <string name="settings_whatsnew_hint">As notas de lançamento da versão que você tem instalada. Aparecem também uma vez após cada atualização.</string>
     <string name="mapvm_export_trips_subject">Viagens do Vela: %1$d trajetos (%2$d pontos)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Viagem do Vela: %1$d pontos, pontas cortadas</string>
     <string name="mapvm_area_uses_pack">Os locais e os endereços desta área vêm com o download de %1$s</string>
@@ -1221,7 +1216,6 @@
     <string name="settings_other_locations_auto">Encontrar outras unidades automaticamente</string>
     <string name="settings_other_locations_auto_hint">Quando uma pesquisa por nome chega a um único local, pergunta também ao Google pelas outras unidades. São algumas solicitações a mais ao Google a cada pesquisa desse tipo. Desativado, um botão \"Mostrar outras unidades\" faz isso quando você toca nele.</string>
     <string name="mapscreen_view_map">Ver mapa</string>
-    <string name="whatsnew_show_after_updates">Mostrar novidades após as atualizações</string>
     <string name="replay_play">Reproduzir</string>
     <string name="replay_pause">Pausar</string>
     <string name="transit_min_late">%1$d min de atraso</string>

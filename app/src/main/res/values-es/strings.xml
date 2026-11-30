@@ -798,11 +798,6 @@
     <string name="mapscreen_menu_rename">Renombrar</string>
     <string name="saved_rename_title">Renombrar el lugar guardado</string>
     <string name="saved_rename_action">Renombrar</string>
-    <string name="whatsnew_title">Novedades de %1$s</string>
-    <string name="whatsnew_got_it">Entendido</string>
-    <string name="whatsnew_full_notes">Notas completas</string>
-    <string name="settings_whatsnew">Novedades de esta versión</string>
-    <string name="settings_whatsnew_hint">Las notas de la versión que tienes instalada. También se muestran una vez después de cada actualización.</string>
     <string name="mapvm_export_trips_subject">Trayectos de Vela: %1$d recorridos (%2$d puntos)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Trayecto de Vela: %1$d puntos, extremos recortados</string>
     <string name="mapvm_area_uses_pack">Los lugares y las direcciones de esta zona vienen con la descarga de %1$s</string>
@@ -1220,7 +1215,6 @@
     <string name="settings_other_locations_auto">Buscar otras ubicaciones automáticamente</string>
     <string name="settings_other_locations_auto_hint">Cuando una búsqueda por nombre da con un solo lugar, también se pregunta a Google por sus otras ubicaciones. Son unas pocas peticiones más a Google en cada búsqueda de ese tipo. Desactivado, lo hace el botón «Mostrar otras ubicaciones» cuando lo tocas.</string>
     <string name="mapscreen_view_map">Ver mapa</string>
-    <string name="whatsnew_show_after_updates">Mostrar las novedades tras actualizar</string>
     <string name="replay_play">Reproducir</string>
     <string name="replay_pause">Pausar</string>
     <string name="transit_min_late">%1$d min de retraso</string>

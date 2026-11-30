@@ -747,12 +747,6 @@
     <string name="welcome_google_off_title">Bez Googlu</string>
     <string name="welcome_google_off_gives">Iba otvorené údaje. Bez recenzií, fotiek a aktuálnej premávky.</string>
     <string name="welcome_google_off_sends">Googlu sa neodosiela nič.</string>
-    <string name="whatsnew_title">Novinky vo verzii %1$s</string>
-    <string name="whatsnew_got_it">Rozumiem</string>
-    <string name="whatsnew_full_notes">Všetky poznámky k vydaniu</string>
-    <string name="settings_whatsnew">Novinky v tejto verzii</string>
-    <string name="settings_whatsnew_hint">Poznámky k vydaniu verzie, ktorú používate.</string>
-    <string name="whatsnew_show_after_updates">Zobrazovať novinky po aktualizácii</string>
     <string name="welcome_donate_title">Páči sa vám Vela?</string>
     <string name="welcome_donate_body">Vela je bezplatná a bez reklám a vzniká s minimálnym rozpočtom. Ak vám je užitočná, malý jednorazový príspevok pomôže v jej vývoji. Je to úplne dobrovoľné a toto je jediný raz, keď sa vás opýta. V Nastaveniach je navyše vždy položka Podpora.</string>
     <string name="welcome_donate_confirm">Podporiť Vela</string>

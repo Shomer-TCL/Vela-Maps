@@ -806,11 +806,6 @@
     <string name="mapscreen_menu_rename">Переименовать</string>
     <string name="saved_rename_title">Переименовать сохранённое место</string>
     <string name="saved_rename_action">Переименовать</string>
-    <string name="whatsnew_title">Что нового в %1$s</string>
-    <string name="whatsnew_got_it">Понятно</string>
-    <string name="whatsnew_full_notes">Полный список</string>
-    <string name="settings_whatsnew">Что нового в этой версии</string>
-    <string name="settings_whatsnew_hint">Список изменений сборки, которой вы пользуетесь. Он также показывается один раз после каждого обновления.</string>
     <string name="mapvm_export_trips_subject">Поездки Vela: %1$d шт. (%2$d точек)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Поездка Vela: %1$d точек, концы обрезаны</string>
     <string name="mapvm_area_uses_pack">Места и адреса для этой области входят в загрузку «%1$s»</string>
@@ -1259,7 +1254,6 @@
     <string name="settings_other_locations_auto">Искать другие филиалы автоматически</string>
     <string name="settings_other_locations_auto_hint">Когда поиск по названию находит одно место, Vela также запрашивает у Google другие его филиалы. Это несколько дополнительных запросов к Google при каждом таком поиске. Если выключено, то же самое делает кнопка «Показать другие филиалы», когда вы её нажимаете.</string>
     <string name="mapscreen_view_map">Показать карту</string>
-    <string name="whatsnew_show_after_updates">Показывать, что нового, после обновлений</string>
     <string name="replay_play">Воспроизвести</string>
     <string name="replay_pause">Пауза</string>
     <string name="transit_min_late">опаздывает на %1$d мин</string>

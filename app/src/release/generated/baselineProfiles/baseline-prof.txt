@@ -20239,13 +20239,6 @@ Lapp/vela/ui/WelcomeScreenKt$WelcomeScreen$7$1;
 HSPLapp/vela/ui/WelcomeScreenKt$WelcomeScreen$7$1;-><init>(Landroid/content/Context;Lapp/vela/ui/map/MapViewModel;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/MutableState;Landroidx/compose/runtime/MutableState;Landroidx/compose/runtime/MutableState;Landroidx/compose/runtime/MutableState;)V
 PLapp/vela/ui/WelcomeScreenKt$WelcomeScreen$7$1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 PLapp/vela/ui/WelcomeScreenKt$WelcomeScreen$7$1;->invoke(Z)V
-Lapp/vela/ui/WhatsNew;
-HSPLapp/vela/ui/WhatsNew;-><clinit>()V
-HSPLapp/vela/ui/WhatsNew;-><init>()V
-HSPLapp/vela/ui/WhatsNew;->getNotes()Landroidx/compose/runtime/MutableState;
-HSPLapp/vela/ui/WhatsNew;->init(Landroid/content/Context;)V
-Lapp/vela/ui/WhatsNew$$ExternalSyntheticLambda0;
-HSPLapp/vela/ui/WhatsNew$$ExternalSyntheticLambda0;-><init>()V
 Lapp/vela/ui/ZoomToTurn;
 HSPLapp/vela/ui/ZoomToTurn;-><clinit>()V
 HSPLapp/vela/ui/ZoomToTurn;-><init>()V

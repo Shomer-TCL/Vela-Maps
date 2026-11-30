@@ -900,11 +900,6 @@
     <string name="mapscreen_menu_rename">Mudar o nome</string>
     <string name="saved_rename_title">Mudar o nome do local guardado</string>
     <string name="saved_rename_action">Mudar o nome</string>
-    <string name="whatsnew_title">Novidades da versão %1$s</string>
-    <string name="whatsnew_got_it">Entendido</string>
-    <string name="whatsnew_full_notes">Notas completas</string>
-    <string name="settings_whatsnew">Novidades desta versão</string>
-    <string name="settings_whatsnew_hint">As notas de lançamento da versão que tem instalada.</string>
     <string name="mapvm_export_trips_subject">Viagens da Vela: %1$d trajetos (%2$d pontos)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Viagem da Vela: %1$d pontos, pontas cortadas</string>
     <string name="mapvm_area_uses_pack">Os locais e as moradas desta área vêm com a transferência de %1$s</string>
@@ -1231,7 +1226,6 @@
     <string name="settings_other_locations_auto">Procurar outras localizações automaticamente</string>
     <string name="settings_other_locations_auto_hint">Quando uma pesquisa por nome dá um só local, pede também à Google as outras localizações. São mais alguns pedidos à Google em cada pesquisa desse tipo. Desligado, um botão \"Mostrar outras localizações\" faz isso quando lhe toca.</string>
     <string name="mapscreen_view_map">Ver mapa</string>
-    <string name="whatsnew_show_after_updates">Mostrar as novidades após as atualizações</string>
     <string name="replay_play">Reproduzir</string>
     <string name="replay_pause">Pausar</string>
     <string name="transit_min_late">%1$d min de atraso</string>

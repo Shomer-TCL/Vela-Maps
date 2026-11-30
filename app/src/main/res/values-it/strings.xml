@@ -899,11 +899,6 @@
     <string name="mapscreen_menu_rename">Rinomina</string>
     <string name="saved_rename_title">Rinomina luogo salvato</string>
     <string name="saved_rename_action">Rinomina</string>
-    <string name="whatsnew_title">Novità di %1$s</string>
-    <string name="whatsnew_got_it">Ho capito</string>
-    <string name="whatsnew_full_notes">Note di cambiamento complete</string>
-    <string name="settings_whatsnew">Novità di questa versione</string>
-    <string name="settings_whatsnew_hint">Le note di rilascio della build che stai usando.</string>
     <string name="mapvm_export_trips_subject">Viaggi Vela: %1$d percorsi (%2$d punti)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Viaggio Vela: %1$d punti, estremità tagliate</string>
     <string name="mapvm_area_uses_pack">I luoghi e gli indirizzi di questa zona arrivano con il download di %1$s</string>
@@ -1230,7 +1225,6 @@
     <string name="settings_other_locations_auto">Trova automaticamente le altre sedi</string>
     <string name="settings_other_locations_auto_hint">Quando la ricerca di un nome porta a un solo luogo, chiede a Google anche le sue altre sedi. Sono alcune richieste in più a Google per ogni ricerca di questo tipo. Se disattivato, lo fa il pulsante \"Mostra altre sedi\" quando lo tocchi.</string>
     <string name="mapscreen_view_map">Vedi mappa</string>
-    <string name="whatsnew_show_after_updates">Mostra le novità dopo gli aggiornamenti</string>
     <string name="replay_play">Riproduci</string>
     <string name="replay_pause">Pausa</string>
     <string name="transit_min_late">%1$d min di ritardo</string>

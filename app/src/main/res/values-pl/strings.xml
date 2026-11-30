@@ -908,11 +908,6 @@
     <string name="mapscreen_menu_rename">Zmień nazwę</string>
     <string name="saved_rename_title">Zmień nazwę zapisanego miejsca</string>
     <string name="saved_rename_action">Zmień nazwę</string>
-    <string name="whatsnew_title">Co nowego w %1$s</string>
-    <string name="whatsnew_got_it">OK</string>
-    <string name="whatsnew_full_notes">Pełne informacje</string>
-    <string name="settings_whatsnew">Co nowego w tej wersji</string>
-    <string name="settings_whatsnew_hint">Informacje o wydaniu kompilacji której używasz. Pokazują się też raz po każdej aktualizacji.</string>
     <string name="mapvm_export_trips_subject">Podróże Vela: %1$d przejazdów (%2$d punktów)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Podróż Vela: %1$d punktów, końce przycięte</string>
     <string name="mapvm_area_uses_pack">Miejsca i adresy dla tego obszaru są w pobraniu %1$s</string>
@@ -1244,7 +1239,6 @@
     <string name="settings_other_locations_auto">Znajduj inne lokalizacje automatycznie</string>
     <string name="settings_other_locations_auto_hint">Gdy wyszukiwanie nazwy trafia na jedno miejsce, Vela pyta też Google o jego inne lokalizacje. To kilka dodatkowych zapytań do Google przy każdym takim wyszukiwaniu. Po wyłączeniu robi to przycisk „Pokaż inne lokalizacje”, gdy go dotkniesz.</string>
     <string name="mapscreen_view_map">Pokaż mapę</string>
-    <string name="whatsnew_show_after_updates">Pokazuj nowości po aktualizacjach</string>
     <string name="replay_play">Odtwórz</string>
     <string name="replay_pause">Wstrzymaj</string>
     <string name="transit_min_late">%1$d min opóźnienia</string>

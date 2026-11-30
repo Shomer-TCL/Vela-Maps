@@ -737,12 +737,6 @@
     <string name="welcome_google_off_title">Χωρίς Google</string>
     <string name="welcome_google_off_gives">Ανοιχτά δεδομένα μόνο. Όχι σχόλια, φωτογραφίες ή ζωντανή κυκλοφορία.</string>
     <string name="welcome_google_off_sends">Τίποτα δεν αποστέλλεται στην Google.</string>
-    <string name="whatsnew_title">Τι νέο υπάρχει στην έκδοση %1$s</string>
-    <string name="whatsnew_got_it">Το κατάλαβα</string>
-    <string name="whatsnew_full_notes">Πλήρης σημειώσεις</string>
-    <string name="settings_whatsnew">Τι νέο υπάρχει σε αυτή την έκδοση</string>
-    <string name="settings_whatsnew_hint">Οι σημειώσεις έκδοσης για την έκδοση που χρησιμοποιείτε</string>
-    <string name="whatsnew_show_after_updates">Εμφάνιση των νέων στοιχείων μετά τις ενημερώσεις</string>
     <string name="welcome_donate_title">Σας αρέσει το Vela;</string>
     <string name="welcome_donate_body">Το Vela είναι δωρεάν και χωρίς διαφημίσεις, και αναπτύσσεται με περιορισμένους πόρους. Αν σας έχει φανεί χρήσιμο, μια μικρή εφάπαξ δωρεά βοηθά να συνεχιστεί η ανάπτυξή του. Είναι εντελώς προαιρετική και αυτή είναι η μόνη φορά που θα σας ζητηθεί. Υπάρχει πάντα και η επιλογή «Υποστήριξη» στις Ρυθμίσεις.</string>
     <string name="welcome_donate_confirm">Στηρίξτε το Vela</string>

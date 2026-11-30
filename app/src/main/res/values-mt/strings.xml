@@ -561,12 +561,6 @@
     <string name="welcome_google_off_title">Bla Google</string>
     <string name="welcome_google_off_gives">Dejta pubblika biss. Mkngħajr riċensjonijiet, ritratti jew traffiku kurrenti.</string>
     <string name="welcome_google_off_sends">Xejn ma jintbagħat lil Google.</string>
-    <string name="whatsnew_title">X\'inhu ġdid f\'%1$s</string>
-    <string name="whatsnew_got_it">Fhimt</string>
-    <string name="whatsnew_full_notes">In-noti sħaħ</string>
-    <string name="settings_whatsnew">X\'inhu ġdid f\'dil-verżjoni</string>
-    <string name="settings_whatsnew_hint">In-noti tal-ħarġa għall-bini li qed tuża.</string>
-    <string name="whatsnew_show_after_updates">Urini x\'inhu ġdid wara aġġornament</string>
     <string name="welcome_donate_title">Qed tapprezza lil Vela?</string>
     <string name="welcome_donate_body">Vela hija b\'xejn u mingħajr reklami, żviluppata b\'appoġġ minimu finanzjarju. Jekk saret utli, donazzjoni ta\' darba tgħin l-iżviluppaturi tagħha biex jibqgħu sejrin. Din hija kompletament l-għażla tiegħek, u din hija l-unika darba li se nsaqsuk għaliha. Tista\' dejjem issib il-buttuna li tgħid Appoġġ fil-Preferenzi ukoll, jekk tkun trid tgħin darb\'oħra.</string>
     <string name="welcome_donate_confirm">Appoġġa lil Vela</string>

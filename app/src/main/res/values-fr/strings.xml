@@ -796,11 +796,6 @@
     <string name="mapscreen_menu_rename">Renommer</string>
     <string name="saved_rename_title">Renommer le lieu enregistré</string>
     <string name="saved_rename_action">Renommer</string>
-    <string name="whatsnew_title">Nouveautés de %1$s</string>
-    <string name="whatsnew_got_it">Compris</string>
-    <string name="whatsnew_full_notes">Notes complètes</string>
-    <string name="settings_whatsnew">Nouveautés de cette version</string>
-    <string name="settings_whatsnew_hint">Les notes de version du build que vous utilisez.</string>
     <string name="mapvm_export_trips_subject">Trajets Vela : %1$d trajets (%2$d points)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Trajet Vela : %1$d points, extrémités rognées</string>
     <string name="mapvm_area_uses_pack">Les lieux et adresses de cette zone sont inclus dans le téléchargement de %1$s</string>
@@ -1227,7 +1222,6 @@
     <string name="settings_other_locations_auto">Trouver les autres adresses automatiquement</string>
     <string name="settings_other_locations_auto_hint">Quand une recherche par nom aboutit à un seul lieu, demande aussi à Google ses autres adresses. Cela représente quelques requêtes Google en plus à chaque recherche de ce type. Désactivé, un bouton « Afficher les autres adresses » le fait quand vous le touchez.</string>
     <string name="mapscreen_view_map">Voir la carte</string>
-    <string name="whatsnew_show_after_updates">Afficher les nouveautés après les mises à jour</string>
     <string name="replay_play">Lecture</string>
     <string name="replay_pause">Pause</string>
     <string name="transit_min_late">%1$d min de retard</string>

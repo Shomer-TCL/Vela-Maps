@@ -727,12 +727,6 @@
     <string name="welcome_google_off_title">Tanpa Google</string>
     <string name="welcome_google_off_gives">Hanya data terbuka. Tanpa ulasan, foto, atau lalu lintas langsung.</string>
     <string name="welcome_google_off_sends">Tidak ada yang dikirim ke Google.</string>
-    <string name="whatsnew_title">Yang baru di %1$s</string>
-    <string name="whatsnew_got_it">Mengerti</string>
-    <string name="whatsnew_full_notes">Catatan lengkap</string>
-    <string name="settings_whatsnew">Yang baru di versi ini</string>
-    <string name="settings_whatsnew_hint">Catatan rilis untuk build yang Anda gunakan.</string>
-    <string name="whatsnew_show_after_updates">Tampilkan catatan rilis setelah pembaruan</string>
     <string name="welcome_donate_title">Menikmati Vela?</string>
     <string name="welcome_donate_body">Vela gratis dan bebas iklan, dikembangkan dengan sumber daya terbatas. Jika bermanfaat, donasi kecil satu kali membantu kelangsungannya. Sepenuhnya opsional, dan ini adalah satu-satunya saat penawaran ini muncul. Selalu ada menu Dukungan di Setelan.</string>
     <string name="welcome_donate_confirm">Dukung Vela</string>

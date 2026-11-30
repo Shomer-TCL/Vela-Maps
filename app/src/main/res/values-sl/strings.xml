@@ -636,9 +636,6 @@
     <string name="welcome_google_off_title">Brez Googla</string>
     <string name="welcome_google_off_gives">Samo odprti podatki. Brez ocen, fotografij ali prometa v živo.</string>
     <string name="welcome_google_off_sends">Googlu se ne pošlje nič.</string>
-    <string name="whatsnew_got_it">Razumem</string>
-    <string name="whatsnew_full_notes">Celotne opombe ob izdaji</string>
-    <string name="settings_whatsnew_hint">Opombe ob izdaji za trenutno različico aplikacije.</string>
     <string name="welcome_donate_title">Ti je Vela všeč?</string>
     <string name="welcome_donate_confirm">Podpri Velo</string>
     <string name="welcome_donate_dismiss">Morda pozneje</string>
@@ -764,7 +761,6 @@
     <string name="settings_maps_links_on">Povezave Google Zemljevidov se odprejo v Veli.</string>
     <string name="settings_maps_links_open">Nastavitve privzetega odpiranja</string>
     <string name="place_clear_parking">Odstrani parkirno mesto</string>
-    <string name="settings_whatsnew">Novosti v tej različici</string>
     <string name="settings_parking_history">Zgodovina parkiranja</string>
     <string name="settings_voice_volume">Glasnost navodil</string>
     <string name="settings_voice_volume_softer">Tišje</string>
@@ -938,8 +934,6 @@
     <string name="root_voice_body_intro">Velin lastni glas v celoti deluje v telefonu: naravna govorna navodila brez računa in dodatne aplikacije. Priporočena možnost z enkratnim prenosom %1$d MB.</string>
     <string name="nav_arrived">Prispeli ste</string>
     <string name="welcome_cameras_intro">Ta oznaka na zemljevidu označuje kamero Flock ali drugo kamero za prepoznavanje registrskih tablic. Vela omogoča tudi:</string>
-    <string name="whatsnew_title">Novosti v različici %1$s</string>
-    <string name="whatsnew_show_after_updates">Po posodobitvah prikaži novosti</string>
     <string name="welcome_donate_body">Vela je brezplačna, brez oglasov in se razvija z zelo skromnimi sredstvi. Če vam koristi, lahko z majhno enkratno donacijo podprete nadaljnji razvoj. Donacija je povsem prostovoljna in to je edini poziv. Možnost Podpora je vedno na voljo tudi v nastavitvah.</string>
     <string name="mapvm_shortcut_set">%1$s: nastavljeno na %2$s</string>
     <string name="mapvm_search_needs_recalibration">Iskanje potrebuje ponovno umerjanje: %1$s</string>
