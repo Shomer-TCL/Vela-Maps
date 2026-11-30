@@ -419,16 +419,6 @@
     <string name="mapscreen_your_destination">Ihrem Ziel</string>
     <string name="mapvm_resume_waiting_gps">Warten auf GPS, um die Navigation fortzusetzen…</string>
     <string name="mapvm_resume_failed">Navigation konnte nicht fortgesetzt werden</string>
-    <string name="update_available_title">Vela %1$s ist verfügbar</string>
-    <string name="update_downloading">Wird heruntergeladen… %1$d%%</string>
-    <string name="update_later">Nicht jetzt</string>
-    <string name="update_install">Aktualisieren</string>
-    <string name="update_download_failed">Update-Download fehlgeschlagen. Versuch es später noch mal.</string>
-    <string name="settings_update_auto">Beim Start nach Updates suchen</string>
-    <string name="settings_update_auto_hint">Prüft etwa täglich auf GitHub und bietet neuere Versionen an. Ausschalten, wenn du über Obtainium aktualisierst.</string>
-    <string name="settings_update_check_now">Nach Updates suchen</string>
-    <string name="settings_update_checking">Wird geprüft…</string>
-    <string name="settings_update_none">Du bist auf der neuesten Version.</string>
     <string name="settings_place_pages">Ortsseiten</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -508,8 +498,6 @@
         <item quantity="other">Liste speichern · %1$d Orte</item>
     </plurals>
     <string name="map_list_saved">„%1$s“ in deinen Listen gespeichert</string>
-    <string name="settings_update_nightly">Nightly-Builds einschließen</string>
-    <string name="settings_update_nightly_hint">Auf den neuesten Nightly (Vorabversion) aktualisieren statt nur auf stabile Versionen. Nightlies sind aktueller, aber weniger getestet.</string>
     <string name="settings_lists_export_hint">Sichern Sie Ihre Listen in einer Datei oder stellen Sie sie auf einem anderen Gerät wieder her. Beim Importieren kann auch eine Liste aus dem Ordner „Gespeichert“ von Google Takeout übernommen werden (eine CSV-Datei pro Liste); dabei wird jeder Ort in der Liste nachgeschlagen, daher ist eine Internetverbindung erforderlich.</string>
     <string name="settings_lists_imported">%1$d Liste(n) importiert</string>
     <string name="settings_places_imported">%1$d Ort(e) importiert</string>
@@ -667,8 +655,6 @@
     <string name="place_tab_reviews">Rezensionen</string>
     <string name="place_tab_about">Info</string>
     <string name="place_copy_name">Namen kopieren</string>
-    <string name="update_notes_show">Was ist neu</string>
-    <string name="update_notes_hide">Neuerungen ausblenden</string>
     <string name="settings_puck_size">Pfeilgröße</string>
     <string name="settings_puck_size_normal">Normal</string>
     <string name="settings_puck_size_large">Groß</string>
@@ -823,7 +809,6 @@
     <string name="navservice_channel_turns_name">Gesprochene Abbiegehinweise</string>
     <string name="download_notif_channel">Downloads</string>
     <string name="download_notif_title">%1$s wird heruntergeladen</string>
-    <string name="download_label_update">Vela-Update</string>
     <string name="download_label_map_data">Kartendaten</string>
     <string name="download_label_offline_places">Offline-Orte</string>
     <string name="map_area_downloading">Dieser Bereich wird offline gespeichert · %1$d%%</string>
@@ -840,11 +825,6 @@
     <string name="place_transit_tram">Straßenbahn</string>
     <string name="settings_parking_history_empty">Noch keine Parkplätze gespeichert. Tippen Sie auf der Karte auf die Schaltfläche P, um zu speichern, wo Sie geparkt haben.</string>
     <string name="list_emoji_label">Beliebiges Emoji eingeben</string>
-    <string name="settings_update_channel">Update-Kanal</string>
-    <string name="settings_update_channel_stable">Stabil (wöchentlich)</string>
-    <string name="settings_update_channel_nightly">Nightly (täglich)</string>
-    <string name="settings_update_channel_canary">Canary (Entwicklungs-Builds)</string>
-    <string name="settings_update_channel_hint">Stabil bekommt eine getestete Version pro Woche. Nightly bekommt an jedem Tag mit Änderungen einen Build. Canary folgt der laufenden Entwicklung und kann jederzeit kaputtgehen.</string>
     <string name="settings_voice_volume">Lautstärke der Ansagen</string>
     <string name="settings_voice_volume_softer">Leiser</string>
     <string name="settings_voice_volume_normal">Normal</string>
@@ -990,10 +970,6 @@
     <string name="mapvm_graphs_retired">Das Offline-Routing verwendet jetzt ein kleineres Format. Laden Sie Ihre Regionen unter Einstellungen, Offline-Karten erneut herunter.</string>
     <string name="navservice_notif_action_pause">Pause</string>
     <string name="navservice_notif_action_resume">Fortsetzen</string>
-    <string name="update_car_title">Mit diesem Update verschwindet Vela aus Android Auto</string>
-    <string name="update_car_body">Vela wurde so installiert, wie Android Auto es akzeptiert. Wenn Sie dieses Update hier installieren, geht das verloren, und das Auto listet Vela nicht mehr, bis Sie die Datei mit dem Tool installieren, das Sie beim ersten Mal verwendet haben (AAEnabler, King Installer).\n\nSpeichern Sie die Datei und installieren Sie sie auf diesem Weg, damit es im Auto weiter funktioniert.</string>
-    <string name="update_car_save">Datei speichern</string>
-    <string name="update_car_anyway">Trotzdem aktualisieren</string>
     <string name="place_transit_cached">Stand: %1$s. Keine Verbindung, die Zeiten können sich also geändert haben.</string>
     <string name="car_pause">Pause</string>
     <string name="car_resume">Fortsetzen</string>

@@ -590,8 +590,6 @@
     <string name="place_open_web">เปิดบนเว็บ</string>
     <string name="place_copy_link">คัดลอกลิงก์</string>
     <string name="place_copy_name">คัดลอกชื่อ</string>
-    <string name="update_notes_show">มีอะไรใหม่</string>
-    <string name="update_notes_hide">ซ่อนสิ่งที่มีใหม่</string>
     <string name="place_name_copied">คัดลอกชื่อแล้ว</string>
     <string name="place_link_copied">คัดลอกลิงก์แล้ว</string>
     <string name="place_share_gmaps_link">ลิงก์ Google Maps</string>
@@ -846,30 +844,15 @@
     <string name="navservice_channel_name">การนำทาง</string>
     <string name="navservice_channel_turns_name">เสียงแจ้งเตือนการเลี้ยว</string>
 
-    <string name="update_available_title">Vela %1$s พร้อมให้ใช้งานแล้ว</string>
-    <string name="update_downloading">กำลังดาวน์โหลด… %1$d%%</string>
-    <string name="update_later">ไว้ทีหลัง</string>
-    <string name="update_install">อัปเดต</string>
-    <string name="update_download_failed">ดาวน์โหลดอัปเดตไม่สำเร็จ โปรดลองอีกครั้งในภายหลัง</string>
-    <string name="update_car_title">การอัปเดตนี้จะทำให้ Vela หายไปจาก Android Auto</string>
-    <string name="update_car_body">Vela ถูกติดตั้งด้วยวิธีที่ Android Auto ยอมรับ การติดตั้งอัปเดตนี้ที่นี่จะแทนที่การติดตั้งนั้น และรถจะไม่แสดง Vela อีกจนกว่าคุณจะติดตั้งไฟล์ด้วยเครื่องมือเดียวกับที่ใช้ครั้งแรก (AAEnabler, King Installer)\n\nบันทึกไฟล์แล้วติดตั้งด้วยวิธีนั้นเพื่อให้ใช้กับรถได้ต่อ</string>
-    <string name="update_car_save">บันทึกไฟล์</string>
-    <string name="update_car_anyway">อัปเดตต่อไป</string>
     <!-- Background-download keeper notification (DownloadService, issue #212). -->
     <string name="download_notif_channel">การดาวน์โหลด</string>
     <string name="download_notif_title">กำลังดาวน์โหลด %1$s</string>
-    <string name="download_label_update">อัปเดต Vela</string>
     <string name="download_label_map_data">ข้อมูลแผนที่</string>
     <string name="download_label_offline_places">สถานที่ออฟไลน์</string>
     <string name="map_area_downloading">กำลังบันทึกพื้นที่นี้สำหรับใช้ออฟไลน์ · %1$d%%</string>
     <string name="offline_area_saved">บันทึกพื้นที่นี้สำหรับใช้ออฟไลน์แล้ว</string>
     <string name="offline_area_failed">ดาวน์โหลดออฟไลน์ไม่สำเร็จ โปรดลองอีกครั้งในภายหลัง</string>
     <string name="offline_area_too_large">พื้นที่ใหญ่เกินไป ซูมเข้าแล้วบันทึกพื้นที่ที่เล็กลง</string>
-    <string name="settings_update_auto">ตรวจหาอัปเดตเมื่อเปิดแอป</string>
-    <string name="settings_update_auto_hint">ตรวจสอบ GitHub ประมาณวันละครั้งและเสนอเวอร์ชันที่ใหม่กว่า ปิดตัวเลือกนี้หากคุณอัปเดตผ่าน Obtainium</string>
-    <string name="settings_update_check_now">ตรวจหาอัปเดต</string>
-    <string name="settings_update_checking">กำลังตรวจสอบ…</string>
-    <string name="settings_update_none">คุณใช้เวอร์ชันล่าสุดอยู่แล้ว</string>
     <string name="settings_place_pages">หน้าสถานที่</string>
     <plurals name="place_transit_stops">
         <item quantity="other">%1$d ป้าย</item>
@@ -1049,13 +1032,6 @@
     <string name="draw_list_name">ภาพวาดของฉัน</string>
     <string name="draw_delete">ลบภาพวาดนี้</string>
     <string name="map_list_saved">บันทึก “%1$s” ลงในรายการของคุณแล้ว</string>
-    <string name="settings_update_nightly">รวมบิลด์รายคืน</string>
-    <string name="settings_update_nightly_hint">อัปเดตเป็นบิลด์รายคืน (รุ่นทดลอง) ล่าสุดแทนที่จะใช้เฉพาะรุ่นเสถียร บิลด์รายคืนใหม่กว่าแต่ผ่านการทดสอบน้อยกว่า</string>
-    <string name="settings_update_channel">ช่องทางการอัปเดต</string>
-    <string name="settings_update_channel_stable">เสถียร (รายสัปดาห์)</string>
-    <string name="settings_update_channel_nightly">รายคืน (รายวัน)</string>
-    <string name="settings_update_channel_canary">Canary (บิลด์สำหรับการพัฒนา)</string>
-    <string name="settings_update_channel_hint">เสถียรจะได้รุ่นที่ผ่านการทดสอบสัปดาห์ละหนึ่งรุ่น รายคืนจะได้บิลด์ทุกวันที่มีการเปลี่ยนแปลง Canary ติดตามงานที่กำลังพัฒนาและอาจใช้งานไม่ได้ได้ทุกเมื่อ</string>
     <string name="settings_voice_volume">ระดับเสียงนำทาง</string>
     <string name="settings_voice_volume_softer">เบาลง</string>
     <string name="settings_voice_volume_normal">ปกติ</string>

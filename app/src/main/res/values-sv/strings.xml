@@ -419,16 +419,6 @@
     <string name="mapscreen_your_destination">ditt mål</string>
     <string name="mapvm_resume_waiting_gps">Väntar på GPS för att återuppta navigeringen…</string>
     <string name="mapvm_resume_failed">Kunde inte återuppta navigeringen</string>
-    <string name="update_available_title">Vela %1$s finns tillgänglig</string>
-    <string name="update_downloading">Laddar ner… %1$d%%</string>
-    <string name="update_later">Inte nu</string>
-    <string name="update_install">Uppdatera</string>
-    <string name="update_download_failed">Nedladdningen av uppdateringen misslyckades. Försök igen senare.</string>
-    <string name="settings_update_auto">Sök efter uppdateringar vid start</string>
-    <string name="settings_update_auto_hint">Kollar GitHub ungefär en gång om dagen och erbjuder nyare versioner. Stäng av om du uppdaterar via Obtainium.</string>
-    <string name="settings_update_check_now">Sök efter uppdateringar</string>
-    <string name="settings_update_checking">Kontrollerar…</string>
-    <string name="settings_update_none">Du har den senaste versionen.</string>
     <string name="settings_place_pages">Platssidor</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -508,8 +498,6 @@
         <item quantity="other">Spara lista · %1$d platser</item>
     </plurals>
     <string name="map_list_saved">”%1$s” sparad i dina listor</string>
-    <string name="settings_update_nightly">Inkludera nightly-versioner</string>
-    <string name="settings_update_nightly_hint">Uppdatera till den senaste nightly (förhandsversion) istället för bara stabila versioner. Nightlies är färskare men mindre testade.</string>
     <string name="settings_lists_export_hint">Säkerhetskopiera dina listor till en fil eller återställ dem på en annan enhet.</string>
     <string name="settings_lists_imported">Importerade %1$d lista/or</string>
     <string name="settings_places_imported">Importerade %1$d plats(er)</string>
@@ -667,8 +655,6 @@
     <string name="place_tab_reviews">Recensioner</string>
     <string name="place_tab_about">Om</string>
     <string name="place_copy_name">Kopiera namn</string>
-    <string name="update_notes_show">Nyheter</string>
-    <string name="update_notes_hide">Dölj nyheter</string>
     <string name="settings_puck_size">Pilens storlek</string>
     <string name="settings_puck_size_normal">Normal</string>
     <string name="settings_puck_size_large">Stor</string>
@@ -823,7 +809,6 @@
     <string name="navservice_channel_turns_name">Talade svängvarningar</string>
     <string name="download_notif_channel">Nedladdningar</string>
     <string name="download_notif_title">Laddar ner %1$s</string>
-    <string name="download_label_update">Vela-uppdatering</string>
     <string name="download_label_map_data">kartdata</string>
     <string name="download_label_offline_places">offlineplatser</string>
     <string name="map_area_downloading">Sparar det här området för offline · %1$d%%</string>
@@ -840,11 +825,6 @@
     <string name="place_transit_tram">Spårvagn</string>
     <string name="settings_parking_history_empty">Inga parkeringsplatser sparade ännu. Tryck på P-knappen på kartan för att spara var du parkerade.</string>
     <string name="list_emoji_label">Skriv valfri emoji</string>
-    <string name="settings_update_channel">Uppdateringskanal</string>
-    <string name="settings_update_channel_stable">Stabil (varje vecka)</string>
-    <string name="settings_update_channel_nightly">Nightly (varje dag)</string>
-    <string name="settings_update_channel_canary">Canary (utvecklingsbyggen)</string>
-    <string name="settings_update_channel_hint">Stabil ger en testad version i veckan. Nightly ger ett bygge varje dag det finns ändringar. Canary följer pågående arbete och kan gå sönder när som helst.</string>
     <string name="settings_voice_volume">Vägledningens volym</string>
     <string name="settings_voice_volume_softer">Tystare</string>
     <string name="settings_voice_volume_normal">Normal</string>
@@ -1003,10 +983,6 @@
     <string name="mapvm_graphs_retired">Offlineruttningen har flyttat till ett mindre format. Hämta dina regioner igen under Inställningar, Offlinekartor.</string>
     <string name="navservice_notif_action_pause">Pausa</string>
     <string name="navservice_notif_action_resume">Återuppta</string>
-    <string name="update_car_title">Den här uppdateringen tar bort Vela från Android Auto</string>
-    <string name="update_car_body">Vela installerades på det sätt som Android Auto godtar. Installerar du den här uppdateringen här ersätts det, och bilen slutar visa Vela tills du installerar filen med verktyget du använde första gången (AAEnabler, King Installer).\n\nSpara filen och installera den på det sättet så att bilen fortsätter fungera.</string>
-    <string name="update_car_save">Spara filen</string>
-    <string name="update_car_anyway">Uppdatera ändå</string>
     <string name="place_transit_cached">Senast sedd %1$s. Ingen anslutning, så tiderna kan ha ändrats.</string>
     <string name="car_pause">Pausa</string>
     <string name="car_resume">Återuppta</string>

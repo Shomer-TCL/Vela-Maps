@@ -419,16 +419,6 @@
     <string name="mapscreen_your_destination">пункта назначения</string>
     <string name="mapvm_resume_waiting_gps">Ожидание GPS для возобновления навигации…</string>
     <string name="mapvm_resume_failed">Не удалось возобновить навигацию</string>
-    <string name="update_available_title">Доступна Vela %1$s</string>
-    <string name="update_downloading">Загрузка… %1$d%%</string>
-    <string name="update_later">Не сейчас</string>
-    <string name="update_install">Обновить</string>
-    <string name="update_download_failed">Не удалось скачать обновление. Попробуйте позже.</string>
-    <string name="settings_update_auto">Проверять обновления при запуске</string>
-    <string name="settings_update_auto_hint">Проверяет GitHub примерно раз в день и предлагает новые версии. Отключите, если обновляетесь через Obtainium.</string>
-    <string name="settings_update_check_now">Проверить обновления</string>
-    <string name="settings_update_checking">Проверка…</string>
-    <string name="settings_update_none">У вас самая новая версия.</string>
     <string name="settings_place_pages">Страницы мест</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -512,8 +502,6 @@
         <item quantity="other">Сохранить список · %1$d места</item>
     </plurals>
     <string name="map_list_saved">«%1$s» сохранён в ваших списках</string>
-    <string name="settings_update_nightly">Включать ночные сборки</string>
-    <string name="settings_update_nightly_hint">Обновляться до новейшей ночной сборки (предрелиз), а не только до стабильных версий. Ночные свежее, но менее протестированы.</string>
     <string name="settings_lists_export_hint">Сохраните списки в файл или восстановите их на другом устройстве.</string>
     <string name="settings_lists_imported">Импортировано списков: %1$d</string>
     <string name="settings_places_imported">Импортировано мест: %1$d</string>
@@ -675,8 +663,6 @@
     <string name="place_tab_reviews">Отзывы</string>
     <string name="place_tab_about">Описание</string>
     <string name="place_copy_name">Копировать название</string>
-    <string name="update_notes_show">Что нового</string>
-    <string name="update_notes_hide">Скрыть список изменений</string>
     <string name="settings_puck_size">Размер стрелки</string>
     <string name="settings_puck_size_normal">Обычный</string>
     <string name="settings_puck_size_large">Большой</string>
@@ -831,7 +817,6 @@
     <string name="navservice_channel_turns_name">Голосовые подсказки о поворотах</string>
     <string name="download_notif_channel">Загрузки</string>
     <string name="download_notif_title">Загрузка: %1$s</string>
-    <string name="download_label_update">обновление Vela</string>
     <string name="download_label_map_data">данные карты</string>
     <string name="download_label_offline_places">офлайн-места</string>
     <string name="map_area_downloading">Сохранение области для офлайна · %1$d%%</string>
@@ -848,11 +833,6 @@
     <string name="place_transit_tram">Трамвай</string>
     <string name="settings_parking_history_empty">Парковки пока не сохранены. Нажмите кнопку P на карте, чтобы сохранить, где вы припарковались.</string>
     <string name="list_emoji_label">Введите любой эмодзи</string>
-    <string name="settings_update_channel">Канал обновлений</string>
-    <string name="settings_update_channel_stable">Стабильный (раз в неделю)</string>
-    <string name="settings_update_channel_nightly">Ночной (раз в день)</string>
-    <string name="settings_update_channel_canary">Canary (сборки в разработке)</string>
-    <string name="settings_update_channel_hint">В стабильном канале выходит одна проверенная сборка в неделю. В ночном сборка появляется каждый день, когда есть изменения. Canary следует за текущей разработкой и может сломаться в любой момент.</string>
     <string name="settings_voice_volume">Громкость подсказок</string>
     <string name="settings_voice_volume_softer">Тише</string>
     <string name="settings_voice_volume_normal">Обычная</string>
@@ -1015,10 +995,6 @@
     <string name="mapvm_graphs_retired">Офлайн-маршрутизация перешла на более компактный формат. Загрузите регионы заново в Настройках, в разделе офлайн-карт.</string>
     <string name="navservice_notif_action_pause">Пауза</string>
     <string name="navservice_notif_action_resume">Продолжить</string>
-    <string name="update_car_title">После этого обновления Vela пропадёт из Android Auto</string>
-    <string name="update_car_body">Vela была установлена способом, который принимает Android Auto. Если установить это обновление здесь, этот способ будет заменён, и машина перестанет показывать Vela, пока вы не установите файл тем же инструментом, что и в первый раз (AAEnabler, King Installer).\n\nСохраните файл и установите его так, чтобы машина продолжала работать.</string>
-    <string name="update_car_save">Сохранить файл</string>
-    <string name="update_car_anyway">Всё равно обновить</string>
     <string name="place_transit_cached">Обновлено %1$s. Нет связи, поэтому время могло измениться.</string>
     <string name="car_pause">Пауза</string>
     <string name="car_resume">Продолжить</string>

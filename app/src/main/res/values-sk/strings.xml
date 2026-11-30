@@ -596,8 +596,6 @@
     <string name="place_open_web">Otvoriť na webe</string>
     <string name="place_copy_link">Kopírovať odkaz</string>
     <string name="place_copy_name">Kopírovať názov</string>
-    <string name="update_notes_show">Novinky</string>
-    <string name="update_notes_hide">Skryť novinky</string>
     <string name="place_name_copied">Názov bol skopírovaný</string>
     <string name="place_link_copied">Odkaz bol skopírovaný</string>
     <string name="place_share_gmaps_link">Odkaz na Mapy Google</string>
@@ -835,28 +833,14 @@
     <string name="navservice_notif_action_end">Ukončiť</string>
     <string name="navservice_channel_name">Navigácia</string>
     <string name="navservice_channel_turns_name">Hlasové upozornenia na odbočky</string>
-    <string name="update_available_title">Je dostupná verzia Vela %1$s</string>
-    <string name="update_downloading">Sťahuje sa… %1$d%%</string>
-    <string name="update_later">Teraz nie</string>
-    <string name="update_install">Aktualizovať</string>
-    <string name="update_download_failed">Stiahnutie aktualizácie zlyhalo. Skúste to znova neskôr.</string>
-    <string name="update_car_title">Po tejto aktualizácii Vela zmizne z Android Auto</string>
-    <string name="update_car_save">Uložiť súbor</string>
-    <string name="update_car_anyway">Aj tak aktualizovať</string>
     <string name="download_notif_channel">Sťahovanie</string>
     <string name="download_notif_title">Sťahuje sa %1$s</string>
-    <string name="download_label_update">aktualizácia Vela</string>
     <string name="download_label_map_data">mapové údaje</string>
     <string name="download_label_offline_places">offline miesta</string>
     <string name="map_area_downloading">Táto oblasť sa ukladá na offline použitie · %1$d%%</string>
     <string name="offline_area_saved">Táto oblasť je uložená na offline použitie</string>
     <string name="offline_area_failed">Offline sťahovanie zlyhalo. Skúste to znova neskôr.</string>
     <string name="offline_area_too_large">Oblasť je príliš veľká. Priblížte mapu a uložte menšiu oblasť.</string>
-    <string name="settings_update_auto">Kontrolovať aktualizácie pri spustení</string>
-    <string name="settings_update_auto_hint">Asi raz denne skontroluje GitHub a ponúkne novšie verzie. Ak aktualizujete cez Obtainium, vypnite to.</string>
-    <string name="settings_update_check_now">Skontrolovať aktualizácie</string>
-    <string name="settings_update_checking">Kontroluje sa…</string>
-    <string name="settings_update_none">Máte najnovšiu verziu.</string>
     <string name="settings_place_pages">Stránky miest</string>
     <plurals name="place_transit_stops">
         <item quantity="one">%1$d zastávka</item>
@@ -1032,13 +1016,6 @@
     <string name="draw_list_name">Moje kresby</string>
     <string name="draw_delete">Odstrániť túto kresbu</string>
     <string name="map_list_saved">„%1$s“ bolo uložené do vašich zoznamov</string>
-    <string name="settings_update_nightly">Zahrnúť nočné zostavy</string>
-    <string name="settings_update_nightly_hint">Aktualizovať na najnovšiu nočnú (predbežnú) zostavu, nielen na stabilné verzie. Nočné zostavy sú novšie, ale menej otestované.</string>
-    <string name="settings_update_channel">Kanál aktualizácií</string>
-    <string name="settings_update_channel_stable">Stabilný (týždenne)</string>
-    <string name="settings_update_channel_nightly">Nočný (denne)</string>
-    <string name="settings_update_channel_canary">Canary (vývojové zostavy)</string>
-    <string name="settings_update_channel_hint">Stabilný kanál dostáva jednu otestovanú verziu týždenne. Nočný dostáva zostavu každý deň, keď sú nejaké zmeny. Canary sleduje rozpracovaný vývoj a môže sa kedykoľvek pokaziť.</string>
     <string name="settings_voice_volume">Hlasitosť navigácie</string>
     <string name="settings_voice_volume_softer">Tichšie</string>
     <string name="settings_voice_volume_normal">Normálne</string>
@@ -1497,5 +1474,4 @@
     <string name="place_avoid_short_cameras">Kamery</string>
     <string name="trip_shortcut_themed">Prispôsobiť tematickým ikonám</string>
     <string name="settings_places_source_more_body">Údaje o miestach vo Vela pochádzajú z Overture Maps, otvorenej databázy podnikov, ktorú spravujú Meta, Microsoft a ďalší, a z AllThePlaces, ktoré zbiera pobočky reťazcov z ich vlastných vyhľadávačov predajní. OpenStreetMap pritom opravuje, kde sa ktorý obchod skutočne nachádza. Vela tieto tri zdroje spája do mapových dlaždíc a poskytuje ich zo svojho repozitára na GitHube, takže informácie o tom, kam sa pozeráte, sa nedostanú k Mete ani Googlu.\n\nÚdaje sa načítavajú počas prezerania mapy a sťahujú sa spolu s regiónom na offline použitie. Tam, kde Vela pre oblasť zatiaľ nemá údaje, mapa použije Google.\n\nVyhľadávanie, podrobnosti o mieste, otváracie hodiny, recenzie a fotky vždy pochádzajú z Googlu, nech zvolíte čokoľvek.</string>
-    <string name="update_car_body">Vela bola nainštalovaná spôsobom, ktorý Android Auto akceptuje. Ak túto aktualizáciu nainštalujete tu, tento spôsob sa nahradí a auto prestane Vela zobrazovať, kým súbor nenainštalujete nástrojom, ktorý ste použili prvýkrát (AAEnabler, King Installer).\n\nAk chcete, aby Vela v aute fungovala aj naďalej, uložte súbor a nainštalujte ho týmto spôsobom.</string>
 </resources>

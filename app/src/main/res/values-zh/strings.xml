@@ -477,16 +477,6 @@
     <string name="navservice_notif_text_faster_available"> · 有更快路线</string>
     <string name="navservice_notif_action_end">结束</string>
     <string name="navservice_channel_name">导航</string>
-    <string name="update_available_title">Vela %1$s 已发布</string>
-    <string name="update_downloading">正在下载… %1$d%%</string>
-    <string name="update_later">暂不</string>
-    <string name="update_install">更新</string>
-    <string name="update_download_failed">更新下载失败。请稍后重试。</string>
-    <string name="settings_update_auto">启动时检查更新</string>
-    <string name="settings_update_auto_hint">大约每天检查一次 GitHub 并提示较新的版本。若您通过 Obtainium 更新，请关闭。</string>
-    <string name="settings_update_check_now">检查更新</string>
-    <string name="settings_update_checking">正在检查…</string>
-    <string name="settings_update_none">已是最新版本。</string>
     <string name="settings_place_pages">地点页面</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -564,8 +554,6 @@
         <item quantity="other">保存列表 · %1$d 个地点</item>
     </plurals>
     <string name="map_list_saved">已将“%1$s”保存到您的列表</string>
-    <string name="settings_update_nightly">包含每夜构建版</string>
-    <string name="settings_update_nightly_hint">更新到最新的每夜版（预发布版本），而不仅限于稳定版。每夜版更新更快，但测试较少。</string>
     <string name="settings_lists_export_hint">将您的列表备份到文件，或在其他设备上恢复。</string>
     <string name="settings_lists_imported">已导入 %1$d 个列表</string>
     <string name="settings_places_imported">已导入 %1$d 个地点</string>
@@ -723,8 +711,6 @@
     <string name="place_tab_reviews">评论</string>
     <string name="place_tab_about">简介</string>
     <string name="place_copy_name">复制名称</string>
-    <string name="update_notes_show">更新内容</string>
-    <string name="update_notes_hide">隐藏更新内容</string>
     <string name="settings_puck_size">箭头大小</string>
     <string name="settings_puck_size_normal">标准</string>
     <string name="settings_puck_size_large">大</string>
@@ -896,7 +882,6 @@
     <string name="download_notif_channel">下载</string>
     <string name="download_notif_title">正在下载%1$s</string>
     <!-- format -->
-    <string name="download_label_update">Vela 更新</string>
     <string name="download_label_map_data">地图数据</string>
     <string name="download_label_offline_places">离线地点</string>
     <string name="map_area_downloading">正在保存此区域供离线使用 · %1$d%%</string>
@@ -914,11 +899,6 @@
     <string name="place_transit_tram">有轨电车</string>
     <string name="settings_parking_history_empty">尚未保存任何停车位置。点按地图上的 P 按钮即可保存停车位置。</string>
     <string name="list_emoji_label">输入任意表情符号</string>
-    <string name="settings_update_channel">更新通道</string>
-    <string name="settings_update_channel_stable">稳定版（每周）</string>
-    <string name="settings_update_channel_nightly">每夜版（每天）</string>
-    <string name="settings_update_channel_canary">金丝雀版（开发构建）</string>
-    <string name="settings_update_channel_hint">稳定版每周发布一个经过测试的版本。每夜版在有改动的日子每天构建一次。金丝雀版跟随开发进度，随时可能出问题。</string>
     <string name="settings_voice_volume">播报音量</string>
     <string name="settings_voice_volume_softer">更轻</string>
     <string name="settings_voice_volume_normal">正常</string>
@@ -1066,10 +1046,6 @@
     <string name="mapvm_graphs_retired">离线路线已改用更小的格式。请在设置 ▸ 离线地图中重新下载您的区域。</string>
     <string name="navservice_notif_action_pause">暂停</string>
     <string name="navservice_notif_action_resume">继续</string>
-    <string name="update_car_title">此更新会让 Vela 从 Android Auto 中消失</string>
-    <string name="update_car_body">Vela 当前是以 Android Auto 认可的方式安装的。在这里安装此更新会覆盖这一点，在您用第一次使用的工具（AAEnabler、King Installer）安装该文件之前，车机将不再列出 Vela。\n\n请保存文件并用该方式安装，以保证车机正常使用。</string>
-    <string name="update_car_save">保存文件</string>
-    <string name="update_car_anyway">仍然更新</string>
     <string name="place_transit_cached">%1$s更新。当前无网络连接，时间可能已有变化。</string>
     <string name="car_pause">暂停</string>
     <string name="car_resume">继续</string>

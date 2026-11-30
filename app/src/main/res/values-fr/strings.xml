@@ -419,16 +419,6 @@
     <string name="mapscreen_your_destination">votre destination</string>
     <string name="mapvm_resume_waiting_gps">En attente du GPS pour reprendre la navigation…</string>
     <string name="mapvm_resume_failed">Impossible de reprendre la navigation</string>
-    <string name="update_available_title">Vela %1$s est disponible</string>
-    <string name="update_downloading">Téléchargement… %1$d%%</string>
-    <string name="update_later">Pas maintenant</string>
-    <string name="update_install">Mettre à jour</string>
-    <string name="update_download_failed">Le téléchargement de la mise à jour a échoué. Réessaie plus tard.</string>
-    <string name="settings_update_auto">Vérifier les mises à jour au lancement</string>
-    <string name="settings_update_auto_hint">Consulte GitHub environ une fois par jour et propose les nouvelles versions. Désactivez si vous mettez à jour via Obtainium.</string>
-    <string name="settings_update_check_now">Vérifier les mises à jour</string>
-    <string name="settings_update_checking">Vérification…</string>
-    <string name="settings_update_none">Tu as la version la plus récente.</string>
     <string name="settings_place_pages">Fiches de lieux</string>
     <plurals name="place_transit_stops">
         <item quantity="one">%1$d arrêt</item>
@@ -508,8 +498,6 @@
         <item quantity="other">Enregistrer la liste · %1$d lieux</item>
     </plurals>
     <string name="map_list_saved">« %1$s » enregistrée dans vos listes</string>
-    <string name="settings_update_nightly">Inclure les versions nightly</string>
-    <string name="settings_update_nightly_hint">Mettre à jour vers la dernière version nightly (préversion) plutôt que seulement les versions stables. Les nightly sont plus récentes mais moins testées.</string>
     <string name="settings_lists_export_hint">Sauvegardez vos listes dans un fichier ou restaurez-les sur un autre appareil.</string>
     <string name="settings_lists_imported">%1$d liste(s) importée(s)</string>
     <string name="settings_places_imported">%1$d lieu(x) importé(s)</string>
@@ -667,8 +655,6 @@
     <string name="place_tab_reviews">Avis</string>
     <string name="place_tab_about">À propos</string>
     <string name="place_copy_name">Copier le nom</string>
-    <string name="update_notes_show">Nouveautés</string>
-    <string name="update_notes_hide">Masquer les nouveautés</string>
     <string name="settings_puck_size">Taille de la flèche</string>
     <string name="settings_puck_size_normal">Normale</string>
     <string name="settings_puck_size_large">Grande</string>
@@ -821,7 +807,6 @@
     <string name="navservice_channel_turns_name">Alertes vocales de virage</string>
     <string name="download_notif_channel">Téléchargements</string>
     <string name="download_notif_title">Téléchargement : %1$s</string>
-    <string name="download_label_update">Mise à jour Vela</string>
     <string name="download_label_map_data">données cartographiques</string>
     <string name="download_label_offline_places">lieux hors ligne</string>
     <string name="map_area_downloading">Enregistrement de cette zone hors ligne · %1$d %%</string>
@@ -838,11 +823,6 @@
     <string name="place_transit_tram">Tram</string>
     <string name="settings_parking_history_empty">Aucune place de parking enregistrée pour l\'instant. Touchez le bouton P sur la carte pour enregistrer où vous êtes garé.</string>
     <string name="list_emoji_label">Saisissez un emoji</string>
-    <string name="settings_update_channel">Canal de mise à jour</string>
-    <string name="settings_update_channel_stable">Stable (hebdomadaire)</string>
-    <string name="settings_update_channel_nightly">Nightly (quotidienne)</string>
-    <string name="settings_update_channel_canary">Canary (versions de développement)</string>
-    <string name="settings_update_channel_hint">Stable reçoit une version testée par semaine. Nightly reçoit une build chaque jour où il y a des changements. Canary suit le travail en cours et peut casser à tout moment.</string>
     <string name="settings_voice_volume">Volume du guidage</string>
     <string name="settings_voice_volume_softer">Plus doux</string>
     <string name="settings_voice_volume_normal">Normal</string>
@@ -990,10 +970,6 @@
     <string name="mapvm_graphs_retired">Le routage hors ligne passe à un format plus compact. Téléchargez à nouveau vos régions dans Paramètres, Cartes hors ligne.</string>
     <string name="navservice_notif_action_pause">Pause</string>
     <string name="navservice_notif_action_resume">Reprendre</string>
-    <string name="update_car_title">Cette mise à jour retirera Vela d\'Android Auto</string>
-    <string name="update_car_body">Vela a été installé de la façon qu\'accepte Android Auto. Installer cette mise à jour ici remplace cela, et la voiture n\'affichera plus Vela tant que vous n\'aurez pas installé le fichier avec l\'outil utilisé la première fois (AAEnabler, King Installer).\n\nEnregistrez le fichier et installez-le de cette façon pour que Vela continue de fonctionner dans la voiture.</string>
-    <string name="update_car_save">Enregistrer le fichier</string>
-    <string name="update_car_anyway">Mettre à jour quand même</string>
     <string name="place_transit_cached">Dernière mise à jour : %1$s. Pas de connexion, les horaires ont donc pu changer.</string>
     <string name="car_pause">Pause</string>
     <string name="car_resume">Reprendre</string>
