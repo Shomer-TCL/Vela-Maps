@@ -1,0 +1,55 @@
+Shomer Maps (com.shomer.maps)
+=============================
+
+This is a modified version of Vela Maps by PimpinPumpkin and contributors,
+https://github.com/PimpinPumpkin/Vela, licensed under the GNU General Public
+License version 3 (see LICENSE). Modified by Shomer in 2026 for the Shomer ROM on
+the TCL Flip 2: the application id is com.shomer.maps (the source namespace stays
+app.vela). Upstream copyright notices and file headers are kept.
+
+Map and place data
+------------------
+
+* Map data (c) OpenStreetMap contributors, under the Open Database License (ODbL)
+  1.0, https://www.openstreetmap.org/copyright. The app draws OpenStreetMap data
+  served as vector tiles by OpenFreeMap (https://openfreemap.org), and its offline
+  regions, routing files, overlays and place packs are built from OpenStreetMap
+  extracts. The bundled assets/flock_cameras.bin is DeFlock's OpenStreetMap ALPR
+  camera nodes (ODbL). The bundled assets/tolls.json takes its road lines from
+  OpenStreetMap and its rates from the toll operators' published rate charts.
+* Places: Overture Maps (CDLA-Permissive 2.0) and AllThePlaces; closed places are
+  filtered with Foursquare OS Places (Apache 2.0, see tools/licenses/
+  FSQ-OS-PLACES-NOTICE.txt) and Wikidata.
+* House numbers: OpenAddresses. Building footprints: Microsoft Building Footprints
+  (ODbL).
+* UK fuel prices: contains public sector information licensed under the Open
+  Government Licence v3.0 (via matthewgall/fuelfinder-archive).
+* Satellite imagery: Esri World Imagery, with Google imagery where Esri has none
+  at close zoom (downloaded at run time, not bundled).
+* Transit boards: Transitous and the agencies' GTFS feeds (downloaded at run time).
+* Map style assets/styles/liberty-roboto.json and sprites assets/sprites/ofm*:
+  OpenFreeMap's Liberty style (derived from OSM Liberty).
+
+Bundled software built into the APK
+-----------------------------------
+
+* OsmAnd routing and obf reader (osmand-java.jar, osmand-shared-jvm.jar), OsmAnd,
+  https://github.com/osmandapp/OsmAnd, GNU GPL v3. The osmand-shaded module only
+  relocates the protobuf classes inside osmand-java.jar. gnu-trove-osmand.jar is
+  GNU Trove (LGPL 2.1); kxml2-vela.jar is kXML 2 (MIT-style license).
+* sherpa-onnx (Apache 2.0, k2-fsa) with ONNX Runtime (MIT); the Piper and
+  Kokoro voice models are downloaded at run time, each under its own license.
+* assets/pronunciation/en_dict: built from eSpeak NG's English dictionary source
+  (GPL v3) plus place-name pronunciations from English Wikipedia (CC BY-SA 4.0).
+* Cronet, Chromium's network stack (BSD 3-Clause, plus the third-party licenses in
+  the AAR).
+* MapLibre Native for Android (BSD 2-Clause), OkHttp (Apache 2.0), Mozilla Rhino
+  (MPL 2.0), Coil (Apache 2.0), Hilt/Dagger (Apache 2.0), Kotlin and kotlinx
+  libraries (Apache 2.0), AndroidX and Jetpack Compose (Apache 2.0), Apache Commons
+  Lang/Compress/Logging (Apache 2.0), Guava (Apache 2.0).
+* Fonts: Google Sans Flex (SIL OFL 1.1, assets/licenses/GoogleSansFlex-OFL.txt),
+  Vazirmatn (SIL OFL 1.1, assets/licenses/OFL-Vazirmatn.txt), Material Icons
+  (Apache 2.0).
+
+The prebuilt jars and AARs above are not in git; the build downloads them from
+the upstream project's GitHub releases (see README).

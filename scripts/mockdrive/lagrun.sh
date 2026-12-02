@@ -10,10 +10,10 @@ adb shell setprop debug.vela.tune.navTraceLog 1
 adb shell pkill -f MockDrive >/dev/null 2>&1
 adb shell "nohup sh -c 'CLASSPATH=/data/local/tmp/mockdrive.dex app_process / MockDrive /data/local/tmp/hold.txt' > /data/local/tmp/hold.log 2>&1 &"
 sleep 3
-adb shell am force-stop app.vela; sleep 1
-adb shell am start -n app.vela/.MainActivity >/dev/null; sleep 6
+adb shell am force-stop com.shomer.maps; sleep 1
+adb shell am start -n com.shomer.maps/app.vela.MainActivity >/dev/null; sleep 6
 adb logcat -c
-adb shell "am start -a android.intent.action.VIEW -p app.vela -d 'https://www.google.com/maps/dir/?api=1&destination=$DEST&travelmode=driving'" >/dev/null
+adb shell "am start -a android.intent.action.VIEW -p com.shomer.maps -d 'https://www.google.com/maps/dir/?api=1&destination=$DEST&travelmode=driving'" >/dev/null
 sleep 9
 # Tap Start by its text.
 b=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o 'text="Start"[^>]*' | grep -o 'bounds="[^"]*"' | head -1 | tr -c '0-9\n' ' ')

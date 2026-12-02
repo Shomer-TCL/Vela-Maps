@@ -24,8 +24,8 @@ LABEL="${2:-run}"
 
 echo "thermal: $(adb -s "$D" shell dumpsys thermalservice 2>/dev/null | grep -m1 'Thermal Status' | tr -d '\r' || echo unknown)"
 adb -s "$D" shell setprop debug.vela.fps true
-adb -s "$D" shell am force-stop app.vela
-adb -s "$D" shell am start -n app.vela/.MainActivity >/dev/null 2>&1
+adb -s "$D" shell am force-stop com.shomer.maps
+adb -s "$D" shell am start -n com.shomer.maps/app.vela.MainActivity >/dev/null 2>&1
 sleep 12
 adb -s "$D" logcat -c
 

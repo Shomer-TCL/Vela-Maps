@@ -16,6 +16,6 @@ class InstallSourceTest {
     @Test fun anOrdinaryInstallIsNot() {
         assertFalse(InstallSource.isCarSetup(null, null))
         assertFalse(InstallSource.isCarSetup("dev.imranr.obtainium", "dev.imranr.obtainium"))
-        assertFalse(InstallSource.isCarSetup("app.vela", "app.vela"))
+        assertFalse(InstallSource.isCarSetup("com.shomer.maps", "com.shomer.maps"))
     }
 }

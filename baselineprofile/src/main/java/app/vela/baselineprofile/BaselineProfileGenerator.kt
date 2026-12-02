@@ -21,10 +21,10 @@ class BaselineProfileGenerator {
     @get:Rule val rule = BaselineProfileRule()
 
     @Test
-    fun generate() = rule.collect("app.vela") {
+    fun generate() = rule.collect("com.shomer.maps") {
         pressHome()
         // Granted up front, so Android's own permission sheets never cover the map.
-        PERMISSIONS.forEach { device.executeShellCommand("pm grant app.vela $it") }
+        PERMISSIONS.forEach { device.executeShellCommand("pm grant com.shomer.maps $it") }
         startActivityAndWait()
         device.waitForIdle()
         // The first-run pages show on the first pass only: the rule keeps the app's data between

@@ -1,41 +1,30 @@
-<div align="center">
+# Shomer Maps
 
-<img src="docs/logo.svg" width="120" alt="Vela Maps logo">
+The maps and navigation app of the Shomer ROM for the TCL Flip 2 (4058G, Android 11, keypad, no
+touch screen). It is [Vela Maps](https://github.com/PimpinPumpkin/Vela) by PimpinPumpkin and
+contributors, built under the Shomer package name. The app runs fully by D-pad
+([docs/dpad.md](docs/dpad.md)).
 
-# Vela Maps
+- **Package name (application id):** `com.shomer.maps`
+- **Source namespace:** `app.vela` (unchanged, so class names, intent actions and upstream changes
+  still line up; start it with `adb shell am start -n com.shomer.maps/app.vela.MainActivity`)
+- **Changes from upstream:** the default application id only, in `app/build.gradle.kts` and in the
+  test and debugging scripts that name the package. The in-app name, links, updater and data
+  sources are upstream's (see below).
 
-**The best of OpenStreetMap and Google Maps, in one app.**
+The basemap is OpenStreetMap vector tiles. The places drawn on it come from Overture Maps and
+AllThePlaces data baked by the upstream project. Search, place details and driving routes ask
+Google's public web endpoints anonymously, from the phone, with no account and no API key.
+**Settings → Privacy → Use Vela without Google** turns that off, and a downloaded region works
+with no network.
 
-Live traffic, real place data and turn-by-turn navigation, with no Google account, no Play Services and no Google code on your phone.
+### Network services the app uses as built
 
-[![Stable release](https://img.shields.io/github/v/release/PimpinPumpkin/Vela?label=stable&color=149387)](https://github.com/PimpinPumpkin/Vela/releases/latest)
-[![Build](https://img.shields.io/github/actions/workflow/status/PimpinPumpkin/Vela/ci.yml?branch=main&label=build)](https://github.com/PimpinPumpkin/Vela/actions/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/github/license/PimpinPumpkin/Vela?color=blue)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/PimpinPumpkin/Vela?style=flat&color=ffd43b)](https://github.com/PimpinPumpkin/Vela/stargazers)
-[![Translation status](https://hosted.weblate.org/widget/vela-maps/app/svg-badge.svg)](https://hosted.weblate.org/engage/vela-maps/)
-
-[Install](#install) · [What you get](#what-you-get) · [Docs](https://pimpinpumpkin.github.io/Vela/docs/) · [FAQ](docs/FAQ.md) · [The book](docs/book/README.md) · [Privacy](#privacy) · [How it works](SPEC.md) · [Build](docs/BUILDING.md) · [Discussions](https://github.com/PimpinPumpkin/Vela/discussions) · [Translate](https://hosted.weblate.org/engage/vela-maps/)
-
-[<img src="https://img.shields.io/badge/VISIT%20THE%20WEBSITE-149387?style=for-the-badge" alt="Visit the website">](https://velamaps.org/)
-
-</div>
-
-> [!warning]
-> **Vela is in beta, so you may run into bugs.** If you do, open an issue and fill out the
-> template. Nightlies and canary builds are newer still and less tested than the weekly stable.
-
-An open-source Google Maps alternative for Android: *what NewPipe is to
-YouTube, for Google Maps.* The map is open data. The basemap is open vector tiles (OpenStreetMap), and
-the places on it are **Vela data**: Overture Maps and AllThePlaces, positioned
-with OpenStreetMap, baked into tiles in this repo and streamed from its
-releases. Just panning around the map never asks Google anything. Search, tap a place or
-ask for a route, and the phone itself asks Google's public web endpoints, with
-no account, no key and no server in between, for what only Google does well:
-search, hours, reviews, photos, and routes that know about traffic and closed
-roads. Built for degoogled phones such as GrapheneOS, and it runs on stock
-Android too.
-
-<p align="center"><img src="docs/not-google-maps.png" width="320" alt="A tub of I Can't Believe It's Not Butter relabeled I can't believe it's not Google Maps"></p>
+The addresses are compiled into `core/src/main/java/app/vela/core/config/VelaLinks.kt` and point at
+the upstream project: the built-in updater, the downloadable regions and data packs and the signed
+`calibration.json` (which can change the Google request recipes and these addresses without an app
+update) all come from `github.com/PimpinPumpkin/Vela` and `velamaps.org`. The in-app donate
+button (`Onboarding.DONATE_URL`, used in the About settings) opens upstream's page.
 
 ## What reaches Google, by default
 
@@ -62,86 +51,6 @@ are read from a Google page in an offscreen WebView, anonymously; the list is in
 
 **[The full comparison against the Google Maps app and Google Maps web is below](#privacy)**, and
 the per-request detail is in [PRIVACY.md](PRIVACY.md).
-
-## Screenshots
-
-| Navigation | Map & search | Place details | Directions | Search results |
-|:-:|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/05-navigation.png" width="150"> | <img src="docs/screenshots/01-map.png" width="150"> | <img src="docs/screenshots/03-place.png" width="150"> | <img src="docs/screenshots/04-directions.png" width="150"> | <img src="docs/screenshots/02-search.png" width="150"> |
-
-| Public transit | Departure board | Stops on the line | Light theme - map | Light theme - place |
-|:-:|:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/06-transit.png" width="150"> | <img src="docs/screenshots/07-bus-stop.png" width="150"> | <img src="docs/screenshots/11-stop-list.png" width="150"> | <img src="docs/screenshots/08-map-light.png" width="150"> | <img src="docs/screenshots/09-place-light.png" width="150"> |
-
-*Turn-by-turn with lane guidance, route shields and the speedometer. The OpenFreeMap
-basemap in Google's colors with Google Sans Flex labels. Place pages with live data. The
-route picker with alternates, traffic and the avoid switches. Live departure boards with
-the stop list for every route. Light and dark themes, set in the app.*
-
-## Install
-
-[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/PimpinPumpkin/Vela)&nbsp;&nbsp;[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid (Vela's own repo)" height="54">](FDROID.md)
-
-Obtainium tracks the **weekly stable** release. Turn on "include prereleases" for
-the **nightly** channel.
-
-The F-Droid badge is **Vela's own repository**, not the f-droid.org catalog. Add
-`https://pimpinpumpkin.github.io/Vela/repo` to any F-Droid client and it serves
-the same signed APKs, weekly stable by default (fingerprint and nightly setup in
-[FDROID.md](FDROID.md)). Or take an APK straight from
-[Releases](https://github.com/PimpinPumpkin/Vela/releases): releases from the
-nightly of October 22, 2026 on carry one APK per chip type, and almost every phone
-wants `vela-maps-arm64.apk`. `vela-maps-all.apk` runs on any phone. Obtainium, the
-F-Droid repo and the in-app updater pick the right one by themselves.
-
-### Check you got the real thing
-
-Every Vela APK, from any channel, is signed with the same key. Its certificate
-fingerprint is:
-
-```
-SHA-256  29:93:8B:48:58:06:3E:42:E6:77:FF:95:C9:01:CD:48:24:8A:7F:03:2A:3A:E8:5F:9B:9E:56:17:56:8B:0D:36
-```
-
-Check a downloaded file against it before installing:
-
-```bash
-apksigner verify --print-certs vela-maps-*.apk
-```
-
-With the GitHub CLI you can also see which build made the file. This names the
-workflow run and the commit (releases from before November 2026 have none):
-
-```bash
-gh attestation verify vela-maps-*.apk -R PimpinPumpkin/Vela
-```
-
-On the phone, [App Verifier](https://github.com/soupslurpr/AppVerifier) checks
-the same thing. It wants the package name on the first line and the fingerprint
-on the second, so paste this block, not the line above:
-
-```
-app.vela
-29:93:8B:48:58:06:3E:42:E6:77:FF:95:C9:01:CD:48:24:8A:7F:03:2A:3A:E8:5F:9B:9E:56:17:56:8B:0D:36
-```
-
-Android enforces this for you after the first install: an update signed with a
-different key is refused, so a build that installs over your existing Vela came
-from the same place this one did.
-
-This is the certificate the app is signed with, and it stays the same across
-releases. It is not a checksum of a particular APK, and it is not the same as
-the F-Droid repo fingerprint in [FDROID.md](FDROID.md), which signs the repo
-index rather than the app.
-
-The website is **[velamaps.org](https://velamaps.org/)**, and the docs in this
-repository are published as a searchable site at
-**[pimpinpumpkin.github.io/Vela/docs](https://pimpinpumpkin.github.io/Vela/docs/)**.
-
-[![Support Vela on Buy Me a Coffee](https://img.shields.io/badge/support%20vela-buy%20me%20a%20coffee-ffdd00)](https://buymeacoffee.com/PimpinPumpkin)
-
----
-
 
 ## What you get
 
@@ -208,7 +117,7 @@ repository are published as a searchable site at
   and 11 describe it.
 - **The rest.** 21 languages, light and dark themes, optional wallpaper colors,
   right-to-left layout for Hebrew and Persian, full operation by D-pad on keypad phones, a built-in updater with stable,
-  nightly and canary channels, and Android Auto screens (a car accepts a
+  nightly and canary channels (it downloads upstream's builds), and Android Auto screens (a car accepts a
   sideloaded app only in some setups; see [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
 
 The whole list is in [FEATURES.md](FEATURES.md).
@@ -264,64 +173,44 @@ turn-by-turn cannot work without them.
 | Ad profile building | Feeds your ads profile | Feeds your ads profile | Nothing to attach it to |
 | Works with no Google contact at all | No | No | Yes. One switch (Settings → Privacy → Use Vela without Google), and downloaded regions show the map, search, route and navigate offline |
 
-## How it works
+## Build
 
-[SPEC.md](SPEC.md) is the technical reference: the basemap, the places bake, the
-requests to Google, routing, navigation, the offline data and the signed
-remote-repair channel. [The book](docs/book/README.md) explains each subsystem in
-plainer words.
+JDK 17; the Gradle wrapper fetches Gradle 9.8.0 and AGP 9.4.1. The app compiles against SDK 37,
+targets 35 and runs on Android 8 and up. Three prebuilt pieces are not in git and must be fetched
+once (the same files CI uses; see [docs/BUILDING.md](docs/BUILDING.md)):
+
+```bash
+mkdir -p app/libs core/libs
+curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
+  https://github.com/PimpinPumpkin/Vela/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar
+v=$(sed -n 's/^vela.cronetVersion=//p' gradle.properties)
+curl -fSL -o "app/libs/cronet-$v.aar" \
+  "https://github.com/PimpinPumpkin/Vela/releases/download/cronet-runtime/cronet-$v.aar"
+for f in osmand-java.jar osmand-shared-jvm.jar gnu-trove-osmand.jar kxml2-vela.jar; do
+  curl -fSL -o "core/libs/$f" "https://github.com/PimpinPumpkin/Vela/releases/download/obf-runtime/$f"
+done
+
+./gradlew :app:assembleRelease          # optional: -PappVersionName=... -PappVersionCode=...
+./gradlew :core:test                    # unit tests
+```
+
+The APK is written to `app/build/outputs/apk/release/` (`app-release.apk`; with `-PabiSplits`, one
+APK per ABI plus a universal one). It is signed with the key named by `VELA_KEYSTORE_PATH`,
+`VELA_KEYSTORE_PASSWORD` and `VELA_KEY_ALIAS`, or with the debug keystore when those are not set.
+`-PappId=<id>` builds under another package name.
+
+## Documentation
 
 | File | What's in it |
 |---|---|
 | [`SPEC.md`](SPEC.md) | Every technical rule, contract and constant |
-| [`docs/book/`](docs/book/README.md) | Each subsystem explained: how places rank, when data is rebuilt, how a route is put together |
+| [`docs/book/`](docs/book/README.md) | Each subsystem explained |
 | [`FEATURES.md`](FEATURES.md) | What the app does, one line each |
 | [`PRIVACY.md`](PRIVACY.md) | What each service receives |
-| [`docs/FAQ.md`](docs/FAQ.md) | The questions people ask first |
-| [`ROADMAP.md`](ROADMAP.md) | What is open. What shipped or was dropped is in [`docs/ROADMAP-HISTORY.md`](docs/ROADMAP-HISTORY.md) |
-| [`docs/BUILDING.md`](docs/BUILDING.md) | Building from source |
-| [`docs/TRANSLATING.md`](docs/TRANSLATING.md) | The languages, and how to translate (in the browser on [Weblate](https://hosted.weblate.org/engage/vela-maps/)) |
+| [`docs/BUILDING.md`](docs/BUILDING.md) | Building from source, and what upstream CI does |
 | [`docs/dpad.md`](docs/dpad.md) | Operation without a touchscreen |
-| [`CLAUDE.md`](CLAUDE.md) | Rules and traps for anyone changing the code, human or AI |
-
-## GrapheneOS notes
-
-- **Location:** Vela uses Android's own `LocationManager`, never Google's fused
-  provider. On GrapheneOS, enabling PSDS (Settings → Location) drops the cold GPS
-  fix from about 30 seconds to a few. Indoors GPS may not lock at all: turn on Network
-  location (Settings → Location → Location services). Vela shows a tip when no position
-  has come after a few seconds.
-
-## Roadmap
-
-Still open (details in [ROADMAP.md](ROADMAP.md)):
-
-- [ ] Android Auto without a Google Play listing.
-- [ ] F-Droid's own catalog, which needs a build with no prebuilt parts.
-- [ ] A Google Play listing, so Android Auto works on factory head units: a separate
-      build with the Google half compiled out, while the full app stays on GitHub,
-      Obtainium and F-Droid. A big job. On the radar, not started.
-- [ ] An iOS build. The engine module is plain Kotlin and would move to Kotlin
-      Multiplatform; the interface would be rewritten. On the radar, not started.
-
-**Not going to happen:** anything that needs you to sign in to Google or hand data to
-a backend. That covers contributing reviews, photos or edits, live location sharing,
-a location timeline, and the data Google strips from anonymous requests (live
-busyness). No account and no server ever sees you.
-
-## A note on the name
-
-**Vela Maps** (`app.vela`): the navigator's constellation "the Sails", and "sail"
-in several languages.
-
-## Contributing
-
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. It covers the hard rules (no
-backend, no static Google keys, no Google libraries, the `:core` / `:app` module
-boundary, docs in the same commit) and how to send a change. There is no separate
-code of conduct: keep it about the code. Security issues go through
-[`SECURITY.md`](SECURITY.md) (GitHub private vulnerability reporting), not a
-public issue.
+| [`docs/ANDROID-AUTO.md`](docs/ANDROID-AUTO.md) | Android Auto |
+| [`CLAUDE.md`](CLAUDE.md) | Rules and traps for anyone changing the code |
 
 ## Map data
 
@@ -341,10 +230,24 @@ Highway 407 ETR's toll rates come from its published rate chart, the A-25 and A-
 their operators' published rate grids, and the roads' lines from OpenStreetMap. Satellite imagery
 is Esri World Imagery, with Google imagery where Esri has none at close zoom.
 
+
+## Credits
+
+- [Vela Maps](https://github.com/PimpinPumpkin/Vela) by PimpinPumpkin and contributors: the whole app.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors: the map data (ODbL).
+- [OsmAnd](https://github.com/osmandapp/OsmAnd): the offline router and obf reader (GPL-3.0).
+- [OpenFreeMap](https://openfreemap.org): the vector tiles and the Liberty map style.
+- The other bundled libraries, data and fonts and their licenses are listed in [NOTICE](NOTICE).
+
 ## License
 
-[![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
+GNU General Public License version 3; the full text is in [LICENSE](LICENSE). This is a modified
+version of Vela Maps (see [NOTICE](NOTICE)).
 
-Vela is Free Software: you can use, study, share and improve it at your will. You may use, modify and redistribute this project only if your modifications remain open source under the same license.
+The app bundles Google Sans Flex, copyright The Google Sans Flex Authors, and Vazirmatn, copyright
+The Vazirmatn Project Authors, under the SIL Open Font License 1.1
+([Google Sans Flex](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt),
+[Vazirmatn](app/src/main/assets/licenses/OFL-Vazirmatn.txt)). Google Sans Flex is a trademark of
+Google LLC.
 
-The app bundles Google Sans Flex, copyright The Google Sans Flex Authors, and Vazirmatn, copyright The Vazirmatn Project Authors, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt) and [Vazirmatn license](app/src/main/assets/licenses/OFL-Vazirmatn.txt), respectively. Google Sans Flex is a trademark of Google LLC; Vela is not affiliated with or endorsed by Google.
+Not affiliated with or endorsed by PimpinPumpkin, Google or OpenStreetMap.
