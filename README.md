@@ -8,9 +8,10 @@ contributors, built under the Shomer package name. The app runs fully by D-pad
 - **Package name (application id):** `com.shomer.maps`
 - **Source namespace:** `app.vela` (unchanged, so class names, intent actions and upstream changes
   still line up; start it with `adb shell am start -n com.shomer.maps/app.vela.MainActivity`)
-- **Changes from upstream:** the default application id only, in `app/build.gradle.kts` and in the
-  test and debugging scripts that name the package. The in-app name, links, updater and data
-  sources are upstream's (see below).
+- **Changes from upstream:** the default application id, in `app/build.gradle.kts` and in the
+  test and debugging scripts that name the package, and the in-app self-updater is removed: Shomer
+  updates come from the phone's own updater. The in-app name, links and data sources (map and
+  data downloads included) are upstream's (see below).
 
 The basemap is OpenStreetMap vector tiles. The places drawn on it come from Overture Maps and
 AllThePlaces data baked by the upstream project. Search, place details and driving routes ask
@@ -21,7 +22,7 @@ with no network.
 ### Network services the app uses as built
 
 The addresses are compiled into `core/src/main/java/app/vela/core/config/VelaLinks.kt` and point at
-the upstream project: the built-in updater, the downloadable regions and data packs and the signed
+the upstream project: the downloadable regions and data packs and the signed
 `calibration.json` (which can change the Google request recipes and these addresses without an app
 update) all come from `github.com/PimpinPumpkin/Vela` and `velamaps.org`. The in-app donate
 button (`Onboarding.DONATE_URL`, used in the About settings) opens upstream's page.
@@ -116,8 +117,7 @@ the per-request detail is in [PRIVACY.md](PRIVACY.md).
   every install in minutes with no app update. [`SPEC.md`](SPEC.md) sections 3
   and 11 describe it.
 - **The rest.** 21 languages, light and dark themes, optional wallpaper colors,
-  right-to-left layout for Hebrew and Persian, full operation by D-pad on keypad phones, a built-in updater with stable,
-  nightly and canary channels (it downloads upstream's builds), and Android Auto screens (a car accepts a
+  right-to-left layout for Hebrew and Persian, full operation by D-pad on keypad phones, and Android Auto screens (a car accepts a
   sideloaded app only in some setups; see [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
 
 The whole list is in [FEATURES.md](FEATURES.md).

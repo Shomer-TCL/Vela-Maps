@@ -475,20 +475,6 @@
     <string name="mapscreen_your_destination">uw bestemming</string>
     <string name="mapvm_resume_waiting_gps">Wachten op GPS om de navigatie te hervatten…</string>
     <string name="mapvm_resume_failed">Kon navigatie niet hervatten</string>
-    <string name="update_available_title">Vela %1$s is beschikbaar</string>
-    <string name="update_downloading">Downloaden… %1$d%%</string>
-    <string name="update_later">Niet nu</string>
-    <string name="update_install">Bijwerken</string>
-    <string name="update_download_failed">Downloaden van de update is mislukt. Probeer het later opnieuw.</string>
-    <string name="update_car_title">Deze update haalt Vela uit Android Auto</string>
-    <string name="update_car_body">Vela is geïnstalleerd op de manier die Android Auto accepteert. Deze update hier installeren vervangt dat, en de auto toont Vela niet meer totdat je het bestand installeert met de tool die je de eerste keer gebruikte (AAEnabler, King Installer).\n\nBewaar het bestand en installeer het op die manier, dan blijft Vela in de auto werken.</string>
-    <string name="update_car_save">Bestand opslaan</string>
-    <string name="update_car_anyway">Toch bijwerken</string>
-    <string name="settings_update_auto">Bij het starten op updates controleren</string>
-    <string name="settings_update_auto_hint">Controleert GitHub ongeveer eens per dag en biedt nieuwere versies aan. Zet uit als je via Obtainium bijwerkt.</string>
-    <string name="settings_update_check_now">Op updates controleren</string>
-    <string name="settings_update_checking">Controleren…</string>
-    <string name="settings_update_none">Je hebt de nieuwste versie.</string>
     <string name="settings_place_pages">Plaatspagina\'s</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -575,8 +561,6 @@
         <item quantity="other">Lijst opslaan · %1$d plaatsen</item>
     </plurals>
     <string name="map_list_saved">“%1$s” opgeslagen in je lijsten</string>
-    <string name="settings_update_nightly">Nightly-builds meenemen</string>
-    <string name="settings_update_nightly_hint">Werk bij naar de nieuwste nightly (voorlopige versie) in plaats van alleen stabiele versies. Nightlies zijn verser maar minder getest.</string>
     <string name="settings_lists_export_hint">Maak een back-up van je lijsten naar een bestand of herstel ze op een ander apparaat. Importeren neemt ook een lijst uit de map \'Opgeslagen\' van Google Takeout (één CSV per lijst); elke plaats daarin wordt opgezocht, dus er is een verbinding nodig.</string>
     <string name="settings_lists_imported">%1$d lijst(en) geïmporteerd</string>
     <string name="settings_places_imported">%1$d plaats(en) geïmporteerd</string>
@@ -746,8 +730,6 @@
     <string name="place_tab_reviews">Beoordelingen</string>
     <string name="place_tab_about">Info</string>
     <string name="place_copy_name">Naam kopiëren</string>
-    <string name="update_notes_show">Wat is nieuw</string>
-    <string name="update_notes_hide">Nieuw verbergen</string>
     <string name="settings_puck_size">Pijlgrootte</string>
     <string name="settings_puck_size_normal">Normaal</string>
     <string name="settings_puck_size_large">Groot</string>
@@ -939,7 +921,6 @@
     <string name="navservice_channel_turns_name">Gesproken afslagmeldingen</string>
     <string name="download_notif_channel">Downloads</string>
     <string name="download_notif_title">%1$s downloaden</string>
-    <string name="download_label_update">Vela-update</string>
     <string name="download_label_map_data">kaartgegevens</string>
     <string name="download_label_offline_places">offline plaatsen</string>
     <string name="map_area_downloading">Dit gebied offline opslaan · %1$d%%</string>
@@ -956,11 +937,6 @@
     <string name="place_transit_tram">Tram</string>
     <string name="settings_parking_history_empty">Nog geen parkeerplekken opgeslagen. Tik op de P-knop op de kaart om op te slaan waar je hebt geparkeerd.</string>
     <string name="list_emoji_label">Typ een emoji</string>
-    <string name="settings_update_channel">Updatekanaal</string>
-    <string name="settings_update_channel_stable">Stabiel (wekelijks)</string>
-    <string name="settings_update_channel_nightly">Nightly (dagelijks)</string>
-    <string name="settings_update_channel_canary">Canary (ontwikkelbuilds)</string>
-    <string name="settings_update_channel_hint">Stabiel krijgt één geteste release per week. Nightly krijgt een build op elke dag dat er wijzigingen zijn. Canary volgt werk in uitvoering en kan op elk moment stukgaan.</string>
     <string name="settings_voice_volume">Volume van de aanwijzingen</string>
     <string name="settings_voice_volume_softer">Zachter</string>
     <string name="settings_voice_volume_normal">Normaal</string>

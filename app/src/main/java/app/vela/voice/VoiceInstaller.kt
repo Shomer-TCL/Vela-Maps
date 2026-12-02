@@ -74,7 +74,7 @@ class VoiceInstaller @Inject constructor(
                 apk.outputStream().use { out -> body.byteStream().copyTo(out) }
                 true
             }
-            // Same zip-magic check as SelfUpdater: size alone lets an F-Droid error page
+            // Zip-magic check: size alone lets an F-Droid error page
             // (HTML, easily >10 KB) reach the system installer as a "corrupt APK".
             val looksLikeApk = ok && apk.length() >= 10_000L && apk.inputStream().use { s ->
                 val m = ByteArray(2); s.read(m); m[0] == 'P'.code.toByte() && m[1] == 'K'.code.toByte()

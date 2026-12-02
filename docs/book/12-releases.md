@@ -142,6 +142,10 @@ promotion run without it (the Monday cron) leaves the notes to be edited by hand
 
 ### The in-app updater
 
+**Shomer build (com.shomer.maps):** `SelfUpdater` and its settings and map card are removed;
+updates come from the phone's own updater. Map and data downloads are unchanged. The rest of this
+section describes upstream Vela.
+
 `SelfUpdater.check` runs at launch and from the Check for updates button. The launch check needs
 its switch (`self_update_check`) and runs at most once in 20 hours.
 

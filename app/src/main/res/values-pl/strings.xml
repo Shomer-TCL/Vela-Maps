@@ -478,20 +478,6 @@
     <string name="mapscreen_your_destination">celu</string>
     <string name="mapvm_resume_waiting_gps">Oczekiwanie na GPS, aby wznowić nawigację…</string>
     <string name="mapvm_resume_failed">Nie udało się wznowić nawigacji</string>
-    <string name="update_available_title">Dostępna jest Vela %1$s</string>
-    <string name="update_downloading">Pobieranie… %1$d%%</string>
-    <string name="update_later">Nie teraz</string>
-    <string name="update_install">Aktualizuj</string>
-    <string name="update_download_failed">Pobieranie aktualizacji nie powiodło się. Spróbuj później.</string>
-    <string name="update_car_title">Ta aktualizacja usunie Velę z Android Auto</string>
-    <string name="update_car_body">Vela została zainstalowana w sposób akceptowany przez Android Auto. Zainstalowanie tej aktualizacji tutaj to zastąpi i samochód przestanie pokazywać Velę, dopóki nie zainstalujesz pliku narzędziem użytym za pierwszym razem (AAEnabler, King Installer).\n\nZapisz plik i zainstaluj go w ten sposób, aby Vela nadal działała w samochodzie.</string>
-    <string name="update_car_save">Zapisz plik</string>
-    <string name="update_car_anyway">Aktualizuj mimo to</string>
-    <string name="settings_update_auto">Sprawdzaj aktualizacje przy starcie</string>
-    <string name="settings_update_auto_hint">Sprawdza GitHub mniej więcej raz dziennie i proponuje nowsze wydania. Wyłącz jeśli aktualizujesz przez Obtainium.</string>
-    <string name="settings_update_check_now">Sprawdź aktualizacje</string>
-    <string name="settings_update_checking">Sprawdzanie…</string>
-    <string name="settings_update_none">Masz najnowszą wersję.</string>
     <string name="settings_place_pages">Strony miejsc</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -582,8 +568,6 @@
         <item quantity="other">Zapisz listę · %1$d miejsca</item>
     </plurals>
     <string name="map_list_saved">Zapisano „%1$s” na twoich listach</string>
-    <string name="settings_update_nightly">Uwzględnij kompilacje nightly</string>
-    <string name="settings_update_nightly_hint">Aktualizuj do najnowszej wersji nightly (przedpremierowej) zamiast tylko stabilnych. Nightly są nowsze ale mniej przetestowane.</string>
     <string name="settings_lists_export_hint">Utwórz kopię zapasową list do pliku lub przywróć je na innym urządzeniu. Funkcja importu obsługuje również listy z folderu „Zapisane” w usłudze Google Takeout (jeden plik CSV na listę); każde znajdujące się na nich miejsce jest wyszukiwane więc wymagane jest połączenie z internetem.</string>
     <string name="settings_lists_imported">Zaimportowano %1$d list(y)</string>
     <string name="settings_places_imported">Zaimportowano %1$d miejsc(a)</string>
@@ -757,8 +741,6 @@
     <string name="place_tab_reviews">Opinie</string>
     <string name="place_tab_about">Informacje</string>
     <string name="place_copy_name">Kopiuj nazwę</string>
-    <string name="update_notes_show">Co nowego</string>
-    <string name="update_notes_hide">Ukryj nowości</string>
     <string name="settings_puck_size">Rozmiar strzałki</string>
     <string name="settings_puck_size_normal">Normalny</string>
     <string name="settings_puck_size_large">Duży</string>
@@ -949,7 +931,6 @@
     <string name="navservice_channel_turns_name">Głosowe zapowiedzi zakrętów</string>
     <string name="download_notif_channel">Pobieranie</string>
     <string name="download_notif_title">Pobieranie %1$s</string>
-    <string name="download_label_update">aktualizacji Vela</string>
     <string name="download_label_map_data">danych mapy</string>
     <string name="download_label_offline_places">miejsc offline</string>
     <string name="map_area_downloading">Zapisywanie tego obszaru do trybu offline · %1$d%%</string>
@@ -966,11 +947,6 @@
     <string name="place_transit_tram">Tramwaj</string>
     <string name="settings_parking_history_empty">Nie zapisano jeszcze żadnego miejsca parkowania. Dotknij przycisku P na mapie aby zapisać gdzie zaparkowałeś.</string>
     <string name="list_emoji_label">Wpisz dowolne emoji</string>
-    <string name="settings_update_channel">Kanał aktualizacji</string>
-    <string name="settings_update_channel_stable">Stabilny (co tydzień)</string>
-    <string name="settings_update_channel_nightly">Nightly (codziennie)</string>
-    <string name="settings_update_channel_canary">Canary (kompilacje rozwojowe)</string>
-    <string name="settings_update_channel_hint">Stabilny daje jedno przetestowane wydanie w tygodniu. Nightly daje kompilację każdego dnia w którym są zmiany. Canary śledzi prace w toku i może w każdej chwili przestać działać.</string>
     <string name="settings_voice_volume">Głośność wskazówek</string>
     <string name="settings_voice_volume_softer">Ciszej</string>
     <string name="settings_voice_volume_normal">Normalnie</string>

@@ -485,16 +485,6 @@
     <string name="navservice_notif_text_faster_available"> · より速いルートあり</string>
     <string name="navservice_notif_action_end">終了</string>
     <string name="navservice_channel_name">ナビゲーション</string>
-    <string name="update_available_title">Vela %1$s が利用可能です</string>
-    <string name="update_downloading">ダウンロード中… %1$d%%</string>
-    <string name="update_later">後で</string>
-    <string name="update_install">更新</string>
-    <string name="update_download_failed">更新のダウンロードに失敗しました。後でもう一度お試しください。</string>
-    <string name="settings_update_auto">起動時に更新を確認</string>
-    <string name="settings_update_auto_hint">1 日 1 回ほど GitHub を確認し、新しいリリースを案内します。Obtainium で更新している場合はオフにしてください。</string>
-    <string name="settings_update_check_now">更新を確認</string>
-    <string name="settings_update_checking">確認しています…</string>
-    <string name="settings_update_none">最新バージョンを使用しています。</string>
     <string name="settings_place_pages">場所のページ</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -572,8 +562,6 @@
         <item quantity="other">リストを保存 · %1$d 件の場所</item>
     </plurals>
     <string name="map_list_saved">「%1$s」をマイリストに保存しました</string>
-    <string name="settings_update_nightly">ナイトリービルドを含める</string>
-    <string name="settings_update_nightly_hint">安定版だけでなく、最新のナイトリー（プレリリース）にも更新します。ナイトリーは新しい分、テストは少なめです。</string>
     <string name="settings_lists_export_hint">リストをファイルにバックアップしたり、別の端末で復元したりできます。</string>
     <string name="settings_lists_imported">リストを %1$d 件インポートしました</string>
     <string name="settings_places_imported">場所を %1$d 件インポートしました</string>
@@ -731,8 +719,6 @@
     <string name="place_tab_reviews">クチコミ</string>
     <string name="place_tab_about">概要</string>
     <string name="place_copy_name">名前をコピー</string>
-    <string name="update_notes_show">新機能</string>
-    <string name="update_notes_hide">新機能を隠す</string>
     <string name="settings_puck_size">矢印のサイズ</string>
     <string name="settings_puck_size_normal">標準</string>
     <string name="settings_puck_size_large">大</string>
@@ -889,7 +875,6 @@
     <string name="navservice_channel_turns_name">曲がり角の音声案内</string>
     <string name="download_notif_channel">ダウンロード</string>
     <string name="download_notif_title">%1$s をダウンロード中</string>
-    <string name="download_label_update">Vela の更新</string>
     <string name="download_label_map_data">地図データ</string>
     <string name="download_label_offline_places">オフラインの場所データ</string>
     <string name="map_area_downloading">このエリアをオフライン用に保存中 · %1$d%%</string>
@@ -906,11 +891,6 @@
     <string name="place_transit_tram">路面電車</string>
     <string name="settings_parking_history_empty">保存済みの駐車位置はまだありません。地図の P ボタンをタップすると、駐車した場所を保存できます。</string>
     <string name="list_emoji_label">好きな絵文字を入力</string>
-    <string name="settings_update_channel">更新チャンネル</string>
-    <string name="settings_update_channel_stable">安定版（毎週）</string>
-    <string name="settings_update_channel_nightly">ナイトリー（毎日）</string>
-    <string name="settings_update_channel_canary">カナリア（開発中のビルド）</string>
-    <string name="settings_update_channel_hint">安定版は週に 1 回、テスト済みのリリースが届きます。ナイトリーは変更があった日に毎日ビルドが届きます。カナリアは開発中の内容をそのまま反映するため、いつ動かなくなってもおかしくありません。</string>
     <string name="settings_voice_volume">案内の音量</string>
     <string name="settings_voice_volume_softer">小さめ</string>
     <string name="settings_voice_volume_normal">標準</string>
@@ -1059,10 +1039,6 @@
     <string name="mapvm_graphs_retired">オフライン経路検索のデータ形式が小さくなりました。設定 ▸ オフライン マップ で地域をもう一度ダウンロードしてください。</string>
     <string name="navservice_notif_action_pause">一時停止</string>
     <string name="navservice_notif_action_resume">再開</string>
-    <string name="update_car_title">この更新で Vela が Android Auto から消えます</string>
-    <string name="update_car_body">Vela は Android Auto が受け付ける方法でインストールされています。ここでこの更新をインストールするとその状態が置き換わり、最初に使ったツール（AAEnabler、King Installer）でファイルをインストールし直すまで、車に Vela が表示されなくなります。\n\n車で使い続けるには、ファイルを保存してその方法でインストールしてください。</string>
-    <string name="update_car_save">ファイルを保存</string>
-    <string name="update_car_anyway">このまま更新</string>
     <string name="place_transit_cached">%1$s に取得しました。接続がないため、時刻が変わっている可能性があります。</string>
     <string name="car_pause">一時停止</string>
     <string name="car_resume">再開</string>

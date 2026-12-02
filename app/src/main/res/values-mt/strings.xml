@@ -420,8 +420,6 @@
     <string name="place_open_web">Iftaħ fuq il-browser</string>
     <string name="place_copy_link">Ikkupja l-ħolqa</string>
     <string name="place_copy_name">Ikkupja l-isem</string>
-    <string name="update_notes_show">X\'inhu ġdid</string>
-    <string name="update_notes_hide">Aħbi dak li jgħidlek x\'inhu ġdid</string>
     <string name="place_name_copied">L-isem ġie ikkupjat</string>
     <string name="place_link_copied">Il-ħolqa ġiet ikkupjata</string>
     <string name="place_share_gmaps_link">Ħolqa ta\' Google Maps</string>

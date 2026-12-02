@@ -1043,22 +1043,6 @@ fun MapScreen(
             )
         }
     }
-    // A downloaded update that would cost this phone its Android Auto listing (issue #179). The
-    // install source is what the head unit keys on and a self-install overwrites it, so the file
-    // is offered instead: installing it through AAEnabler or King Installer keeps the car.
-    state.updateApkPending?.let {
-        app.vela.ui.VelaDialog(
-            onDismissRequest = { vm.dismissPendingUpdate() },
-            title = stringResource(R.string.update_car_title),
-            confirmText = stringResource(R.string.update_car_save),
-            onConfirm = { vm.sharePendingUpdate() },
-            dismissText = stringResource(R.string.update_car_anyway),
-            onDismiss = { vm.installPendingUpdate() },
-            dismissLowEmphasis = true,
-        ) {
-            Text(stringResource(R.string.update_car_body), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
     // START from the place sheet (issue #272): the pill routes, and guidance begins the moment a
     // route exists. It goes through onStartNav, NOT straight to the ViewModel, so the precise-
     // location and notification gates still get their say - a one-tap Start must not be a way to
@@ -2503,11 +2487,11 @@ fun MapScreen(
         val bareMap = gates.bareMap
         // Download progress shows over a place sheet or the route chooser too (2026-09-28: an area
         // pick started from a dropped pin ran its whole pull with no card); only the search page
-        // keeps every card off. Notices and the update offer stay bare-map only.
+        // keeps every card off. Notices stay bare-map only.
         val downloadsOk = !searchOpen
         val fasterOffer = state.navigating && state.fasterRoute != null
         if (state.status != null || fasterOffer ||
-            (bareMap && (state.notices.isNotEmpty() || state.updateInfo != null)) ||
+            (bareMap && state.notices.isNotEmpty()) ||
             (downloadsOk && (downloadingVoiceId != null || state.asrDownloadPct != null || downloadingRegion || state.areaDownloadPct != null))
         ) {
             val bannerBottom = with(LocalDensity.current) { navBannerBottomPx.toDp() }
@@ -2624,17 +2608,6 @@ fun MapScreen(
                     }
                 }
                 if (bareMap) {
-                    // A newer release on GitHub (self-updater; the check is a Settings toggle).
-                    state.updateInfo?.let { u ->
-                        UpdateCard(
-                            versionName = u.versionName,
-                            notes = u.notes,
-                            downloadPct = state.updateDownloadPct,
-                            onUpdate = { vm.downloadUpdate() },
-                            onDismiss = { vm.dismissUpdate() },
-                            onCancel = { vm.cancelUpdateDownload() },
-                        )
-                    }
                     state.notices.filterNot { it.level == app.vela.core.config.Notice.LEVEL_URGENT }.forEach { n ->
                         NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) })
                     }
@@ -5574,7 +5547,7 @@ private fun InfoCard(
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
         if (pillLabel != null && onPill != null) {
-            // With a primary action the card takes the UpdateCard layout: text block, then a
+            // With a primary action the card takes a stacked layout: text block, then a
             // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
@@ -5697,77 +5670,6 @@ private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Bo
 @Composable
 private fun Modifier.clearOfSideNavBar(): Modifier =
     windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-
-/** "A newer Vela is out" card (self-updater): download with progress, then the system
- *  installer takes over. "Not now" silences this version until a newer one appears. */
-@Composable
-private fun UpdateCard(
-    versionName: String,
-    notes: String = "",
-    downloadPct: Int?,
-    onUpdate: () -> Unit,
-    onDismiss: () -> Unit,
-    onCancel: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier.clearOfSideNavBar().fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
-            Text(stringResource(R.string.update_available_title, versionName), fontWeight = FontWeight.SemiBold)
-            // What changed, from the release's own notes, folded by default (issue #330): the
-            // nightly notes are the commit list since the last release, which is exactly the
-            // "what am I installing" answer, minus markdown glyphs.
-            val plainNotes = remember(notes) { plainReleaseNotes(notes) }
-            if (plainNotes.isNotEmpty() && downloadPct == null) {
-                var showNotes by remember { mutableStateOf(false) }
-                TextButton(onClick = { showNotes = !showNotes }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text(stringResource(if (showNotes) R.string.update_notes_hide else R.string.update_notes_show), style = MaterialTheme.typography.labelLarge)
-                }
-                if (showNotes) {
-                    Text(
-                        plainNotes,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 24,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 8.dp, bottom = 4.dp),
-                    )
-                }
-            }
-            if (downloadPct != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.update_downloading, downloadPct), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    onCancel?.let {
-                        IconButton(onClick = it, modifier = Modifier.size(28.dp).dpadHighlight(CircleShape)) {
-                            Icon(Sym.Close, contentDescription = stringResource(R.string.mapscreen_cancel), modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-                app.vela.ui.VelaProgressBar(downloadPct / 100f, Modifier.padding(top = 6.dp, bottom = 8.dp))
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) }
-                    Spacer(Modifier.width(4.dp))
-                    // A filled primary pill, same treatment as the dialogs' confirm button: the
-                    // action reads by SHAPE and fill, not by text color alone (color-blind safe).
-                    Button(
-                        onClick = onUpdate,
-                        shape = CircleShape,
-                        modifier = Modifier.dpadHighlight(CircleShape),
-                    ) { Text(stringResource(R.string.update_install)) }
-                }
-            }
-        }
-    }
-}
 
 /** Release notes as plain lines: headings, bullets and links stripped, the CI's own
  *  versionName/versionCode bookkeeping lines dropped. Keeps the first 24 lines. The notes' own

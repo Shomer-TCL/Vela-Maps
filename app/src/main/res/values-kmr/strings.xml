@@ -105,10 +105,8 @@
     <string name="nav_maneuver_continue">Bidomîne</string>
     <string name="transit_nav_next">Pêş</string>
     <string name="nav_compound_then">paşê</string>
-    <string name="settings_update_checking">Tê kontrolkirin…</string>
     <string name="download_notif_channel">Daxistin</string>
     <string name="nav_steps">Gav</string>
-    <string name="update_install">Rojane</string>
     <string name="nav_paused">Rawestandî</string>
     <string name="car_end">Biqedîne</string>
     <string name="car_go">Biçe</string>

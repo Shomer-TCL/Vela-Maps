@@ -204,7 +204,7 @@ The main classes by package. Parentheses name a class inside the preceding file.
   voice/          AsrRecognizer, AsrEngine, PiperSynth, VoiceInstaller, KokoroInstaller
   service/        NavigationService, NavGlyphs
   download/       DownloadService (DownloadWork)
-  update/         SelfUpdater, ApkChoice, InstallSource
+  update/         InstallSource (the Shomer build has no in-app self-updater)
   diag/           DiagExporter, DiagScrub, NavTrace, CrashCatcher
   replay/         TripStore
   streetview/     PanoramaView, StreetViewTiles

@@ -120,6 +120,9 @@ app's is not built yet.
 
 ## Where do updates come from?
 
+**Shomer build (com.shomer.maps):** the in-app updater is removed; updates come from the
+phone's own updater. The rest of this answer describes upstream Vela.
+
 GitHub releases, through Obtainium, the F-Droid repo or a manual APK. There is a weekly
 stable channel, a nightly one, and a canary channel for testers in the in-app updater only.
 The in-app updater follows the one you pick under Settings > About > "Update channel". Every

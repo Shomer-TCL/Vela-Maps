@@ -465,20 +465,6 @@
     <string name="mapscreen_your_destination">היעד שלך</string>
     <string name="mapvm_resume_waiting_gps">בהמתנה ל־GPS לצורך חידוש הניווט…</string>
     <string name="mapvm_resume_failed">לא ניתן לחדש ניווט</string>
-    <string name="update_available_title">Vela %1$s זמין</string>
-    <string name="update_downloading">מוריד… %1$d%%</string>
-    <string name="update_later">לא עכשיו</string>
-    <string name="update_install">עדכן</string>
-    <string name="update_download_failed">הורדת העדכון נכשלה. נסה שוב מאוחר יותר.</string>
-    <string name="update_car_title">העדכון הזה יסיר את Vela מ-Android Auto</string>
-    <string name="update_car_body">Vela הותקן בדרך ש-Android Auto מקבל. התקנת העדכון הזה כאן מבטלת את זה, והרכב יפסיק להציג את Vela עד שתתקין את הקובץ עם הכלי שבו השתמשת בפעם הראשונה (AAEnabler, King Installer).\n\nשמור את הקובץ והתקן אותו באותה דרך כדי שהרכב ימשיך לעבוד.</string>
-    <string name="update_car_save">שמור את הקובץ</string>
-    <string name="update_car_anyway">עדכן בכל זאת</string>
-    <string name="settings_update_auto">בדוק עדכונים בהפעלה</string>
-    <string name="settings_update_auto_hint">בודק ב־GitHub בערך פעם ביום ומציע גרסאות חדשות יותר. אפשר לכבות אם מעדכנים דרך יישום אחר.</string>
-    <string name="settings_update_check_now">בדוק עדכונים</string>
-    <string name="settings_update_checking">בודק…</string>
-    <string name="settings_update_none">נעשה שימוש בגרסה העדכנית.</string>
     <string name="settings_place_pages">עמודי מקומות</string>
     <plurals name="place_transit_stops">
         <!-- format -->
@@ -560,8 +546,6 @@
         <item quantity="other">שמירת הרשימה · %1$d מקומות</item>
     </plurals>
     <string name="map_list_saved">\"%1$s\" נשמרה לרשימות שלך</string>
-    <string name="settings_update_nightly">כלול גרסאות nightly</string>
-    <string name="settings_update_nightly_hint">עדכן ל-nightly החדש ביותר (טרום-שחרור) במקום רק לגרסאות יציבות. גרסאות nightly טריות יותר אך פחות נבדקו.</string>
     <string name="settings_lists_export_hint">יצירת קובץ גיבוי של הרשימות שלך, או שחזור שלהן במכשיר אחר. הייבוא גם לוקח רשימה מהתיקייה השמורה שהתקבלה מ־Google Takeout (קובץ CSV אחד לכל רשימה) – יתבצע חיפוש של כל מקום ברשימה, ולכן נחוץ חיבור לרשת.</string>
     <string name="settings_lists_imported">יובאו %1$d רשימות</string>
     <string name="settings_places_imported">יובאו %1$d מקומות</string>
@@ -726,8 +710,6 @@
     <string name="place_tab_reviews">ביקורות</string>
     <string name="place_tab_about">מידע</string>
     <string name="place_copy_name">העתקת השם</string>
-    <string name="update_notes_show">מה חדש</string>
-    <string name="update_notes_hide">הסתרת מה חדש</string>
     <string name="settings_puck_size">גודל החץ</string>
     <string name="settings_puck_size_normal">רגיל</string>
     <string name="settings_puck_size_large">גדול</string>
@@ -919,7 +901,6 @@
     <string name="navservice_channel_turns_name">התראות פנייה מדוברות</string>
     <string name="download_notif_channel">הורדות</string>
     <string name="download_notif_title">מוריד %1$s</string>
-    <string name="download_label_update">עדכון Vela</string>
     <string name="download_label_map_data">נתוני מפה</string>
     <string name="download_label_offline_places">מקומות לא מקוונים</string>
     <string name="map_area_downloading">שומר את האזור הזה לשימוש לא מקוון · %1$d%%</string>
@@ -936,11 +917,6 @@
     <string name="place_transit_tram">חשמלית</string>
     <string name="settings_parking_history_empty">עדיין לא נשמרו מקומות חניה. הקש על כפתור P במפה כדי לשמור היכן חנית.</string>
     <string name="list_emoji_label">הקלד אימוג׳י כלשהו</string>
-    <string name="settings_update_channel">ערוץ עדכונים</string>
-    <string name="settings_update_channel_stable">יציב (שבועי)</string>
-    <string name="settings_update_channel_nightly">Nightly (יומי)</string>
-    <string name="settings_update_channel_canary">Canary (גרסאות פיתוח)</string>
-    <string name="settings_update_channel_hint">יציב מקבל גרסה נבדקת אחת בשבוע. Nightly מקבל גרסה בכל יום שיש בו שינויים. Canary עוקב אחרי עבודה בתהליך ועלול להישבר בכל רגע.</string>
     <string name="settings_voice_volume">עוצמת ההנחיה</string>
     <string name="settings_voice_volume_softer">שקט יותר</string>
     <string name="settings_voice_volume_normal">רגיל</string>

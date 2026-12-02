@@ -475,20 +475,6 @@
     <string name="mapscreen_your_destination">la tua destinazione</string>
     <string name="mapvm_resume_waiting_gps">In attesa del GPS per riprendere la navigazione…</string>
     <string name="mapvm_resume_failed">Impossibile riprendere la navigazione</string>
-    <string name="update_available_title">È disponibile Vela %1$s</string>
-    <string name="update_downloading">Download… %1$d%%</string>
-    <string name="update_later">Non ora</string>
-    <string name="update_install">Aggiorna</string>
-    <string name="update_download_failed">Download dell\'aggiornamento non riuscito. Riprova più tardi.</string>
-    <string name="update_car_title">Con questo aggiornamento Vela sparirà da Android Auto</string>
-    <string name="update_car_body">Vela è stata installata nel modo accettato da Android Auto. Installare questo aggiornamento da qui lo annulla, e l\'auto non mostrerà più Vela finché non installi il file con lo strumento usato la prima volta (AAEnabler, King Installer).\n\nSalva il file e installalo in quel modo per continuare a usarla in auto.</string>
-    <string name="update_car_save">Salva il file</string>
-    <string name="update_car_anyway">Aggiorna comunque</string>
-    <string name="settings_update_auto">Cerca aggiornamenti all\'avvio</string>
-    <string name="settings_update_auto_hint">Controlla GitHub circa una volta al giorno e propone versioni più recenti. Disattiva se aggiorni con Obtainium.</string>
-    <string name="settings_update_check_now">Cerca aggiornamenti</string>
-    <string name="settings_update_checking">Controllo…</string>
-    <string name="settings_update_none">Hai già l\'ultima versione.</string>
     <string name="settings_place_pages">Pagine dei luoghi</string>
     <plurals name="place_transit_stops">
         <item quantity="one">%1$d fermata</item>
@@ -576,8 +562,6 @@
         <item quantity="other">Salva lista · %1$d luoghi</item>
     </plurals>
     <string name="map_list_saved">“%1$s” salvata nelle tue liste</string>
-    <string name="settings_update_nightly">Includi build nightly</string>
-    <string name="settings_update_nightly_hint">Aggiorna all\'ultima nightly (anteprima) invece che solo alle versioni stabili. Le nightly sono più recenti ma meno testate.</string>
     <string name="settings_lists_export_hint">Esegui il backup delle tue liste su un file oppure ripristinali su un altro dispositivo. È inoltre possibile importare un elenco dalla cartella \"Saved\" (Elementi salvati) di Google Takeout (un file CSV per ogni elenco); poiché ogni luogo contenuto nell\'elenco viene ricercato, è necessaria una connessione.</string>
     <string name="settings_lists_imported">%1$d lista/e importata/e</string>
     <string name="settings_places_imported">%1$d luogo/luoghi importato/i</string>
@@ -749,8 +733,6 @@
     <string name="place_tab_reviews">Recensioni</string>
     <string name="place_tab_about">Informazioni</string>
     <string name="place_copy_name">Copia nome</string>
-    <string name="update_notes_show">Novità</string>
-    <string name="update_notes_hide">Nascondi novità</string>
     <string name="settings_puck_size">Dimensione della freccia</string>
     <string name="settings_puck_size_normal">Normale</string>
     <string name="settings_puck_size_large">Grande</string>
@@ -940,7 +922,6 @@
     <string name="navservice_channel_turns_name">Avvisi vocali di svolta</string>
     <string name="download_notif_channel">Download</string>
     <string name="download_notif_title">Download di %1$s</string>
-    <string name="download_label_update">aggiornamento Vela</string>
     <string name="download_label_map_data">dati della mappa</string>
     <string name="download_label_offline_places">luoghi offline</string>
     <string name="map_area_downloading">Salvataggio di questa area per l\'offline · %1$d%%</string>
@@ -957,11 +938,6 @@
     <string name="place_transit_tram">Tram</string>
     <string name="settings_parking_history_empty">Ancora nessun parcheggio salvato. Tocca il pulsante P sulla mappa per salvare dove hai parcheggiato.</string>
     <string name="list_emoji_label">Digita una emoji qualsiasi</string>
-    <string name="settings_update_channel">Canale di aggiornamento</string>
-    <string name="settings_update_channel_stable">Stabile (settimanale)</string>
-    <string name="settings_update_channel_nightly">Nightly (giornaliera)</string>
-    <string name="settings_update_channel_canary">Canary (build di sviluppo)</string>
-    <string name="settings_update_channel_hint">Stabile riceve una versione testata a settimana. Nightly riceve una build ogni giorno in cui ci sono modifiche. Canary segue il lavoro in corso e può smettere di funzionare in qualsiasi momento.</string>
     <string name="settings_voice_volume">Volume della guida vocale</string>
     <string name="settings_voice_volume_softer">Più basso</string>
     <string name="settings_voice_volume_normal">Normale</string>

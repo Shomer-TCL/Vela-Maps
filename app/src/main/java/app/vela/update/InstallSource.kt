@@ -1,10 +1,7 @@
 package app.vela.update
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
-import androidx.core.content.FileProvider
-import java.io.File
 
 /**
  * Who Android thinks installed Vela, and why updating can cost somebody their car screen.
@@ -57,18 +54,4 @@ object InstallSource {
     fun setForCar(context: Context): Boolean = isCarSetup(installingPackage(context), initiatingPackage(context))
 
     internal fun isCarSetup(installing: String?, initiating: String?): Boolean = installing == PLAY || initiating == PLAY
-
-    /** Hand the downloaded APK to whatever the user wants to do with it - the point is AAEnabler,
-     *  but a file manager or a messenger all work, and none of them is ours to assume. */
-    fun shareApk(context: Context, apk: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "application/vnd.android.package-archive"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(
-            Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
 }
