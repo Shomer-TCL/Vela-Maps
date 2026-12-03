@@ -1,6 +1,9 @@
 package app.vela.ui.place
 
 import app.vela.ui.icons.Sym
+import app.vela.dpad.isSideKey
+import app.vela.dpad.tabStep
+import app.vela.dpad.wrapTab
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -165,6 +168,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadFieldEscape
@@ -3389,17 +3393,18 @@ private fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start:
                 .background(Color.Black)
                 .focusRequester(galleryFocus)
                 .onKeyEvent { ev ->
-                    val pageKey = ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight
-                    when {
-                        !pageKey -> false
-                        ev.type != KeyEventType.KeyUp -> true
-                        ev.key == Key.DirectionRight -> {
-                            keyScope.launch { pager.animateScrollToPage(pager.currentPage + 1) }; true
-                        }
-                        else -> {
-                            keyScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }; true
+                    // Left/Right turn one photo per press (app.vela.dpad tab rules: first down only,
+                    // wrapping from the last photo to the first and back); repeats and ups are eaten.
+                    if (!isSideKey(ev)) return@onKeyEvent false
+                    val step = tabStep(ev)
+                    if (step != 0 && urls.size > 1) {
+                        val from = pager.currentPage
+                        val to = wrapTab(from, step, urls.size)
+                        keyScope.launch {
+                            if (kotlin.math.abs(to - from) == 1) pager.animateScrollToPage(to) else pager.scrollToPage(to)
                         }
                     }
+                    true
                 }
                 .focusable(),
         ) {
@@ -4863,6 +4868,7 @@ private fun PlaceTabRow(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tabFocus = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     val tabContent: @Composable () -> Unit = {
         tabs.forEachIndexed { i, key ->
             val label = when (key) {
@@ -4873,15 +4879,32 @@ private fun PlaceTabRow(
                 "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
                 else -> key
             }
-            Tab(selected = i == selected, onClick = { onSelect(key) }, text = { Text(label, maxLines = 1, softWrap = false) })
+            Tab(
+                selected = i == selected, onClick = { onSelect(key) },
+                modifier = Modifier.focusRequester(tabFocus[i]),
+                text = { Text(label, maxLines = 1, softWrap = false) },
+            )
         }
+    }
+    // Left/Right switch tabs straight away (app.vela.dpad tab rules: one tab per press, wrapping
+    // round), and focus follows the selected tab. No text field lives in this row, so the keys
+    // are always the row's while focus is in it.
+    val sideKeys = Modifier.onPreviewKeyEvent { ev ->
+        if (!isSideKey(ev) || tabs.size < 2) return@onPreviewKeyEvent false
+        val step = tabStep(ev)
+        if (step != 0) {
+            val next = wrapTab(selected, step, tabs.size)
+            onSelect(tabs[next])
+            runCatching { tabFocus[next].requestFocus() }
+        }
+        true
     }
     // Always the scrolling row, whose tabs are as wide as their labels (Google's layout). The
     // fixed row gives each tab an equal share, and with three tabs on a large font a share is
     // narrower than "Rezensionen": the labels lost their last letters (issue #692).
     androidx.compose.material3.ScrollableTabRow(
         selectedTabIndex = selected, containerColor = Color.Transparent, contentColor = ink,
-        edgePadding = 0.dp, modifier = modifier, tabs = tabContent,
+        edgePadding = 0.dp, modifier = modifier.then(sideKeys), tabs = tabContent,
     )
 }
 

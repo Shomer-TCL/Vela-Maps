@@ -34,15 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.vela.dpad.okKeys
 
 /**
  * Drop-in replacement for a two-button `AlertDialog` that is **D-pad-first**: it auto-focuses the
@@ -163,13 +159,10 @@ private fun DialogButton(
             // OK/Enter fires the action. The single focus target is the explicit .focusable()
             // below — the ONLY thing requestFocus lands on in a raw Dialog (gallery-proven); a
             // Material button's nested focusable / a bare .clickable did not take focus.
-            .onKeyEvent { ev ->
-                if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                    onClick(); true
-                } else {
-                    false
-                }
-            }
+            // Shared OK rules (app.vela.dpad): Centre, Enter or keypad Enter, on release, and only
+            // for a press that began on this button (the release of the OK that opened the dialog
+            // does not land on the auto-focused button).
+            .okKeys(onClick = { click.value() })
             .focusable()
             // Touch tap via pointerInput (NOT .clickable, which would add a 2nd focus target).
             .pointerInput(Unit) { detectTapGestures { click.value() } }

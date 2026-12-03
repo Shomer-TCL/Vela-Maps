@@ -1,6 +1,7 @@
 package app.vela.ui
 
 import app.vela.ui.icons.Sym
+import app.vela.dpad.readingScroll
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.foundation.rememberScrollState
@@ -488,10 +489,13 @@ fun WhatsNewPrompt(version: String, notes: String, onOpenRelease: () -> Unit, on
         text = {
           Column {
             // The list can be long after a week of nightlies; cap it and scroll inside the dialog.
+            // Keys read it as a block (app.vela.dpad.readingScroll): Up from the buttons lands on
+            // it while it overflows, and Up/Down then move it a fixed step.
             Column(
                 Modifier
                     .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .dpadHighlight()
+                    .readingScroll(rememberScrollState()),
             ) {
                 Text(notes, style = MaterialTheme.typography.bodyMedium)
             }
