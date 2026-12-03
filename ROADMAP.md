@@ -270,6 +270,10 @@ Small items, one pull request each.
 Each of these passed its unit tests and has not been seen or heard where it matters. Take one
 off the list when it has been.
 
+- The Shomer modern look (modern-1): Dark by default, the store palette and a 2 dp blue focus
+  ring over a lighter fill (SPEC 6.2, 10.3): not yet seen on a keypad phone. Check the ring on a
+  switch that is on, whose own blue fill may hide it.
+
 - After a reroute the camera picks the new route up on the fix in hand instead of waiting up to a
   second for the next (SPEC 4.7): an emulator drive; not yet seen on a drive.
 - A turn said as a "then" gets its own line only when it ends before the corner (SPEC 4.6,

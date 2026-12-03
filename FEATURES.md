@@ -379,7 +379,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Look and settings
 
-- Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". "Day and night
+- Themes are follow the system, Light, Dark, "AMOLED black" and "Day and night". Dark is the
+  default and uses the Shomer look: dark slate, gray-blue cards and one blue accent. "Day and night
   while navigating" applies it to drives only.
 - "Map" sets the map light, dark or "Day and night" apart from the app, so a dark app can sit
   over a map that follows the sun. "Map look" picks the basemap style: the Vela look on
@@ -428,7 +429,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 ## Phones without a touchscreen
 
-- Every screen works with a D-pad and an OK key, and every control shows a focus ring.
+- Every screen works with a D-pad and an OK key, and every control shows a focus ring (a blue
+  ring over a lighter fill).
 - On the map, arrows pan, OK opens what is under the crosshair, holding OK drops a pin, and buttons
   zoom.
 - Map keys zoom, pan, rotate and select from anywhere on the map, one key each. "Use the keypad

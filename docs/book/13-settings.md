@@ -77,7 +77,8 @@ chosen label travels with the destination entry, and the row built with that lab
 Settings > Appearance has three choices that decide light or dark.
 
 - The theme: follow the system, Light, Dark, AMOLED black, or "Day and night", which is light
-  from sunrise to sunset at your location.
+  from sunrise to sunset at your location. A new install starts on Dark, in the Shomer look:
+  a dark slate page, gray-blue cards and one blue accent.
 - Map: "Same as the app", Light, Dark, or "Day and night". The last puts the map on the sun
   whatever the theme is, so the app can stay dark while the map is light by day.
 - "Day and night while navigating" puts both the app and the map on the sun during a drive or

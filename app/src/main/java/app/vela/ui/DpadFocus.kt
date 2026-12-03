@@ -3,6 +3,7 @@ package app.vela.ui
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.InputDevice
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -346,9 +347,10 @@ fun Modifier.dpadFieldEscape(): Modifier = composed {
     }
 }
 
-/** The D-pad focus-ring color - a distinct orange that never blends with Vela's teal-filled controls
- * (a teal ring on the teal ON-switch read as "green on green"). Overridable per call via ringColor. */
-private val DpadFocusRing = androidx.compose.ui.graphics.Color(0xFFFF6D00)
+/** The D-pad focus-ring color: the Shomer store's blue (modern-1), drawn 2 dp over a lighter
+ * fill ([DpadFocusFill]) so a blue-filled control still shows focus. Overridable per call via ringColor. */
+private val DpadFocusRing = androidx.compose.ui.graphics.Color(0xFF3D8BFF)
+private val DpadFocusFill = androidx.compose.ui.graphics.Color(0xFF1E2A3C)
 
 /**
  * A clearly visible focus ring for D-pad traversal, drawn only while the element (or a
@@ -358,8 +360,7 @@ private val DpadFocusRing = androidx.compose.ui.graphics.Color(0xFFFF6D00)
  */
 fun Modifier.dpadHighlight(
     shape: Shape = RoundedCornerShape(14.dp),
-    // The ring is the fixed ORANGE DpadFocusRing by default (0xFFFF6D00 - the exact color
-    // ring_walk.sh pixel-asserts); pass a contrasting color only when a control's own fill
+    // The ring is the fixed blue DpadFocusRing by default (0xFF3D8BFF); pass a contrasting color only when a control's own fill
     // would swallow it (the reason this param exists - VelaDialog's filled confirm, 2026-07-15).
     ringColor: androidx.compose.ui.graphics.Color? = null,
 ): Modifier = composed {
@@ -373,11 +374,10 @@ fun Modifier.dpadHighlight(
         .onFocusEvent { focused = it.hasFocus }
         .then(
             if (show) {
-                // A distinct ORANGE ring, not the teal primary: teal blended into Vela's teal-filled
-                // controls - a teal ring on the ON (teal) switch was invisible, "green on green" (tester
-                // 2026-07-19). Orange contrasts on teal, gray, and both light/dark; 3dp reads clearly at
-                // arm's length and stays unmistakable after looking away.
-                Modifier.border(3.dp, ringColor ?: DpadFocusRing, shape)
+                // Shomer modern look: a lighter fill behind the element plus a 2 dp blue ring.
+                Modifier
+                    .background(DpadFocusFill, shape)
+                    .border(2.dp, ringColor ?: DpadFocusRing, shape)
             } else {
                 Modifier
             },
@@ -393,11 +393,11 @@ fun Modifier.dpadHighlight(
  * row's focus with `onFocusEvent` and hand it to this on a box around the trailing control.
  */
 fun Modifier.dpadRingWhen(active: Boolean, shape: Shape): Modifier =
-    if (active) this.border(3.dp, DpadFocusRing, shape) else this
+    if (active) this.background(DpadFocusFill, shape).border(2.dp, DpadFocusRing, shape) else this
 
 /**
  * `clickable` that drops Material's FOCUS state layer while a key user is driving, keeping the
- * orange ring as the only focus signal.
+ * blue ring as the only focus signal.
  *
  * A row with `dpadHighlight(...).clickable(...)` drew two highlights at once: the ripple's gray
  * focus layer filling the row AND the ring around it - "having both by the switches is a little
@@ -473,7 +473,7 @@ fun VelaSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    // Ring the switch's 32dp TRACK, not its 48dp min-touch-target box, so the orange ring hugs the
+    // Ring the switch's 32dp TRACK, not its 48dp min-touch-target box, so the blue ring hugs the
     // pill exactly rather than floating as a taller oval (clean-wrap rule, tester 2026-07-19). The
     // Switch keeps its full 48dp touch target - it overflows the shorter, non-clipping ring box.
     Box(

@@ -51,7 +51,7 @@ All in `app/src/main/java/app/vela/ui/DpadFocus.kt`.
 | --- | --- |
 | `rememberDpadAutoFocus(vararg keys)` | Returns a `FocusRequester` for a screen's primary control and requests focus when the screen appears. Retries 20 times, 50 ms apart, because a new focus node is often not attached on the first frame. `keys` request again when the content swaps |
 | `Modifier.dpadAutoFocus(requester)` | Requests every 50 ms for up to 2 s until `onFocusEvent` confirms focus landed. The no-argument form makes its own requester |
-| `Modifier.dpadHighlight(shape, ringColor)` | A 3 dp orange ring (`0xFFFF6D00`) while the element or a descendant has focus and input is key-driven. Orange because a teal ring vanished on a switch that is on. `ringColor` is for a control whose own fill would hide the orange |
+| `Modifier.dpadHighlight(shape, ringColor)` | A 2 dp blue ring (`0xFF3D8BFF`) over a lighter fill (`0xFF1E2A3C`) while the element or a descendant has focus and input is key-driven (the Shomer modern look, modern-1). `ringColor` is for a control whose own fill would hide the blue |
 | `Modifier.dpadClickable` | `clickable` without Material's gray focus fill while input is key-driven. A plain `clickable` shows the fill and the ring together. Pair it with `dpadHighlight` |
 | `DpadRingBox(shape)` | Rings a Material button or chip at its visible height. `dpadHighlight` on the control itself rings its padded 48 dp box |
 | `VelaSwitch` | A `Switch` whose ring hugs the track |
@@ -340,7 +340,7 @@ reachable (06).
 
 ## Fork and merge policy
 
-The Settings hub and `SettingsScaffold`, `AdaptiveDensity`, the orange ring and Street View by
+The Settings hub and `SettingsScaffold`, `AdaptiveDensity`, the focus ring and Street View by
 D-pad were ported from the vela-dpad fork by alltechdev and ars18. Work from the fork lands by
 cherry-pick with the author kept, after it is read and tested like any other pull request. To
 keep the two trees easy to exchange, D-pad behavior goes in its own files where it can, and an

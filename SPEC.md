@@ -5061,6 +5061,11 @@ replaced. It is one minified line: edit it with a script that re-dumps with
 
 ### 6.2 Palettes
 
+The app's own theme (`ThemeMode`, pref `theme_mode`) is Dark when nothing is stored. The dark
+scheme uses the Shomer modern look (modern-1): page `0xFF0B0E13`, cards `0xFF161B22`, text
+`0xFFF2F4F7`, secondary text `0xFF9AA4B2`, lines `0xFF2A313C` and one blue accent `0xFF3D8BFF`
+(`ShomerBlue`) as primary. The light scheme and the map palettes below are unchanged.
+
 `applyMapTheme(style, dark, amoled)` runs one palette function, then the passes every palette
 shares (`widenStreets`, the road edges, label colors, the hide list, borders).
 
@@ -7213,7 +7218,8 @@ bar chip and on the lock screen.
 The whole UI works with a five-key D-pad and no touchscreen.
 
 - Every interactive element is a focus target with a visible ring in key-driven input
-  (`Modifier.dpadHighlight`), and every gesture has a key path.
+  (`Modifier.dpadHighlight`), and every gesture has a key path. The ring is 2 dp blue
+  (`0xFF3D8BFF`) over a lighter fill (`0xFF1E2A3C`), the Shomer modern look (modern-1).
 - Every screen opens with something focused (`rememberDpadAutoFocus`), because Compose's own
   focus recovery is nondeterministic. Two exceptions: the bare map opens unfocused, and when
   Settings is the first thing in a session to take focus the first key press lands on Back.

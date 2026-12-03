@@ -28,7 +28,7 @@ enum class MapThemeMode { FOLLOW, LIGHT, DARK, AUTO }
  * light/dark boolean by [isAppInDarkTheme].
  */
 object AppTheme {
-    val mode = mutableStateOf(ThemeMode.SYSTEM)
+    val mode = mutableStateOf(ThemeMode.DARK)
 
     /** [MapThemeMode] for the map surface; the sheets and settings keep following [mode]. */
     val mapMode = mutableStateOf(MapThemeMode.FOLLOW)
@@ -62,8 +62,8 @@ object AppTheme {
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        mode.value = runCatching { ThemeMode.valueOf(prefs(context).getString(KEY, null) ?: "SYSTEM") }
-            .getOrDefault(ThemeMode.SYSTEM)
+        mode.value = runCatching { ThemeMode.valueOf(prefs(context).getString(KEY, null) ?: "DARK") }
+            .getOrDefault(ThemeMode.DARK)
         navDayNight.value = prefs(context).getBoolean(KEY_NAV_DAY_NIGHT, false)
         mapMode.value = mapModeFrom(prefs(context).getString(KEY_MAP, null))
         val p = prefs(context)

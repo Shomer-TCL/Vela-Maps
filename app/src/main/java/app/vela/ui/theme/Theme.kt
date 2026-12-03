@@ -46,29 +46,28 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    // Neutral near-black surfaces under the teal accent.
-    background = androidx.compose.ui.graphics.Color(0xFF131314),
-    surface = androidx.compose.ui.graphics.Color(0xFF131314),
-    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF131314),
-    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF131314),
-    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF1E1F20),
-    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF282A2C),
-    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF333537),
-    onSurface = androidx.compose.ui.graphics.Color(0xFFE8EAED),
-    // Material's baseline here is a purple-gray (#49454F); Google's neutral instead.
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF444746),
-    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFE3E3E3),
-    outline = androidx.compose.ui.graphics.Color(0xFF5F6368),
-    outlineVariant = androidx.compose.ui.graphics.Color(0xFF5F6368),
-    primary = VelaTealLight,
-    onPrimary = androidx.compose.ui.graphics.Color(0xFF003730),
-    primaryContainer = androidx.compose.ui.graphics.Color(0xFF13534B),
-    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFB6E7DF),
-    secondary = VelaTeal,
-    secondaryContainer = androidx.compose.ui.graphics.Color(0xFF1F4A44),
-    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFFCDE9E3),
+    // Shomer modern look: the store's dark slate page, #161B22 cards and one blue accent.
+    background = ShomerBg,
+    surface = ShomerBg,
+    surfaceContainerLowest = ShomerBg,
+    surfaceContainerLow = ShomerBg,
+    surfaceContainer = ShomerCard,
+    surfaceContainerHigh = ShomerCard,
+    surfaceContainerHighest = ShomerFocusFill,
+    onSurface = ShomerText,
+    surfaceVariant = ShomerCard,
+    onSurfaceVariant = ShomerDim,
+    outline = ShomerLine,
+    outlineVariant = ShomerLine,
+    primary = ShomerBlue,
+    onPrimary = ShomerBg,
+    primaryContainer = ShomerFocusFill,
+    onPrimaryContainer = ShomerText,
+    secondary = ShomerBlue,
+    secondaryContainer = ShomerFocusFill,
+    onSecondaryContainer = ShomerText,
     tertiary = VelaAmber,
-    // See LightColors: baseline tertiaryContainer is pink; keep the attention cards amber.
+    // Baseline tertiaryContainer is pink; keep the attention cards amber.
     tertiaryContainer = androidx.compose.ui.graphics.Color(0xFF6B4520),
     onTertiaryContainer = androidx.compose.ui.graphics.Color(0xFFFFDCBE),
 )
@@ -136,4 +135,4 @@ fun VelaTheme(
  *  button would come out teal. */
 @Composable
 fun wallpaperColorsInUse(): Boolean =
-    DynamicColor.on.value && MaterialTheme.colorScheme.primary.let { it != VelaTeal && it != VelaTealLight }
+    DynamicColor.on.value && MaterialTheme.colorScheme.primary.let { it != VelaTeal && it != VelaTealLight && it != ShomerBlue }
