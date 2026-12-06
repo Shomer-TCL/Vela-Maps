@@ -93,7 +93,6 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // Before Cronet opens its cache: a due rotation deletes it (Settings > Privacy).
         app.vela.web.SessionRotation.init(this)
         app.vela.web.GoogleStanding.init(this)
-        app.vela.web.GoogleTelemetry.init(this)
         app.vela.diag.GoogleUsageStore.init(this) // Settings > Privacy > Requests to Google
         // adb-only: `setprop debug.vela.tune.feedDump 1` saves raw review-feed replies to
         // Android/data/app.vela/files/feeddump/ (ReviewFeedDebug). Never on otherwise.
@@ -103,9 +102,6 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
                 dir?.let { java.io.File(it, "qv9Egd-${System.currentTimeMillis()}.txt").writeText(raw) }
             }
         }
-        // adb-only: `setprop debug.vela.tune.netLog 1` also opens the WebViews to Chrome's remote
-        // inspector (adb forward to webview_devtools_remote_<pid>), for reading their real headers.
-        if (app.vela.ui.AppTune.localOn("netLog")) android.webkit.WebView.setWebContentsDebuggingEnabled(true)
         // A test switch for the routes' fallbacks (ValhallaRouter.matchOff). adb only.
         app.vela.core.data.ValhallaRouter.matchOff = app.vela.ui.AppTune.localOn("noMatch")
         // Google's turns kept even where both open routers find them banned (TurnBans). adb only.
@@ -113,7 +109,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.AppTune.local("turnBanSpliceMaxM")?.let { app.vela.core.data.naming.TurnBans.spliceMaxM = it }
         app.vela.web.SessionRotation.appJar = http.cookieJar as? app.vela.core.di.ResettableCookieJar
         app.vela.net.CronetHolder.init(this)
-        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.CronetTransport(http.cookieJar, app.vela.web.WebViewCookieJar())
+        app.vela.core.net.GoogleTransport.interceptor = app.vela.net.CronetTransport(http.cookieJar)
         // Push the device class down to :core, which cannot read an :app holder (same seam as
         // CategoryFilter.enabled). Gates the ambient POI fan-out in GoogleMapsDataSource.
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam
@@ -198,12 +194,9 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
         app.vela.ui.CarSpeed.init(this) // the car's speed badge, off by default
         app.vela.ui.CarLanes.init(this) // lane guidance on the car's turn card, on by default (issue #866)
-        app.vela.ui.LiveReviews.init(this)
         app.vela.ui.ShowReviews.init(this)
-        app.vela.ui.LoadPhotos.init(this)
         app.vela.ui.OfflinePlaces.init(this)
         app.vela.ui.ReviewsOnTap.init(this)
-        app.vela.ui.PhotosOnTap.init(this)
         app.vela.ui.DetailsRetry.init(this)
         app.vela.ui.OtherLocationsAuto.init(this)
         app.vela.ui.RouteTrafficOnTap.init(this)
@@ -247,7 +240,6 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.MapLook.init(this) // which OpenFreeMap look the basemap loads (issue #750); before MapFonts
         app.vela.ui.map.MapFonts.init(this) // Roboto basemap glyphs (cached patched style + async refresh)
         Onboarding.init(this)
-        app.vela.ui.WhatsNew.init(this)
         // Persist any fatal crash (stack trace + breadcrumbs) so it survives the
         // restart and can be exported from Settings → Diagnostics next launch.
         CrashCatcher.install(this) { diag.snapshot() }

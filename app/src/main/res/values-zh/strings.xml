@@ -84,14 +84,10 @@
     <string name="settings_live_traffic_hint">浏览地图时按拥堵程度为道路着色。导航中的路线本身已按路况着色。</string>
     <string name="settings_transit_layer">突出显示公交线路</string>
     <string name="settings_transit_layer_hint">在地图上绘制铁路和地铁线路。</string>
-    <string name="settings_read_all_reviews">“阅读全部评价”按钮</string>
-    <string name="settings_read_all_reviews_hint">添加“阅读全部评价”按钮，在应用内打开 Google 的完整评价页面，包含全部评价。关闭后仅显示 Vela 自己的评价列表。</string>
     <string name="settings_buildings_3d">3D 建筑</string>
     <string name="settings_buildings_3d_hint">地图倾斜并近距离缩放时显示立体建筑。关闭后，旧手机上平移地图会更流畅。</string>
     <string name="settings_show_reviews">显示评价</string>
     <string name="settings_show_reviews_hint">关闭后，地点页面不显示评价，Vela 也不会去获取。</string>
-    <string name="settings_load_photos">加载照片</string>
-    <string name="settings_load_photos_hint">关闭后，地点页面不显示照片，也不会为其下载任何内容。节省流量。</string>
     <string name="settings_hide_adult">隐藏成人类别</string>
     <string name="settings_hide_adult_hint">开启后，在搜索结果和地图中隐藏酒吧、夜店、赌场、酒类商店及其他成人/夜生活场所。</string>
     <string name="settings_hide_external_links">隐藏网站和外部链接</string>
@@ -194,9 +190,7 @@
     <!-- format -->
 
     <!-- place: PlaceSheet.kt -->
-    <string name="place_photo_number">照片 %1$d</string>
     <!-- format -->
-    <string name="place_photo_category_all">全部</string>
     <string name="place_saved">已保存</string>
     <string name="place_save">保存</string>
     <string name="place_more_options">更多选项</string>
@@ -214,7 +208,6 @@
     <string name="place_also_at_location">同一地点还有</string>
     <string name="place_open">打开</string>
     <string name="place_people_also_search">用户还搜索了</string>
-    <string name="place_photo_caption">照片 · %1$s</string>
     <!-- format -->
     <string name="place_change_start">更改起点</string>
     <string name="place_move_stop_up">上移经停点</string>
@@ -264,7 +257,6 @@
     <string name="place_hide_steps">隐藏步骤</string>
     <string name="place_show_steps">显示步骤</string>
     <string name="place_walk">步行</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <!-- format -->
     <string name="place_search_reviews">搜索评价</string>
     <string name="place_sort_reviews">评价排序</string>
@@ -853,7 +845,6 @@
     <string name="trip_name_prompt_save">保存名称</string>
     <string name="trip_name_prompt_skip">暂不</string>
     <string name="donate_no_browser">未安装浏览器，无法打开捐助页面</string>
-    <string name="place_tab_menu">菜单</string>
     <string name="place_sort_relevant">最相关</string>
     <string name="place_sort_newest">最新</string>
     <string name="place_sort_highest">评分最高</string>
@@ -875,12 +866,7 @@
     <string name="mapscreen_menu_rename">重命名</string>
     <string name="saved_rename_title">重命名收藏的地点</string>
     <string name="saved_rename_action">重命名</string>
-    <string name="whatsnew_title">%1$s 的新变化</string>
     <!-- format -->
-    <string name="whatsnew_got_it">知道了</string>
-    <string name="whatsnew_full_notes">完整说明</string>
-    <string name="settings_whatsnew">此版本的新变化</string>
-    <string name="settings_whatsnew_hint">当前版本的发行说明。每次更新后也会自动显示一次。</string>
     <string name="mapvm_export_trips_subject">Vela 行程：%1$d 次驾驶（%2$d 个点）</string>
     <!-- format -->
     <string name="mapvm_export_trip_scrubbed_subject">Vela 行程：%1$d 个点，两端已裁剪</string>
@@ -1011,8 +997,6 @@
     <string name="nav_stops_remove_action">移除</string>
     <string name="nav_stop_offer_remove">移除途经点</string>
     <string name="settings_google_session">Google 会话</string>
-    <string name="settings_block_google_telemetry">拦截 Google 页面遥测</string>
-    <string name="settings_block_google_telemetry_hint">Google 的页面会自我汇报：日志 ping 以及账号栏的后台请求。Vela 显示的任何内容都不需要它们。默认会照常发送，因为从不发送这些请求的浏览器在 Google 看来不太像真人，而这正是决定您的会话是否会得到受限视图的因素之一。开启后，这些请求会直接在手机上应答，不再发出。</string>
     <string name="settings_google_session_limited">目前 Google 向这部手机提供的是受限视图：每页照片更少，部分地点没有热门时段，“更多评价”也加载不出任何内容。通常过一段时间会自行恢复。全新的会话一开始也是受限的，所以新建会话很少有用。</string>
     <string name="place_limited_view">Google 目前提供的是受限视图，因此这里可能缺少热门时段和更多评价。</string>
     <string name="settings_google_session_hint">Google 通过 Cookie 识别这部手机，因此在其有效期内 Vela 查询的内容可以被关联在一起，尽管不涉及任何姓名或账号。开始新会话可以限制这种关联。新会话在一段时间内从 Google 获得的内容会较少（评价更少，部分地点缺少热门时段）。</string>
@@ -1041,7 +1025,6 @@
     <string name="place_origin_checking">来自 %1$s · 正在查询 Google</string>
     <string name="place_origin_unlinked">来自 %1$s · 未在 Google 上匹配</string>
     <string name="place_origin_plain">来自 %1$s</string>
-    <string name="place_more_photos">更多照片</string>
     <string name="place_more_reviews">更多评价</string>
     <string name="place_reviews_limited">Google 目前只提供较短的评价列表。</string>
     <string name="nav_pause">暂停导航</string>
@@ -1099,15 +1082,8 @@
     <string name="place_traffic_not_loaded">时间不含实时路况。</string>
     <string name="place_show_traffic">显示路况</string>
     <string name="place_tab_overview">概览</string>
-    <string name="place_all_reviews_short">所有评价</string>
-    <string name="place_tab_photos">照片</string>
-    <string name="place_photos_all">全部</string>
-    <string name="settings_photos_on_tap">仅在点按时加载照片</string>
-    <string name="settings_photos_on_tap_hint">地点页显示“显示照片”按钮，而不是直接加载照片。每个地点少发一次 Google 请求。</string>
     <string name="settings_details_retry">等待热门时段</string>
     <string name="settings_details_retry_hint">Google 常在第一次答复中省略热门时段，因此 Vela 最多再询问两次。关闭后每个地点只请求一次，可能缺少热门时段。</string>
-    <string name="place_show_photos">显示照片</string>
-    <string name="place_no_photos">暂无照片</string>
     <string name="place_all_n_reviews_open">全部 %1$d 条评价</string>
     <!-- format -->
     <string name="place_updates">动态</string>
@@ -1143,7 +1119,6 @@
     <string name="google_usage_kind_search">搜索和地点查询</string>
     <string name="google_usage_kind_nearby">地图上的周边地点</string>
     <string name="google_usage_kind_details">地点详情</string>
-    <string name="google_usage_kind_photos">照片</string>
     <string name="google_usage_kind_reviews">评价</string>
     <string name="google_usage_kind_images">图片</string>
     <string name="google_usage_kind_directions">路线和路况</string>
@@ -1309,7 +1284,6 @@
     <string name="settings_other_locations_auto">自动查找其他分店</string>
     <string name="settings_other_locations_auto_hint">按名称搜索只找到一个地点时，同时向 Google 查询它的其他分店。每次这样的搜索会向 Google 多发几次请求。关闭后，点按“显示其他分店”按钮时才会查询。</string>
     <string name="mapscreen_view_map">查看地图</string>
-    <string name="whatsnew_show_after_updates">更新后显示新变化</string>
     <string name="replay_play">播放</string>
     <string name="replay_pause">暂停</string>
     <string name="transit_min_late">晚点 %1$d 分钟</string>

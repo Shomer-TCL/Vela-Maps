@@ -28,7 +28,7 @@ class RequestShapeTest {
     }
 
     @Test fun `batch urls get a live reqid, an encoded source path and a gl`() {
-        val u = RequestShape.batchUrl(Calibration.DEFAULT.photosEndpoint)
+        val u = RequestShape.batchUrl("https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=qv9Egd&source-path=/maps&hl=en&_reqid=1&rt=c")
         assertFalse(u.contains("_reqid=1&"))
         assertTrue(u.contains("source-path=%2Fmaps"))
         assertTrue(u.contains("&gl=us"))

@@ -15,7 +15,6 @@ class GoogleUsageTest {
     }
 
     @Test fun `urls classify by purpose`() {
-        assertEquals("photos", GoogleUsage.kindOf("www.google.com", "/maps/_/MapsWizUi/data/batchexecute", "rpcids=hspqX&hl=en"))
         assertEquals("reviews", GoogleUsage.kindOf("www.google.com", "/maps/_/MapsWizUi/data/batchexecute", "rpcids=qv9Egd"))
         assertEquals("directions", GoogleUsage.kindOf("www.google.com", "/maps/preview/directions", "authuser=0"))
         assertEquals("suggestions", GoogleUsage.kindOf("www.google.com", "/s", "tbm=map"))
@@ -27,9 +26,9 @@ class GoogleUsageTest {
 
     @Test fun `counts accumulate per day and restore merges and trims`() {
         GoogleUsage.reset()
-        GoogleUsage.record("search"); GoogleUsage.record("search"); GoogleUsage.record("photos")
+        GoogleUsage.record("search"); GoogleUsage.record("search"); GoogleUsage.record("reviews")
         val today = GoogleUsage.today()
-        assertEquals(mapOf("photos" to 1, "search" to 2), GoogleUsage.snapshot()[today])
+        assertEquals(mapOf("reviews" to 1, "search" to 2), GoogleUsage.snapshot()[today])
         GoogleUsage.restore(mapOf(today to mapOf("search" to 3), "2000-01-01" to mapOf("search" to 9)))
         assertEquals(5, GoogleUsage.snapshot()[today]!!["search"])
         assertFalse(GoogleUsage.snapshot().containsKey("2000-01-01"))

@@ -30,7 +30,7 @@ class ReviewFeedParserTest {
         return ")]}'\n\n${row.toString().length}\n$row\n25\n[[\"e\",4,null,null,1]]\n"
     }
 
-    @Test fun `a full page parses author, stars, time, text and photos`() {
+    @Test fun `a full page parses author, stars, time and text`() {
         val payload = JsonArray(listOf(JsonNull, JsonNull, JsonArray(listOf(
             review("Alex Example", 5, "a month ago", "Great produce.", listOf("https://lh3.googleusercontent.com/grass-cs/p1=w300")),
             review("Sam Sample", 2, "2 years ago", null, emptyList()),
@@ -43,8 +43,6 @@ class ReviewFeedParserTest {
         assertEquals(5, a.rating)
         assertEquals("a month ago", a.relativeTime)
         assertEquals("Great produce.", a.text)
-        assertEquals(listOf("https://lh3.googleusercontent.com/grass-cs/p1=w300"), a.photos)
-        assertEquals("https://lh3.googleusercontent.com/a-/avatar", a.authorPhoto)
         assertNull(feed.reviews[1].text)
     }
 

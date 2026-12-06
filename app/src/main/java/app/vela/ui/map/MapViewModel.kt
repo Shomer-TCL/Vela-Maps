@@ -47,9 +47,6 @@ import app.vela.voice.VoiceInstaller
 import app.vela.service.NavigationService
 import app.vela.core.model.TransitItinerary
 import app.vela.core.model.TransitStep
-import app.vela.web.WebDirectionsFetcher
-import app.vela.web.WebPhotoFetcher
-import app.vela.web.WebReviewsFetcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -216,20 +213,11 @@ data class MapUiState(
     val reviewsAwaitingTapFor: String? = null,
     /** The user asked for live traffic on this trip ([app.vela.ui.RouteTrafficOnTap]). */
     val routeTrafficRequested: Boolean = false,
-    /** Feature id whose gallery was already walked for categories from the Photos tab. */
-    val photoWalkedFor: String? = null,
-    /** Feature id whose photos wait for a "Show photos" tap ([app.vela.ui.PhotosOnTap]). */
-    val photosAwaitingTapFor: String? = null,
     /** Next page of the native review feed, when Google said there is one: "More reviews". */
     val reviewsNextToken: String? = null,
     val reviewsMoreLoading: Boolean = false,
-    val reviewsFound: Int = 0, // live count streamed by the scrape while reviewsLoading (progress, not final)
-    val photosLoading: Boolean = false, // the lazy WebView gallery scrape is in flight (more photos coming)
-    /** Feature id whose photo strip holds only the FIRST BATCH: the sheet offers "More photos". */
-    val morePhotosFor: String? = null,
-    /** Cursor for the next native gallery page ("More photos" = one request of 50; a limited session gets 10). */
-    val photosNextToken: String? = null,
-    val loadingDetails: Boolean = false, // the lazy WebView detail fetch (popular times etc.) is in flight
+    val reviewsFound: Int = 0, // live count while reviewsLoading (progress, not final)
+    val loadingDetails: Boolean = false, // the place-details request (popular times etc.) is in flight
     val routes: List<Route> = emptyList(),
     val activeRoute: Route? = null,
     // No connection for TRAFFIC_STALE_MS during a drive: the arrival time keeps its figure but
@@ -490,13 +478,8 @@ class MapViewModel @Inject constructor(
     private val calibration: CalibrationStore,
     private val offlinePoiStore: OfflinePoiStore,
     private val addressStore: app.vela.core.data.OfflineAddressStore,
-    private val webPhotos: WebPhotoFetcher,
-    private val webReviews: WebReviewsFetcher,
-    private val webDirections: WebDirectionsFetcher,
-    private val webStopDepartures: app.vela.web.WebStopDeparturesFetcher,
     private val diag: app.vela.core.diag.DiagLog,
     private val diagExporter: app.vela.diag.DiagExporter,
-    private val webPopularTimes: app.vela.web.WebPopularTimesFetcher,
     private val tripStore: app.vela.replay.TripStore,
     private val regionCatalog: app.vela.offline.RegionCatalog,
     private val poiPackStore: app.vela.offline.PoiPackStore,
@@ -598,7 +581,6 @@ class MapViewModel @Inject constructor(
                 }
         }
         loadAmbientCacheFromDisk() // ambient LRU survives restarts (paint-then-refine)
-        warmWebViewsWhenQuiet() // boot the WebView ENGINE at a quiet moment (no Google page), not at the first place tap
         loadOpenPlaceLinks() // Overture -> Google links remembered from earlier sessions
         // Privacy toggle (Settings -> Navigation, live re-checks): periodic in-drive traffic re-checks send
         // the CURRENT position to Google; the opt-out lives on the session so :core enforces it.
@@ -1724,7 +1706,7 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
-                reviewsLoading = false, reviewsFound = 0, photosLoading = false, loadingDetails = false,
+                reviewsLoading = false, reviewsFound = 0, loadingDetails = false,
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
                 directionsOpen = false, routes = emptyList(), activeRoute = null,
                 transit = emptyList(), transitLoading = false, showSteps = false,
@@ -2085,7 +2067,7 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
-                reviewsLoading = false, reviewsFound = 0, photosLoading = false, loadingDetails = false,
+                reviewsLoading = false, reviewsFound = 0, loadingDetails = false,
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
                 // Same cohesion rule as selectPlace: a new destination closes the old chooser.
                 directionsOpen = false, routes = emptyList(), activeRoute = null,
@@ -2119,8 +2101,7 @@ class MapViewModel @Inject constructor(
                 val enriched = fromHere(full.copy(id = sp.id, name = if (app.vela.core.util.PlaceNames.agree(full.name, sp.name)) full.name else sp.name))
                 _state.update { it.copy(selected = enriched) }
                 requestReviews(enriched)
-                fetchPhotos(enriched)
-                // The enriched place now has an address, so the WebView detail fetch can
+                // The enriched place now has an address, so the detail fetch can
                 // do its specific name+address query — without this, popular times +
                 // editorial/owner never loaded for saved/recent places (only via search).
                 // (It searches by name, so not under a name of your own.)
@@ -2408,42 +2389,8 @@ class MapViewModel @Inject constructor(
         if (_state.value.results.isNotEmpty() && _state.value.selected == null) {
             _state.update { it.copy(showSearchThisArea = true) }
         }
-        warmWebViewsWhenQuiet()
     }
 
-    private var webWarmScheduled = false
-
-    /** Boot the hidden WebViews once, at a quiet moment a few seconds after the map first settles,
-     *  and only when the main thread is idle. Chromium's first start is a good half second of
-     *  main-thread work plus a sandbox process, and it used to land at the first place tap of a
-     *  fresh app, right under the sheet's open animation (the 4a dropped frames "like crazy",
-     *  2026-09-14). Searching warms them anyway; this covers the map-tap-first session. */
-    private fun warmWebViewsWhenQuiet() {
-        if (webWarmScheduled || app.vela.ui.MemoryPressure.lowRam || app.vela.ui.GoogleFree.on.value) return
-        webWarmScheduled = true
-        viewModelScope.launch {
-            // Keep looking for a quiet moment on our own: the first idle often comes with a sheet
-            // already up (a geo: link opens straight onto a place), and the map may never move
-            // again to hand us another idle. A plain delayed run, not an idle handler: the main
-            // looper is rarely idle for long with a live map and a fix a second.
-            repeat(12) {
-                kotlinx.coroutines.delay(4_000)
-                val st = _state.value
-                if (!st.navigating && st.selected == null && st.results.isEmpty()) {
-                    // ENGINE ONLY (2026-09-22): this used to load google.com and Google Maps in two
-                    // hidden views at every launch, ~300 MB of renderer for pages nobody asked for
-                    // (and a Google contact carrying the app's package name). The expensive part
-                    // for the first tap is Chromium's own start, which a throwaway view pays here;
-                    // the Google pages load only when a place actually needs one (2026-09-23).
-                    android.util.Log.i("VelaWarm", "webviews: booting the engine at a quiet moment")
-                    runCatching { android.webkit.WebView(appContext).destroy() }
-                    return@launch
-                }
-            }
-            android.util.Log.i("VelaWarm", "webviews: no quiet moment found, leaving it to the first search")
-            webWarmScheduled = false
-        }
-    }
 
     /** Track connectivity so the UI can show a quiet offline indicator (no more banner). Seeds now and
      *  updates on every network change; fails safe to "online" so a quirk never falsely grays the app. */
@@ -2593,7 +2540,7 @@ class MapViewModel @Inject constructor(
      *  would only hang to the socket timeout). Fails OPEN - if the check itself errors, assume online so a
      *  quirk can never block search. */
     /** No usable connection right now: the latched offline flag, or the system saying so. Every
-     *  Google-side fetch for a place (listing, reviews, photos, details, boards) checks this first,
+     *  Google-side fetch for a place (listing, reviews, details, boards) checks this first,
      *  so an offline tap shows what is on the phone and never a spinner waiting on a host that
      *  cannot answer (user 2026-09-14). */
     private fun offlineNow(): Boolean = _state.value.offline || !isOnline()
@@ -2682,10 +2629,6 @@ class MapViewModel @Inject constructor(
         return false
     }
 
-    // (warmPlaceWebViews is gone, 2026-09-23: after every search it loaded google.com and Google
-    // Maps in two hidden views on the chance a place got tapped, two whole web apps per search.
-    // A tap's photos and reviews are single RPCs now; the pages load only when actually needed.)
-
     private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true) {
         if (q.isEmpty()) return
         // Pasted coordinates ("37.77, -122.42" or a geo: string) drop a reverse-geocoded pin
@@ -2724,17 +2667,6 @@ class MapViewModel @Inject constructor(
             recentStore.add(q)
             _state.update { it.copy(recents = recentStore.recent()) }
         }
-        // A search strongly predicts opening a place — warm the detail WebViews now so
-        // popular times AND the photo gallery land faster when the user taps a result
-        // (both idempotent; the photo warm primes the renderer + HTTP/2 sockets + cache
-        // so the first place page skips the cold start).
-        // Skipped on low-RAM devices: each warm spins up a Chromium renderer SPECULATIVELY, on
-        // the guess that a search predicts a place tap. When memory is the scarce resource that
-        // trade is backwards - two renderers paid on every search whether or not a place opens
-        // (ported from vela-dpad, 2026-07-23). Those phones build the WebView on first real use.
-        // Since 2026-09-23 there is no page warm-up at all: a tap's photos and reviews are single
-        // RPCs, and the hidden pages load only for "More photos", the All reviews page or a
-        // details fetch the search reply could not answer.
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             // A fresh typed search leaves any along-route browse: picks open places normally again.
@@ -3579,7 +3511,7 @@ class MapViewModel @Inject constructor(
                 // dot's own is from the point the dots were fetched around. A result along the route
                 // keeps its distance along the route (RouteCorridor), the number its card showed.
                 selected = withListNote(app.vela.core.search.ShownDistance.of(p, if (it.navigating || it.alongRouteDest != null) null else app.vela.core.search.ShownDistance.from(it.myLocation, it.myLocationStale))), center = p.location, centerZoom = p.areaZoom(), reviews = emptyList(), suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
-                placesHere = othersAt(p, it.results), loadingDetails = false, photosLoading = false,
+                placesHere = othersAt(p, it.results), loadingDetails = false,
                 // Picking a NEW place while a route chooser is open closes it: the chooser
                 // belonged to the previous destination and kept covering the fresh place
                 // (the along-route / pick-origin / pick-stop flows early-return above).
@@ -3590,7 +3522,6 @@ class MapViewModel @Inject constructor(
         }
         if (lookup) {
             requestReviews(p)
-            fetchPhotos(p)
             // A star or a list entry kept from a map label before its listing was known looks the
             // listing up first; the details fetch follows with it, or without it on a miss.
             if (!(p.featureId == null && keptAwaiting(p.id, p.location) && relinkKept(p, detailsOnMiss = true))) fetchPlaceDetails(p)
@@ -3678,7 +3609,6 @@ class MapViewModel @Inject constructor(
             val shown = withListNote(fromHere(hit.copy(id = p.id, name = p.name)))
             _state.update { if (isPlaceholder(it.selected, p)) it.copy(selected = shown) else it }
             requestReviews(shown)
-            fetchPhotos(shown)
             fetchPlaceDetails(shown)
             fetchStopDepartures(shown)
         }
@@ -3686,8 +3616,8 @@ class MapViewModel @Inject constructor(
     }
 
     /** Transit-station category words (English + a few common ones). The board fetch is gated on
-     *  these to avoid a WebView load on every ordinary place; the parser returns null anyway for a
-     *  place with no board, so a miss here just means no board, never a wrong one. */
+     *  these to avoid a board lookup on every ordinary place; a place with no board gets none, so a
+     *  miss here just means no board, never a wrong one. */
     private val TRANSIT_CAT_COMPILED = Regex(
         """station|stop|subway|metro|transit|transport|\bhub\b|\bbus\b|train|\brail\b|tram|light rail|terminal|ferry|""" +
             """bahnhof|haltestelle|gare|estaci|estaç|stazione|fermata|estação|estação|halte|stanice|""" +
@@ -3747,15 +3677,14 @@ class MapViewModel @Inject constructor(
             .filter { p -> p.category?.let { isTransitCategory(it) } == true }
             .minByOrNull { it.location.distanceTo(at) }
 
-    /** A transit stop's live departure board, from the station's own place page (keyless, anonymous).
-     *  Only fired for places whose category reads like a transit stop AND that carry a feature id
-     *  (needed for the `?cid=` deep-link); guarded to the still-selected place when it returns. */
+    /** A transit stop's live departure board from Transitous (open GTFS + realtime, keyless).
+     *  Only fired for places whose category reads like a transit stop; guarded to the
+     *  still-selected place when it returns. */
     private var boardRefreshJob: kotlinx.coroutines.Job? = null
 
     /** Keep a Transitous board fresh while its sheet is open: re-query the open feed every 30 s
      *  (one small JSON call, same cadence as the countdown clock) and swap the board in place.
-     *  Ends itself the moment the selection changes. Google-page boards are NOT refreshed - that
-     *  path is a full WebView load, and its realtime drift is the price of the fallback. */
+     *  Ends itself the moment the selection changes. */
     private fun startBoardRefresh(selId: String, lat: Double, lng: Double) {
         boardRefreshJob?.cancel()
         boardRefreshJob = viewModelScope.launch {
@@ -3785,14 +3714,13 @@ class MapViewModel @Inject constructor(
         if (!isTransit && !isIntersection) return
         if (offlineNow()) { showCachedBoard(p); return }
         // A place with no Google listing (an open-data stop, any tap with Google off) still gets its
-        // board: Transitous needs only the coordinate. Only the Google-page fallbacks need the id
-        // (user 2026-09-22: the id check used to come first, so those places never got a board).
+        // board: Transitous needs only the coordinate.
         val fid = p.featureId?.takeIf { it.contains(":") }
         fun owns(st: MapUiState) = if (fid != null) st.selected?.featureId == fid else st.selected?.id == p.id
-        // PRIMARY: Transitous (open GTFS + realtime, keyless). One proximity lookup at the place's own
-        // coordinate - no name correlation against Google/OSM at all - and unlike Google's anonymous
-        // page it returns EVERY route at the stop (a hub's parent station merges all its bays). The
-        // Google blob paths below stay as the fallback where Transitous has no coverage.
+        // Transitous (open GTFS + realtime, keyless): one proximity lookup at the place's own
+        // coordinate - no name correlation against Google/OSM at all - returning EVERY route at the
+        // stop (a hub's parent station merges all its bays). Where Transitous has no coverage there
+        // is no board.
         _state.update { if (owns(it)) it.copy(stopDeparturesLoading = true, stopDeparturesFor = p.id) else it }
         viewModelScope.launch {
             val board = withContext(Dispatchers.IO) {
@@ -3808,19 +3736,7 @@ class MapViewModel @Inject constructor(
                 startBoardRefresh(p.id, p.location.lat, p.location.lng)
                 return@launch
             }
-            // The Google fallbacks need a Google listing and Google itself.
-            if (fid == null || googleOff()) {
-                _state.update { st -> if (owns(st)) st.copy(stopDeparturesLoading = false) else st }
-                return@launch
-            }
-            // FALLBACK: the Google place-page blob (agency-dependent, one route at hubs - but better
-            // than nothing where the open feeds lack the agency).
-            when {
-                isTransit -> fetchBoardFrom(fid, selectedFid = fid, ownerId = p.id)
-                // A stop named by its corner resolves to Google's "Intersection" entity, whose own page
-                // has no board - re-resolve to the co-located stop listing (device 2026-07-13).
-                else -> resolveIntersectionStopBoard(p)
-            }
+            _state.update { st -> if (owns(st)) st.copy(stopDeparturesLoading = false) else st }
         }
     }
 
@@ -3833,53 +3749,6 @@ class MapViewModel @Inject constructor(
                 if (st.selected?.id != p.id) st
                 else if (hit == null) st.copy(stopDeparturesLoading = false)
                 else st.copy(stopDepartures = hit.board, stopDeparturesLoading = false, stopDeparturesFor = p.id, stopDeparturesCachedAt = hit.at)
-            }
-        }
-    }
-
-    /** Fetch a transit stop's board from its own [boardFid] and attach it to the still-selected place
-     *  ([selectedFid]). Feature-id-gated so a slow fetch can't land on a place the user has moved off. */
-    private fun fetchBoardFrom(boardFid: String, selectedFid: String?, ownerId: String) {
-        _state.update { if (it.selected?.featureId == selectedFid) it.copy(stopDeparturesLoading = true, stopDeparturesFor = ownerId) else it }
-        viewModelScope.launch {
-            val board = runCatching { webStopDepartures.fetch(boardFid) }.getOrNull()
-            android.util.Log.i("VelaDepartures", "board lines=${board?.lines?.size ?: -1}")
-            _state.update { st ->
-                if (st.selected?.featureId != selectedFid) st
-                else st.copy(stopDepartures = board?.takeIf { it.lines.isNotEmpty() }, stopDeparturesLoading = false, stopDeparturesFor = ownerId, stopDeparturesCachedAt = null)
-            }
-        }
-    }
-
-    /** [p] resolved to an "Intersection", but a bus stop usually sits at the same corner as its own Google
-     *  listing. Search "<name> bus stop" near the corner (the transit-hint trick onPoiTap uses), take the
-     *  nearest LIVE transit-category listing within 80 m, and pull its board onto [p]'s sheet. No stop -> no
-     *  board (a plain intersection just shows nothing, as before). */
-    private fun resolveIntersectionStopBoard(p: Place) {
-        val selectedFid = p.featureId
-        _state.update { if (it.selected?.featureId == selectedFid) it.copy(stopDeparturesLoading = true, stopDeparturesFor = p.id) else it }
-        viewModelScope.launch {
-            val stopFid = runCatching {
-                // A junction's own point sits back from the stops on each approach, so use a generous radius
-                // (~250 m): a REAL co-located stop measured 89 m from its junction point (device 2026-07-13,
-                // just past the old 80 m cut - exactly why boards never showed), while another junction's
-                // stops sit ~575 m out. 250 m catches the right one without grabbing a neighbor's.
-                // Name-first, then a bare proximity query: OSM and Google often NAME the same stop
-                // differently ("A & B" vs "B & A", Hwy vs the road's name), and a name-keyed search
-                // can miss even when the listing is right there.
-                val byName = nearestLiveStop(dataSource.search("${p.name} bus stop", p.location).places, p.location)
-                val stop = byName ?: nearestLiveStop(dataSource.search("bus stop", p.location).places, p.location)
-                stop?.featureId?.takeIf { it.contains(":") }
-            }.getOrNull()
-            if (stopFid == null) {
-                _state.update { st -> if (st.selected?.featureId == selectedFid) st.copy(stopDeparturesLoading = false) else st }
-                return@launch
-            }
-            val board = runCatching { webStopDepartures.fetch(stopFid) }.getOrNull()
-            android.util.Log.i("VelaDepartures", "intersection stop board lines=${board?.lines?.size ?: -1}")
-            _state.update { st ->
-                if (st.selected?.featureId != selectedFid) st
-                else st.copy(stopDepartures = board?.takeIf { it.lines.isNotEmpty() }, stopDeparturesLoading = false, stopDeparturesFor = p.id)
             }
         }
     }
@@ -4237,10 +4106,10 @@ class MapViewModel @Inject constructor(
     }
 
     /** Pull the rich details the keyless/list search trims — popular times, the
-     *  editorial one-liner, and the owner's "From the owner" blurb — via a hidden
-     *  WebView (the keyless OkHttp search is bot-degraded and strips them; a real
-     *  browser engine isn't — see [WebPopularTimesFetcher]). Best-effort, applied
-     *  only to fields we don't already have and only if it's still selected. */
+     *  editorial one-liner, and the owner's "From the owner" blurb — with one focused
+     *  "name address" search ([MapDataSource.placeDetails]), retried while popular times
+     *  are missing. Best-effort, applied only to fields we don't already have and only
+     *  if it's still selected. */
     private fun fetchPlaceDetails(p: Place) {
         if (p.name.isBlank() || googleOff()) return
         // Fetch unless the place already looks complete. Beyond the three rich fields, a
@@ -4250,17 +4119,15 @@ class MapViewModel @Inject constructor(
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
-        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
+        if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
-            // The details page is a search for "name address" run inside a warmed Google page. Sent
-            // plainly the SAME search answers in full too, just not the first time: Google answers a
-            // place's first request stripped (no review count, no popular times, one hours line) and
-            // the same request seconds later complete (4a, 2026-09-23: 45 KB stripped, then 93 KB
-            // with popular times, count and 7 hours lines, through OkHttp and Cronet alike). So: one
-            // plain request, one retry if the reply is the stripped kind, and the page only when
-            // both come back stripped. A complete reply without popular times means the place has
-            // none; the page would not find any either.
+            // A search for "name address". Google answers a place's first request stripped (no
+            // review count, no popular times, one hours line) and the same request seconds later
+            // complete (4a, 2026-09-23: 45 KB stripped, then 93 KB with popular times, count and
+            // 7 hours lines, through OkHttp and Cronet alike). So: one plain request and retries
+            // while the reply is the stripped kind. A complete reply without popular times means
+            // the place has none.
             val missing = listOfNotNull(
                 "popularTimes".takeIf { p.popularTimes == null }, "reviewCount".takeIf { p.reviewCount == null },
                 "address".takeIf { p.address.isNullOrBlank() }, "hours".takeIf { p.hours.size < 2 },
@@ -4285,43 +4152,13 @@ class MapViewModel @Inject constructor(
                 focused = focusedSearch()?.also { mergeDetails(p, it) } ?: focused
             }
             val native = focused?.takeIf { complete(it) }
-            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "details page" }}")
-            // The details PAGE is a hidden WebView: its boot alone held the main thread 757 ms on a
-            // 4a right after Start (a drive started from the sheet, Perfetto 2026-09-28). Not while
-            // navigating; the sheet is behind the drive by then. Not with the route chooser up
-            // either: the sheet is behind that too, a drive is the likely next tap, and the page
-            // goes on working for some 20 s after its answer (two bursts of two to three cores'
-            // worth on a 4a, which landed in the first seconds of a drive started promptly).
-            val pageWanted = _state.value.let { !it.navigating && !it.directionsOpen }
-            val d = cachedDetails ?: (native ?: (if (!pageWanted) null else runCatching { webPopularTimes.fetch(p) }.getOrNull()))
+            android.util.Log.i("VelaPlaceLoad", "details: missing $missing; ${when { cachedDetails != null -> "cache"; native != null -> "plain search${if (native.popularTimes == null) " (no popular times at this place)" else ""}"; else -> "no complete reply" }}")
+            val d = (cachedDetails ?: native)
                 ?.also { if (fidKey != null) placeCachePut(detailsCache, fidKey, it) }
             if (d != null) mergeDetails(p, d)
             // Only an answer counts: a fetch that failed or was skipped says nothing about charts.
             if (d != null && p.isListing()) app.vela.ui.PopularTimesHint.answered(d.popularTimes != null || p.popularTimes != null)
             _state.update { st -> if (st.selected?.id != p.id) st else st.copy(loadingDetails = false) }
-            thumbPano(p)
-        }
-    }
-
-    /**
-     * The Street View thumbnail above the card, for a listing neither of whose search replies
-     * named a panorama (some businesses had a thumbnail and some none, 2026-10-18): the nearest
-     * panorama on the place's street, the lookup the Street View button makes, faced at the
-     * place. Only for a Google listing, which Google was already asked about by name, so its
-     * point tells Google nothing new; never for a tapped building or a dropped pin. Follows the
-     * thumbnail's own gates (photos on, not on tap, Google on, online).
-     */
-    private fun thumbPano(p: Place) {
-        val sel = _state.value.selected ?: return
-        if (sel.id != p.id || sel.svPanoId != null || !sel.isListing() || sel.featureId?.contains(':') != true) return
-        if (!app.vela.ui.LoadPhotos.on.value || app.vela.ui.PhotosOnTap.on.value || googleOff()) return
-        viewModelScope.launch {
-            val pano = runCatching { dataSource.streetView(sel.location, preferStreet = svStreet(sel)) }.getOrNull() ?: return@launch
-            val yaw = LatLng(pano.lat, pano.lng).bearingTo(sel.location)
-            _state.update { st ->
-                val s = st.selected
-                if (s?.id != p.id || s.svPanoId != null) st else st.copy(selected = s.copy(svPanoId = pano.panoId, svYawDeg = yaw))
-            }
         }
     }
 
@@ -4371,233 +4208,13 @@ class MapViewModel @Inject constructor(
         if (savedStore.setBare(open.id, false)) _state.update { it.copy(saved = savedStore.saved()) }
     }
 
-    /** Pull the full photo gallery by scraping the place's own Google Maps page
-     *  ([WebPhotoFetcher]) and swap it in for the search response's ~1-photo preview.
-     *  Sets [MapState.photosLoading] while in flight so the sheet can show "more coming".
-     *  Best-effort: an empty/failed scrape leaves the preview untouched (no regression). */
-    /** "More photos": the next gallery page, one request of 50 (a limited session gets 10; 2026-09-23). When the first batch
-     *  came from the page walk instead (the RPC gave nothing), it walks the whole gallery. */
-    fun loadAllPhotos() {
-        val st = _state.value
-        val p = st.selected ?: return
-        val fid = p.featureId ?: return
-        val token = st.photosNextToken
-        if (token == null) {
-            _state.update { it.copy(morePhotosFor = null) }
-            fetchPhotos(p, full = true, force = true)
-            return
-        }
-        if (st.photosLoading) return
-        _state.update { it.copy(photosLoading = true) }
-        viewModelScope.launch {
-            var page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
-            if (page?.photos.isNullOrEmpty()) { // the same first-answer emptiness as the first page
-                delay(placeRetryWait(1))
-                if (_state.value.selected?.featureId != fid) { _state.update { it.copy(photosLoading = false) }; return@launch }
-                page = runCatching { dataSource.placePhotoPage(fid, token) }.getOrNull()
-            }
-            android.util.Log.i("VelaPlaceLoad", "photos: next page ${page?.photos?.size ?: -1}${if (page?.photos.isNullOrEmpty()) ", walking the page" else ""}")
-            if (page?.photos.isNullOrEmpty()) {
-                // Asked for more and the RPC will not page: the page walk it is (a tap, not unasked).
-                _state.update { it.copy(photosLoading = false, photosNextToken = null, morePhotosFor = null) }
-                if (_state.value.selected?.featureId == fid) fetchPhotos(p, full = true, force = true)
-                return@launch
-            }
-            _state.update {
-                val sel = it.selected
-                if (sel?.featureId != fid) it.copy(photosLoading = false)
-                else {
-                    val have = sel.photoUrls.toSet()
-                    val add = page?.photos.orEmpty().filter { ph -> ph.url !in have }
-                    it.copy(
-                        selected = sel.copy(
-                            photoUrls = sel.photoUrls + add.map { ph -> ph.url },
-                            photoDates = sel.photoDates + add.map { ph -> ph.postedText },
-                            photoCategories = sel.photoCategories + add.map { null },
-                        ),
-                        photosLoading = false,
-                        photosNextToken = page?.nextToken,
-                        morePhotosFor = if (page?.nextToken != null) fid else null,
-                    )
-                }
-            }
-        }
-    }
-
-    /** The Photos tab's Menu chip: walk the gallery for its categories, on tap only. */
-    fun loadPhotoCategories() {
-        val p = _state.value.selected ?: return
-        if (_state.value.photosLoading) return
-        _state.update { it.copy(morePhotosFor = null, photoWalkedFor = p.featureId) }
-        fetchPhotos(p, full = true, force = true)
-    }
-
-    /** "Show photos" tapped ([app.vela.ui.PhotosOnTap]). */
-    fun loadPhotosNow() {
-        val p = _state.value.selected ?: return
-        fetchPhotos(p, force = true)
-    }
-
-    private fun fetchPhotos(p: Place, full: Boolean = app.vela.ui.FullPlaceLoad.on.value, force: Boolean = false) {
-        // "Load photos" off: never start the gallery scrape (it's the heaviest per-place
-        // request); the sheet also hides the photo strip, so no loading flag either.
-        if (!app.vela.ui.LoadPhotos.on.value || googleOff()) return
-        // Satellite / bandwidth-constrained link (issue #235): the gallery walk is the single
-        // heaviest per-place transfer, so it is the first thing to go. Everything else on the
-        // sheet still loads - the place is still usable, just without photos.
-        if (_state.value.lowData) return
-        val fid = p.featureId
-        if (fid.isNullOrBlank() || !fid.contains(":")) return
-        if (app.vela.ui.PhotosOnTap.on.value && !force) {
-            _state.update { if (it.selected?.featureId == fid) it.copy(photosAwaitingTapFor = fid, photosLoading = false) else it }
-            return
-        }
-        _state.update { if (it.photosAwaitingTapFor == fid) it.copy(photosAwaitingTapFor = null) else it }
-        // Only flash the loading shimmer for places LIKELY to have photos — a rated/reviewed
-        // business or one with a preview already. A residential address (no rating, reviews, or
-        // preview) shouldn't show a photo placeholder for a gallery it'll never have. We still
-        // run the scrape silently in case it surprises us; we just don't promise photos.
-        val photoWorthy = p.rating != null || p.reviewCount != null || p.photoUrls.isNotEmpty()
-        _state.update { it.copy(photosNextToken = null) } // never page place B with place A's cursor
-        if (photoWorthy) _state.update { if (it.selected?.featureId == fid) it.copy(photosLoading = true) else it }
-        viewModelScope.launch {
-            // FIRST BATCH = ONE REQUEST (2026-09-23): the gallery RPC (hspqX) answers a plain request
-            // once it carries Calibration.rpcContext, with each photo's date. The page walk (a whole
-            // Google web app) runs only for "More photos" (it adds the Menu tab), or when the RPC
-            // gives nothing.
-            if (!full && tuneOn("nativePlacePhotos")) {
-                // A brand-new Google session answers its first seconds stripped (the slim flavor
-                // nearbyPlaces heals too): one short, jittered retry of the ONE request beats
-                // falling through to a whole page load (seen on the 4a: 0 photos, then 10).
-                val cached = placeCacheGet(photoCache, fid, PHOTOS_CACHE_MS)
-                var page = cached ?: runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
-                if (placeTries() >= 2 && page?.photos.isNullOrEmpty()) {
-                    delay(placeRetryWait(1))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
-                }
-                if (placeTries() >= 3 && page?.photos.isNullOrEmpty()) { // a third try, later, before any page load
-                    delay(placeRetryWait(2))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    page = runCatching { dataSource.placePhotoPage(fid) }.getOrNull()
-                }
-                val native = page?.photos.orEmpty()
-                if (cached == null && page != null) app.vela.web.GoogleStanding.onPhotoPage(appContext, native.size, page.nextToken != null)
-                android.util.Log.i("VelaPlaceLoad", "photos: ${if (cached != null) "cache" else "rpc"} ${native.size}${if (native.isEmpty()) ", nothing yet (More photos walks the page)" else ""}")
-                if (native.isEmpty()) {
-                    // Three empty answers: keep the search's hero photo and leave the page walk (a whole
-                    // Google web app) to a tap on "More photos" rather than loading it unasked.
-                    _state.update { st -> if (st.selected?.featureId == fid) st.copy(photosLoading = false, morePhotosFor = fid, photosNextToken = null) else st }
-                    return@launch
-                }
-                if (page != null && native.isNotEmpty()) {
-                    if (cached == null) placeCachePut(photoCache, fid, page)
-                    _state.update { st ->
-                        val sel = st.selected
-                        if (sel?.featureId == fid) st.copy(
-                            selected = sel.copy(photoUrls = native.map { it.url }, photoDates = native.map { it.postedText }, photoCategories = native.map { null }),
-                            photosLoading = false,
-                            morePhotosFor = if (page.nextToken != null) fid else null,
-                            photosNextToken = page.nextToken,
-                        ) else st
-                    }
-                    return@launch
-                }
-            }
-            // The gallery has TWO keyless sources with complementary halves: the WebView page
-            // walk carries the CATEGORY tags (the Menu tab) but no per-photo dates, while the
-            // hspqX RPC carries each photo's POSTED DATE but no categories. Fire the cheap RPC
-            // alongside the walk and join its dates onto the streamed photos by the stable
-            // image id (the URL up to the size suffix both pipelines share), so a menu tile
-            // can say how old the menu shot is (user 2026-07-11). No author anywhere keyless:
-            // the RPC documents it's absent, and mining the page DOM for it isn't worth the
-            // extra walking. Best-effort like everything else here.
-            var rpcDates: Map<String, String> = emptyMap()
-            // The RPC has answered zero photos to every keyless client since 2026-07-11 (bot-gated,
-            // not drifted), so it is NOT sent by default: a request per place tap that can only
-            // come back empty is Google contact for nothing. The `photoDatesRpc` tuning dial (1 =
-            // on) revives it from the signed calibration if Google ever answers again.
-            val datesJob = if (app.vela.core.config.CalibrationStore.latest.tune("photoDatesRpc", 1.0) < 0.5) null else launch {
-                val rpc = runCatching { dataSource.placePhotos(fid) }.getOrDefault(emptyList())
-                rpcDates = rpc.mapNotNull { ph -> ph.postedText?.let { ph.url.substringBefore('=') to it } }.toMap()
-                // Join diagnostics (menu dates weren't showing, user 2026-07-11): how many photos
-                // the RPC returned, how many carried dates, and a sample key from each side so a
-                // key-namespace mismatch (gps-cs-s vs /p/) is visible at a glance in logcat.
-                android.util.Log.i(
-                    "VelaPhotoDates",
-                    "rpc=${rpc.size} dated=${rpcDates.size} rpcKey=${rpc.firstOrNull()?.url?.substringBefore('=')?.takeLast(40)}",
-                )
-            }
-            fun datesFor(photos: List<app.vela.core.model.Photo>): List<String?> {
-                val joined = photos.map { it.postedText ?: rpcDates[it.url.substringBefore('=')] }
-                android.util.Log.i(
-                    "VelaPhotoDates",
-                    "join walk=${photos.size} matched=${joined.count { it != null }} walkKey=${photos.firstOrNull()?.url?.substringBefore('=')?.takeLast(40)}",
-                )
-                return joined
-            }
-            // Photos STREAM in: the scraper reports the accumulated set whenever it grows, so the
-            // strip fills progressively (first partial = the page's hero photos, ~1s after load)
-            // instead of waiting ~20s for the full category walk. Monotonic (a partial never
-            // shrinks the strip below the search preview) + feature-id/loading gated (a stale
-            // partial can't touch the next place; the final result clears the flag in the same
-            // atomic copy, so a straggler can't overwrite it — same pattern as review streaming).
-            val gallery = runCatching {
-                webPhotos.fetch(fid, count = if (full) 80 else FIRST_PHOTOS, early = !full, onPhotoDates = { pairs ->
-                    // The walk mined per-photo dates from the place page itself (the dead RPC's
-                    // replacement). Absolute Y-M-D entries get a localized short date; relative
-                    // "N ago" strings pass through. Merged INTO the join map - the final apply
-                    // (after the walk) restamps everything with whatever arrived.
-                    val mined = pairs.mapNotNull { (u, d) ->
-                        val text = if (Regex("^\\d{4}-\\d{1,2}-\\d{1,2}$").matches(d)) {
-                            runCatching {
-                                val p3 = d.split("-").map { it.toInt() }
-                                java.time.LocalDate.of(p3[0], p3[1], p3[2])
-                                    .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
-                            }.getOrNull()
-                        } else d
-                        text?.let { u.substringBefore('=') to it }
-                    }.toMap()
-                    if (mined.isNotEmpty()) rpcDates = mined + rpcDates // RPC (if ever revived) wins ties
-                }, onHistogram = { counts ->
-                    // The page's [5-star..1-star] review counts, grabbed in passing by the walk -
-                    // drives the native histogram on the inline Reviews tab. Feature-id gated.
-                    _state.update { st ->
-                        val sel = st.selected
-                        if (sel?.featureId == fid) st.copy(selected = sel.copy(ratingHistogram = counts)) else st
-                    }
-                }, onPartial = { part ->
-                    if (part.isNotEmpty()) _state.update { st ->
-                        val sel = st.selected
-                        if (sel?.featureId == fid && st.photosLoading && part.size > sel.photoUrls.size) st.copy(
-                            selected = sel.copy(photoUrls = part.map { it.url }, photoDates = datesFor(part), photoCategories = part.map { it.category }),
-                        ) else st
-                    }
-                })
-            }.getOrDefault(emptyList())
-            // Wait for the date fetch before the final apply so the settled gallery is dated
-            // even when the RPC was slower than the walk (partials may have gone out dateless).
-            datesJob?.join()
-            _state.update { st ->
-                val sel = st.selected
-                if (sel?.featureId == fid) st.copy(
-                    selected = if (gallery.isNotEmpty()) sel.copy(photoUrls = gallery.map { it.url }, photoDates = datesFor(gallery), photoCategories = gallery.map { it.category }) else sel,
-                    photosLoading = false,
-                    // A first batch that filled up means there is more to walk.
-                    morePhotosFor = if (!full && gallery.size >= FIRST_PHOTOS) fid else null,
-                ) else st
-            }
-        }
-    }
-
     // PER-PLACE CACHE (2026-09-23): reopening a place within a few hours costs Google nothing.
-    // Photos and the review feed keep 6 h; details 15 min, because popular times carry the live
+    // The review feed keeps 6 h; details 15 min, because popular times carry the live
     // "busy right now". Process lifetime only, 80 places each, access order.
     private class PlaceCacheEntry<T>(val value: T, val at: Long)
     private fun <T> lru() = object : LinkedHashMap<String, PlaceCacheEntry<T>>(96, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlaceCacheEntry<T>>?) = size > 80
     }
-    private val photoCache = lru<app.vela.core.data.google.parse.PhotoPage>()
     private val feedCache = lru<app.vela.core.data.google.parse.ReviewFeed>()
     private val detailsCache = lru<app.vela.core.model.PlaceDetails>()
     private fun <T> placeCacheGet(m: LinkedHashMap<String, PlaceCacheEntry<T>>, key: String, ttlMs: Long): T? = synchronized(m) {
@@ -4631,7 +4248,7 @@ class MapViewModel @Inject constructor(
         if (st.reviewsMoreLoading) return
         _state.update { it.copy(reviewsMoreLoading = true) }
         viewModelScope.launch {
-            val page = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl(), token) }.getOrNull()
+            val page = runCatching { dataSource.reviewFeed(fid, app.vela.ui.ReviewsLanguage.hl(), token) }.getOrNull()
             android.util.Log.i("VelaPlaceLoad", "reviews: next page ${page?.reviews?.size ?: -1}")
             _state.update {
                 if (it.selected?.featureId != fid) it.copy(reviewsMoreLoading = false)
@@ -4649,12 +4266,10 @@ class MapViewModel @Inject constructor(
     private var reviewsJob: Job? = null
 
     /**
-     * The reviews for [p], loaded only once the Reviews tab is on screen (2026-09-25). The inline
-     * reviews come from a hidden Google page, and the Google request counter measured that page at
-     * about 137 requests per place tap, around 90% of Vela's Google traffic, while most taps never
-     * scroll down to the reviews. So a tap arms it ([reviewsPendingFor], shown as loading) and
+     * The reviews for [p], loaded only once the Reviews tab is on screen (2026-09-25): most taps
+     * never scroll down to the reviews. So a tap arms it ([reviewsPendingFor], shown as loading) and
      * [ensureReviews], called when the tab's area comes into view, starts it. Settings >
-     * Performance "Load all photos and reviews" ([app.vela.ui.FullPlaceLoad]) keeps the old eager load.
+     * Performance "Load all reviews" ([app.vela.ui.FullPlaceLoad]) keeps the old eager load.
      */
     private fun requestReviews(p: Place) {
         val onTap = app.vela.ui.ReviewsOnTap.on.value
@@ -4676,8 +4291,7 @@ class MapViewModel @Inject constructor(
     /** The Reviews tab is on screen: start the reviews armed by [requestReviews] for the place still
      *  open. Idempotent; a place that changed in between is dropped. */
     fun ensureReviews() {
-        // No hidden Google page while a drive is running: the sheet is behind the nav screen and
-        // the page's WebView boot and script were on the drive's first seconds (Perfetto 2026-09-28).
+        // No review load while a drive is running: the sheet is behind the nav screen.
         if (_state.value.navigating) return
         if (app.vela.ui.ReviewsOnTap.on.value) return
         startPendingReviews()
@@ -4697,120 +4311,65 @@ class MapViewModel @Inject constructor(
         // "Show reviews" off: no review section is rendered, so don't scrape either.
         if (!app.vela.ui.ShowReviews.on.value || googleOff()) return
         // BARE transit stops: never scrape reviews. A bus stop's content is its departure board, not
-        // reviews (the WebView grind competed with the board load and rendered awkwardly). But gate on
+        // reviews (the review load competed with the board load and rendered awkwardly). But gate on
         // "transit-category AND UNRATED", not category alone - a rated transit CENTER (a real building
         // people review) must KEEP its reviews (user 2026-07-13: broad category gate wrongly killed
         // them). Real buildings carry a Google rating; bare stops don't.
         if (p.rating == null && p.category?.let { isTransitCategory(it) } == true) return
         // A bare address or dropped pin has no reviews to scrape.
         if (!p.isListing()) return
-        // Supersede any in-flight scrape: the fetcher serializes on a Mutex, so an abandoned
-        // 40 s Taco Bell grind would otherwise make the NEXT place's reviews queue behind it
-        // (~90 s worst case to first review). Canceling frees the mutex immediately, and this
-        // fetch's page navigation kills the old page's scraper script.
+        // Supersede any in-flight review load: an abandoned one must not land on the next place.
         reviewsJob?.cancel()
-        // The INLINE reviews are now the native scraped list (smooth, no nested WebView) — always
-        // run the scrape. The live Google panel is a separate FULL-SCREEN "read all" view that
-        // loads its own reviews on demand, so it no longer suppresses this. ([force] is now moot
-        // but kept for the retry path's call sites.)
+        // One request: the review feed RPC the place page's Reviews tab makes, answered to a plain
+        // request ([MapDataSource.reviewFeed]). ([force] re-asks past the cache, for the retry row.)
         val fid = p.featureId
         if (fid.isNullOrBlank()) {
             _state.update { it.copy(reviews = emptyList(), reviewsLoading = false, reviewsFound = 0) }
             return
         }
         _state.update { it.copy(reviewsLoading = true, reviewsFound = 0, reviewsLimited = false, reviewsNextToken = null, reviewsMoreLoading = false) }
-        // Live progress off the scrape (arrives on a WebView thread — StateFlow.update is
-        // thread-safe). Feature-id-gated so a slow scrape can't tick a different place's counter.
-        val onProgress: (Int) -> Unit = { n ->
-            _state.update { if (it.selected?.featureId == fid) it.copy(reviewsFound = n) else it }
-        }
-        // Stream the accumulated reviews into the list AS THEY'RE SCRAPED, under the progress bar
-        // — 30 s of bar-only was a dead wait. Also gated on reviewsLoading inside the atomic
-        // update: the final result clears that flag in the same copy, so a straggler partial
-        // racing past the finish line can't overwrite the complete list with a prefix.
-        var streamed: List<Review> = emptyList()
-        val onPartial: (List<Review>) -> Unit = { list ->
-            streamed = list
-            _state.update {
-                if (it.selected?.featureId == fid && it.reviewsLoading) it.copy(reviews = list) else it
-            }
-        }
         reviewsJob = viewModelScope.launch {
-            // The reviews RPC intermittently comes back empty (a bot-degraded reply / rate
-            // blip), which used to show "no reviews" permanently until you reopened the place.
-            // When the place's OWN count says it HAS reviews but the fetch returned none, treat
-            // that mismatch as a transient miss and retry a couple times with backoff. A place
-            // that genuinely has no reviews (count 0/unknown) stops after the first try, so we
-            // never hammer the endpoint for places with nothing to fetch.
             val expected = p.reviewCount ?: 0
-            // A Kotlin-side timeout returns EMPTY even after partials streamed — keep the streamed
-            // set rather than wiping the list the user is already reading (empty < partial < full).
-            fun settle(r: List<Review>) = if (r.isEmpty()) streamed else r
-            // Retry when the attempt produced nothing OR only a suspicious sliver of a place that
-            // clearly has more (the wedged-scrape signature: a couple of overview cards streamed,
-            // then the timeout). Without the sliver test, settle() would present 3-of-612 as the
-            // final list AND disable both recovery paths at once (this loop, and the tap-to-retry
-            // row, which only shows for an EMPTY list).
-            fun tooFew(r: List<Review>) = r.size < minOf(4, expected)
             // First page only unless the full-load setting is on: every page past the first is
-            // another feed request, and the All reviews page has the rest.
+            // another feed request, and "More reviews" fetches the rest on demand.
             val fullLoad = app.vela.ui.FullPlaceLoad.on.value || force
             val reviewCap = if (fullLoad) 50 else FIRST_REVIEWS
-            // FIRST PAGE = ONE REQUEST (2026-09-23): the feed RPC the place page's Reviews tab makes
-            // answers a plain request with Calibration.rpcContext. The hidden page scrape (a whole
-            // Google web app plus a feed request per scroll) is the fallback, and the full load.
-            // OFF by default (2026-09-23, measured on a healthy Pixel 9): Google serves NEW anonymous
-            // sessions its limited view. The feed now rides the WebView's aged session (aged = true)
-            // and still answered 0 reviews there on 2026-09-24, while the page scrape (capped at 10)
-            // on that same session gets the full list. `nativeReviewFeed` 1 turns this path on once
-            // a capture shows the feed answering in full.
-            if (!fullLoad && tuneOn("nativeReviewFeed", default = false)) {
-                val cached = placeCacheGet(feedCache, fid, REVIEWS_CACHE_MS)
-                var feed = cached ?: runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                // Same fresh-session retry as the photos. Unless the count is KNOWN to be 0: a stripped
-                // search reply (the same fresh-session window) has no count at all.
-                if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
-                    delay(placeRetryWait(1))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                if (placeTries() >= 3 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) { // a third try, later, before the page scrape
-                    delay(placeRetryWait(2))
-                    if (_state.value.selected?.featureId != fid) return@launch
-                    feed = runCatching { dataSource.reviewFeed(fid, app.vela.web.WebReviewsFetcher.reviewsHl()) }.getOrNull()
-                }
-                // Limited view = the feed ends after a short list for a place that has more.
-                val limited = feed != null && feed.end && feed.reviews.isNotEmpty() && feed.reviews.size < minOf(FIRST_REVIEWS, expected)
-                android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}${if (feed?.reviews.isNullOrEmpty()) ", scraping the page" else ""}")
-                if (feed != null && feed.reviews.isNotEmpty()) {
-                    if (cached == null) placeCachePut(feedCache, fid, feed)
-                    if (_state.value.selected?.featureId == fid) {
-                        _state.update { it.copy(reviews = feed.reviews, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = feed.nextToken) }
-                    }
-                    return@launch
-                }
+            val cached = if (force) null else placeCacheGet(feedCache, fid, REVIEWS_CACHE_MS)
+            var feed = cached ?: runCatching { dataSource.reviewFeed(fid, app.vela.ui.ReviewsLanguage.hl()) }.getOrNull()
+            // The feed intermittently comes back empty for a fresh session; retry when the place's
+            // count says it has reviews. Unless the count is KNOWN to be 0: a stripped search reply
+            // (the same fresh-session window) has no count at all.
+            if (placeTries() >= 2 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
+                delay(placeRetryWait(1))
+                if (_state.value.selected?.featureId != fid) return@launch
+                feed = runCatching { dataSource.reviewFeed(fid, app.vela.ui.ReviewsLanguage.hl()) }.getOrNull()
             }
-            val onHist: (List<Int>) -> Unit = { counts ->
-                _state.update { st -> val sel = st.selected; if (sel?.featureId == fid && sel.ratingHistogram == null) st.copy(selected = sel.copy(ratingHistogram = counts)) else st }
+            if (placeTries() >= 3 && feed?.reviews.isNullOrEmpty() && p.reviewCount != 0) {
+                delay(placeRetryWait(2))
+                if (_state.value.selected?.featureId != fid) return@launch
+                feed = runCatching { dataSource.reviewFeed(fid, app.vela.ui.ReviewsLanguage.hl()) }.getOrNull()
             }
-            var revs = settle(runCatching { webReviews.fetch(fid, onProgress, onPartial, reviewCap, onHistogram = onHist) }.getOrDefault(emptyList()))
-            coroutineContext.ensureActive() // superseded by a newer fetch — don't touch state below
-            var attempt = 1
-            // A fresh fetch clears the flake within a few seconds (confirmed: a manual tap-to-
-            // retry succeeds), so auto-retry across a ~3 s window before falling back to the
-            // manual retry — most flakes self-heal without the user touching anything.
-            while (tooFew(revs) && expected > 0 && attempt <= 2) {
-                delay(app.vela.core.util.Jitter.around(500L * attempt)) // the WebView fetch is thorough (internal polling); one retry covers a page-load miss
-                if (_state.value.selected?.featureId != fid) return@launch // user moved on
-                // The dead attempt's last count would otherwise sit frozen on the bar through the
-                // retry's page-load window, then visibly snap backward when its first tick lands.
-                _state.update { it.copy(reviewsFound = 0) }
-                revs = settle(runCatching { webReviews.fetch(fid, onProgress, onPartial, reviewCap, onHistogram = onHist) }.getOrDefault(emptyList()))
+            coroutineContext.ensureActive() // superseded by a newer fetch - don't touch state below
+            // Limited view = the feed ends after a short list for a place that has more.
+            val limited = feed != null && feed.end && feed.reviews.isNotEmpty() && feed.reviews.size < minOf(FIRST_REVIEWS, expected)
+            if (limited) app.vela.web.GoogleStanding.markLimited(appContext, "review feed: ${feed!!.reviews.size} of $expected")
+            android.util.Log.i("VelaPlaceLoad", "reviews: ${if (cached != null) "cache" else "feed"} ${feed?.reviews?.size ?: -1}${if (limited) " (limited view)" else ""}")
+            if (feed != null && feed.reviews.isNotEmpty() && cached == null) placeCachePut(feedCache, fid, feed)
+            var revs = feed?.reviews.orEmpty()
+            var token = feed?.nextToken
+            // The full-load setting follows the feed's pages up to [reviewCap].
+            while (fullLoad && token != null && revs.size < reviewCap) {
+                if (_state.value.selected?.featureId != fid) return@launch
+                _state.update { if (it.selected?.featureId == fid) it.copy(reviews = revs, reviewsFound = revs.size) else it }
+                val page = runCatching { dataSource.reviewFeed(fid, app.vela.ui.ReviewsLanguage.hl(), token) }.getOrNull() ?: break
                 coroutineContext.ensureActive()
-                attempt++
+                val before = revs.size
+                revs = (revs + page.reviews).distinctBy { r -> r.author to r.text }
+                token = page.nextToken
+                if (revs.size == before) break
             }
             if (_state.value.selected?.featureId == fid) {
-                _state.update { it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0) }
+                _state.update { it.copy(reviews = revs, reviewsLoading = false, reviewsFound = 0, reviewsLimited = limited, reviewsNextToken = token) }
             }
         }
     }
@@ -4824,7 +4383,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun clearSelection() {
-        reviewsJob?.cancel() // free the scrape WebView/mutex — nothing is reading its result now
+        reviewsJob?.cancel() // nothing is reading its result now
         routeJob?.cancel() // a directions fetch in flight must not resurrect routes after we clear them
         // Remember what the user just had open: the close-triggered ambient repaint re-cuts the
         // pool to the zoom-tiered cap, and a modest place could lose its slot to ranking jitter -
@@ -5083,7 +4642,7 @@ class MapViewModel @Inject constructor(
         }
         // Tapping a POI brings it to the FRONT — close the directions chooser so the place sheet
         // isn't loaded invisibly underneath it (it's gated on !directionsOpen). Google does the same.
-        reviewsJob?.cancel() // the old place's scrape holds the WebView/mutex — free it for this one
+        reviewsJob?.cancel() // the old place's review load must not land on this one
         // Capture the placeholder so the async resolve can gate on FULL equality (name AND location) — two
         // same-named POIs tapped in quick succession (a chain's two branches) otherwise let the slower
         // resolve for the first hijack the second's sheet, since the old gate matched name only (audit 2026-07-06).
@@ -5136,7 +4695,6 @@ class MapViewModel @Inject constructor(
                 reviewsLoading = false,
                 reviewsFound = 0,
                 loadingDetails = false,
-                photosLoading = false,
                 pickingOrigin = false, pickingDest = false,
                 pickingStop = false,
                 directionsOpen = false,
@@ -5421,12 +4979,10 @@ class MapViewModel @Inject constructor(
                 }
                 requestReviews(full)
                 fetchStopDepartures(full) // issue #71: a bus stop / station tapped on the MAP gets its board too
-                // Photos and popular times are two more Chromium page loads; a beat later, so they
-                // do not land under the sheet's open animation together with the reviews scrape.
+                // Popular times a beat later, so they do not land under the sheet's open animation.
                 launch {
                     kotlinx.coroutines.delay(app.vela.core.util.Jitter.around(700))
                     if (_state.value.selected?.id != full.id) return@launch
-                    fetchPhotos(full)
                     fetchPlaceDetails(full) // popular times + editorial/owner, like a search-result tap
                 }
                 rememberRecentPlace(SavedPlace.of(full))
@@ -5671,7 +5227,7 @@ class MapViewModel @Inject constructor(
             }
             return
         }
-        reviewsJob?.cancel() // a pin never fetches reviews — free the old scrape's WebView/mutex
+        reviewsJob?.cancel() // a pin never fetches reviews - drop the old place's load
         _state.update {
             it.copy(
                 selected = Place(id = "pin:${location.lat},${location.lng}", name = appContext.getString(R.string.mapvm_dropped_pin), location = location),
@@ -5691,7 +5247,6 @@ class MapViewModel @Inject constructor(
                 // FOREVER. Clear them all, like the POI-tap block does.
                 reviewsLoading = false,
                 reviewsFound = 0,
-                photosLoading = false,
                 loadingDetails = false,
                 pickingOrigin = false, pickingDest = false,
                 pickingStop = false,
@@ -5739,7 +5294,6 @@ class MapViewModel @Inject constructor(
                 reviews = emptyList(),
                 reviewsLoading = false,
                 reviewsFound = 0,
-                photosLoading = false,
                 loadingDetails = false,
                 pickingOrigin = false, pickingDest = false,
                 pickingStop = false,
@@ -6188,10 +5742,9 @@ class MapViewModel @Inject constructor(
                 delay(4_000)
                 withContext(Dispatchers.IO) {
                     val dir = placeCacheDir()
-                    // A reopened place may not have its reviews or gallery loaded this time: keep the fuller copy.
+                    // A reopened place may not have its reviews loaded this time: keep the fuller copy.
                     val prev = app.vela.core.data.PlaceCache.load(dir, sel)
-                    val place = if ((prev?.place?.photoUrls?.size ?: 0) > sel.photoUrls.size) sel.copy(photoUrls = prev!!.place.photoUrls) else sel
-                    app.vela.core.data.PlaceCache.save(dir, place, reviews.ifEmpty { prev?.reviews.orEmpty() }.take(40))
+                    app.vela.core.data.PlaceCache.save(dir, sel, reviews.ifEmpty { prev?.reviews.orEmpty() }.take(40))
                     app.vela.core.data.PlaceCache.trim(dir)
                 }
             }
@@ -6277,7 +5830,7 @@ class MapViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selected = place, placesHere = emptyList(), reviews = emptyList(), reviewsLoading = false, reviewsFound = 0,
-                photosLoading = false, loadingDetails = false, stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
+                loadingDetails = false, stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
             )
         }
     }
@@ -6332,7 +5885,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 selected = p, results = emptyList(), query = "", directionsOpen = false,
                 placesHere = emptyList(), reviews = emptyList(), reviewsLoading = false,
-                reviewsFound = 0, photosLoading = false, loadingDetails = false,
+                reviewsFound = 0, loadingDetails = false,
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
                 routes = emptyList(), activeRoute = null, showSteps = false, previewStepIndex = null,
                 transit = emptyList(), transitLoading = false,
@@ -6434,7 +5987,7 @@ class MapViewModel @Inject constructor(
             it.copy(
                 selected = withListNote(p), pickingDest = false, pickOnMap = null,
                 directionsOpen = true, results = emptyList(), query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(),
-                reviews = emptyList(), reviewsLoading = false, reviewsFound = 0, photosLoading = false,
+                reviews = emptyList(), reviewsLoading = false, reviewsFound = 0,
                 loadingDetails = false, placesHere = emptyList(),
                 stopDepartures = null, stopDeparturesLoading = false, stopDeparturesFor = null,
             )
@@ -7366,11 +6919,6 @@ class MapViewModel @Inject constructor(
             ?.maneuvers?.mapNotNull { it.instruction.takeIf { s -> s.isNotBlank() } }.orEmpty()
     }.getOrDefault(emptyList())
 
-    /** Transit can't self-route (no traffic-free open transit graph) and Google
-     *  only serves it to a real browser engine, so it goes through the hidden
-     *  WebView ([WebDirectionsFetcher]) rather than the OkHttp data source. We
-     *  clear the driving route line while it loads — transit shows a results
-     *  board, not a single drawn path. */
     /** A drill-down row expanded/collapsed in the transit chooser — the map draws the expanded
      *  itinerary's legs (issue #233). Collapsing only clears the preview if that row still owns
      *  it, so expanding B then collapsing A can't blank B's drawing. */
@@ -7431,26 +6979,16 @@ class MapViewModel @Inject constructor(
         if (_state.value.travelMode == TravelMode.TRANSIT) route(TravelMode.TRANSIT)
     }
 
-    /** Transit itineraries: Google's page first (traffic-aware and history-aware times), Transitous'
-     *  own planner when Google is off, answered nothing, or answered with walking only. One shape
-     *  either way. */
+    /** Transit itineraries from Transitous' open planner (open GTFS + realtime, keyless),
+     *  ordered by the rider's route preference. */
     private suspend fun transitTrips(origin: LatLng, dest: LatLng, timeModeIn: Int = 0, timeEpochSecIn: Long? = null, prefer: Set<Int> = emptySet(), routePref: Int = 0): List<app.vela.core.model.TransitItinerary> {
         // The screenshot clock dial turns "leave now" into "depart at" the pinned time.
         val demo = app.vela.ui.DemoClock.epochSec()
         val timeMode = if (timeModeIn == 0 && demo != null) 1 else timeModeIn
         val timeEpochSec = if (timeModeIn == 0 && demo != null) demo else timeEpochSecIn
-        val google = if (googleOff()) emptyList() else runCatching { webDirections.transit(origin, dest, timeMode, timeEpochSec, prefer, routePref) }.getOrDefault(emptyList())
-        val walkOnly = app.vela.core.data.transit.TransitOrder.walkOnly(google)
-        if (google.isNotEmpty() && !walkOnly) return google
         val planned = withContext(Dispatchers.IO) {
             runCatching { app.vela.core.data.transit.Transitous.plan(http, origin, dest, timeMode, timeEpochSec, prefer) }.getOrDefault(emptyList())
         }
-        if (walkOnly) {
-            val out = app.vela.core.data.transit.TransitOrder.ridesBeforeWalk(google, planned, routePref)
-            android.util.Log.i("VelaTransit", "google walk only: planner rides ${out.size - google.size}")
-            return out
-        }
-        // The open planner has no such flag here: order its answers by the same preference.
         return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
     }
 
@@ -7515,7 +7053,7 @@ class MapViewModel @Inject constructor(
     ) {
         modeEtaJob?.cancel()
         val known = modeEtaCache[key].orEmpty()
-        // Cheap OSRM modes first; transit last because it is a hidden-WebView page load.
+        // Cheap OSRM modes first; transit last (a Transitous planner request).
         val missing = listOf(TravelMode.DRIVE, TravelMode.WALK, TravelMode.BICYCLE, TravelMode.TRANSIT)
             .filter { it != except && it !in known }
             .filter { it != TravelMode.TRANSIT || app.vela.core.data.RoutingPrefs.googleTraffic || googleOff() } // a Google page load, unless the planner answers
@@ -10500,7 +10038,6 @@ class MapViewModel @Inject constructor(
                 reviewsLoading = false,
                 reviewsFound = 0,
                 loadingDetails = false,
-                photosLoading = false,
                 pickingOrigin = false, pickingDest = false,
                 pickingStop = false,
                 directionsOpen = false,
@@ -11225,10 +10762,8 @@ class MapViewModel @Inject constructor(
          *  full detail (~41k tiles), a few hundred MB outside cities (Woodland to Dixon, 509 tiles,
          *  measured at 5.9 MB against the estimate's 5). */
         const val AREA_MAX_TILES = 60_000
-        /** What a place tap loads before "More photos" / All reviews (2026-09-23, FullPlaceLoad off). */
-        const val FIRST_PHOTOS = 6
+        /** How many reviews a place tap shows before "More reviews" (2026-09-23). */
         const val FIRST_REVIEWS = 10
-        const val PHOTOS_CACHE_MS = 6 * 3_600_000L
         const val REVIEWS_CACHE_MS = 6 * 3_600_000L
         const val DETAILS_CACHE_MS = 15 * 60_000L
         /** How long the in-drive stop card waits for its detour figure. The card is already on

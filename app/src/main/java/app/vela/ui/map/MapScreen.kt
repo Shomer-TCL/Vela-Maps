@@ -172,7 +172,6 @@ import app.vela.ui.StatusText
 import app.vela.ui.Traffic
 import app.vela.ui.place.DirectionsPanel
 import app.vela.ui.place.PlaceSheet
-import app.vela.ui.place.atWidth
 import app.vela.ui.place.sheetDragGestures
 import app.vela.ui.search.SearchBar
 import java.util.Locale
@@ -528,12 +527,8 @@ fun MapScreen(
     // the sheet reaches the corner) drops it, continuously as the sheet is dragged.
     val sheetEdge = remember { SheetEdge() }
     sheetEdge.screenH = screenHeightPx
-    // Row-level Menu button target: the place id whose sheet should open onto its
-    // Menu tab. Consumed once (a normal pick, a close or Back clears it) so reopening the
-    // place later doesn't stick on Menu.
-    var sheetMenuAsk by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.selected?.id) {
-        if (state.selected == null) { placeSheetExpanded = false; sheetEdge.set(0); sheetMenuAsk = null }
+        if (state.selected == null) { placeSheetExpanded = false; sheetEdge.set(0) }
     }
     LaunchedEffect(state.results) { filteredResultIds = null }
     // Street View gates the panel too: opening the viewer clears `selected`, which used to flip
@@ -2009,8 +2004,6 @@ fun MapScreen(
                 resolving = state.tapResolvingFor != null && state.tapResolvingFor == state.selected?.id,
                 unlinked = state.tapUnlinkedFor != null && state.tapUnlinkedFor == state.selected?.id,
                 sheetKey = state.selected!!.id.let { id -> state.sheetAlias?.takeIf { it.first == id }?.second ?: id },
-                // Row-level Menu button (results list): open the sheet on its Menu tab.
-                initialTab = sheetMenuAsk?.takeIf { it == state.selected?.id }?.let { "Menu" },
                 onExpandedChange = { placeSheetExpanded = it },
                 isSaved = state.saved.any { it.id == state.selected!!.id },
                 reviews = state.reviews,
@@ -2019,11 +2012,6 @@ fun MapScreen(
                 reviewsLimited = state.reviewsLimited,
                 onMoreReviews = if (state.reviewsNextToken != null) vm::loadMoreReviews else null,
                 reviewsMoreLoading = state.reviewsMoreLoading,
-                photosLoading = state.photosLoading,
-                morePhotos = state.morePhotosFor != null && state.morePhotosFor == state.selected?.featureId,
-                onMorePhotos = vm::loadAllPhotos,
-                onShowPhotos = if (state.photosAwaitingTapFor != null && state.photosAwaitingTapFor == state.selected?.featureId) vm::loadPhotosNow else null,
-                onPhotoCategories = if (state.selected?.photoCategories?.any { it != null } == true || state.photoWalkedFor == state.selected?.featureId) null else vm::loadPhotoCategories,
                 detailsLoading = state.loadingDetails,
                 placesHere = state.placesHere,
                 // Ownership-gated: a board renders ONLY on the place it was fetched for. Writers
@@ -2035,7 +2023,7 @@ fun MapScreen(
                     state.stopDeparturesFor != null && state.stopDeparturesFor == state.selected?.id,
                 stopDeparturesCachedAt = state.stopDeparturesCachedAt?.takeIf { state.stopDeparturesFor == state.selected?.id },
                 onTapRoute = vm::openRouteDetail,
-                onClose = { sheetMenuAsk = null; vm.clearSelection() },
+                onClose = { vm.clearSelection() },
                 onToggleSave = vm::toggleSave,
                 onDirections = vm::routeToSelected,
                 onStartNavigation = { vm.startNavToSelected() },
@@ -2092,8 +2080,6 @@ fun MapScreen(
                 onExpandedChange = { resultsExpanded = it },
                 onShownChange = { filteredResultIds = it },
                 minimizeTick = resultsPanTick,
-                sheetMenuAsk = sheetMenuAsk,
-                onMenuAsk = { sheetMenuAsk = it },
                 // Landscape: left side panel like the place sheet (see its modifier note).
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
@@ -2824,7 +2810,6 @@ private fun SearchResults(
     onActionDirections: (Place) -> Unit = {},
     onActionCall: (Place) -> Unit = {},
     onActionShare: (Place) -> Unit = {},
-    onActionMenu: (Place) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // A BOTTOM sheet, Google-style, sharing the place sheet's detent grammar:
@@ -3288,7 +3273,6 @@ private fun SearchResults(
                         onActionDirections = { onActionDirections(place) },
                         onActionCall = { onActionCall(place) },
                         onActionShare = { onActionShare(place) },
-                        onActionMenu = { onActionMenu(place) },
                     )
                     // A band in the color behind the sheet between cards, as on Google's list.
                     Spacer(
@@ -3315,7 +3299,7 @@ private fun SearchResults(
     } // Box overlay for the list FAB
 } // SearchResults end
 
-/** One Google-style result card: photo strip, text block, action pills. Split out of
+/** One Google-style result card: text block, action pills. Split out of
  *  SearchResults: the list body overflowed the 64KB per-method bytecode limit. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -3329,16 +3313,9 @@ private fun ResultPlaceCard(
     onActionDirections: () -> Unit,
     onActionCall: () -> Unit,
     onActionShare: () -> Unit,
-    onActionMenu: () -> Unit,
 ) {
-    // Gallery is display-sized only: the w320-h220 search payloads decode at list
-    // size (400px wide cells) instead of full-res, which was the scroll jank.
-    // The strip loads from Google's image host, so it follows the photo settings like the sheet's
-    // gallery does: nothing with photos off, on-tap only, or Google off.
-    val photosOk = app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value && !app.vela.ui.GoogleFree.on.value
-    val gallery = remember(place.id, place.photoUrls, photosOk) { if (photosOk) place.photoUrls.take(3) else emptyList() }
-    // Google-style result card: photo strip FIRST (full-bleed), then the text
-    // block, then the action pills. Cards breathe with a plain gap, no bars.
+    // Google-style result card: the text block, then the action pills. Cards breathe with a
+    // plain gap, no bars.
     Column(
         Modifier
             .fillMaxWidth()
@@ -3346,9 +3323,6 @@ private fun ResultPlaceCard(
             .dpadHighlight(RoundedCornerShape(6.dp))
             .combinedClickable(onClick = { onPick() }, onLongClick = onLongPress),
     ) {
-        // Photo strip with GROUPED outer corners (16dp outside, square
-        // where images touch), full-bleed above the text, Google-style.
-        // Any photo at all shows: a single photo fills the strip.
         Column(
             Modifier
                 .fillMaxWidth()
@@ -3422,10 +3396,8 @@ private fun ResultPlaceCard(
             )
         }
         // Full address (city/state/zip) to disambiguate similar names
-        // and identical-looking residential addresses. A rated business whose name is the
-        // only one of its kind in the list goes without, as on Google's cards, but only when
-        // the card has its photos to tell it by (they can be turned off).
-        place.address?.takeIf { showAddress || gallery.isEmpty() }?.let { addr ->
+        // and identical-looking residential addresses (always: no photos tell the cards apart).
+        place.address?.let { addr ->
             Text(
                 addr,
                 style = MaterialTheme.typography.bodyMedium,
@@ -3508,32 +3480,6 @@ private fun ResultPlaceCard(
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-        // The photos come after the facts, as on Google's cards: name, rating and hours lead.
-        if (gallery.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                gallery.forEachIndexed { i, url ->
-                    val corners = when {
-                        gallery.size == 1 -> RoundedCornerShape(16.dp)
-                        i == 0 -> RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                        i == gallery.lastIndex -> RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
-                        else -> RoundedCornerShape(0.dp)
-                    }
-                    coil.compose.AsyncImage(
-                        model = url.atWidth(400),
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(96.dp)
-                            .clip(corners)
-                            .background(SheetPalette.dim(dark).copy(alpha = 0.2f)),
-                    )
-                }
-            }
-        }
         // Per-row action buttons, all filled: they act on the ROW's place directly, without opening it.
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 14.dp, bottom = 14.dp),
@@ -3570,16 +3516,6 @@ private fun ResultPlaceCard(
                 iconOnly = true, // four labeled pills ran off the card
                 onClick = { onActionShare() },
             )
-            // Menu opens the sheet straight onto its Menu tab (Google's
-            // row-level Menu button). Only when menu photos exist.
-            if (app.vela.ui.place.hasMenuPhotos(place)) {
-                ResultActionButton(
-                    icon = Sym.List,
-                    label = stringResource(R.string.place_tab_menu),
-                    primary = false,
-                    onClick = { onActionMenu() },
-                )
-            }
         }
         } // text column (16dp inset)
         } // card column
@@ -3597,8 +3533,6 @@ private fun ResultsSheet(
     onExpandedChange: (Boolean) -> Unit,
     onShownChange: (Set<String>?) -> Unit,
     minimizeTick: Int,
-    sheetMenuAsk: String?,
-    onMenuAsk: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
               SearchResults(
@@ -3609,7 +3543,6 @@ private fun ResultsSheet(
                 onExpandedChange = onExpandedChange,
                 onPick = {
                     focusManager.clearFocus()
-                    onMenuAsk(null)
                     vm.selectPlace(it)
                 },
                 onMinimize = vm::collapseResults,
@@ -3635,11 +3568,6 @@ private fun ResultsSheet(
                     }
                 },
                 onActionShare = { p -> app.vela.ui.place.sharePlace(context, p) },
-                onActionMenu = { p ->
-                    focusManager.clearFocus()
-                    onMenuAsk(p.id)
-                    vm.selectPlace(p)
-                },
                 modifier = modifier,
               )
 }
@@ -5547,7 +5475,7 @@ private fun InfoCard(
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark)),
     ) {
         if (pillLabel != null && onPill != null) {
-            // With a primary action the card takes a stacked layout: text block, then a
+            // With a primary action the card takes a two-part layout: text block, then a
             // trailing row of quiet-dismiss + filled pill (reads by shape/fill, color-blind safe).
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
                 Text(title, fontWeight = FontWeight.SemiBold, color = SheetPalette.ink(dark))
@@ -5665,29 +5593,11 @@ private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Bo
 }
 
 /** The top-of-map cards stop short of a navigation bar on the side (landscape on Android 8 head
- *  units and older phones, #953), where the update card's button sat under it. On the cards, not
+ *  units and older phones, #953), where a card's button sat under it. On the cards, not
  *  on their column, which is in MapScreen (CLAUDE.md, "MapScreen is at two size limits"). */
 @Composable
 private fun Modifier.clearOfSideNavBar(): Modifier =
     windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-
-/** Release notes as plain lines: headings, bullets and links stripped, the CI's own
- *  versionName/versionCode bookkeeping lines dropped. Keeps the first 24 lines. The notes' own
- *  first heading ("What's new in 0.5.2426") is dropped, since whatever shows them titles them
- *  the same way, and a stable's hand-written list ends where the generated one begins
- *  ("Everything since ..."): the commits after it are what "Full notes" is for. */
-internal fun plainReleaseNotes(notes: String): String =
-    notes.lines()
-        .let { l -> val i = l.indexOfFirst { NOTES_HEADING.containsMatchIn(it) }; if (i in 0..3) l.filterIndexed { k, _ -> k != i } else l }
-        .takeWhile { !it.trim().startsWith("Everything since ") && !it.trim().startsWith("Everything in this release") }
-        .map { it.trim().trimStart('#').trim() }
-        .map { it.replace(Regex("""^[-*]\s+"""), "\u2022 ") }
-        .map { it.replace(Regex("""\[([^\]]+)\]\([^)]*\)"""), "$1").replace(Regex("""\*\*|__|`"""), "") }
-        .filter { it.isNotBlank() && !it.startsWith("versionName", ignoreCase = true) && !it.startsWith("versionCode", ignoreCase = true) && !it.startsWith("<") }
-        .take(24)
-        .joinToString("\n")
-
-private val NOTES_HEADING = Regex("""^#*\s*What's (new|changed) in \d""")
 
 /** A notice pushed through the signed calibration channel - level-tinted, with an
  *  optional "Learn more" link and a per-id Dismiss. */

@@ -157,8 +157,6 @@
         <item quantity="many">%1$d kamier na tejto trase</item>
         <item quantity="other">%1$d kamier na tejto trase</item>
     </plurals>
-    <string name="settings_read_all_reviews">Tlačidlo „Prečítať všetky recenzie“</string>
-    <string name="settings_read_all_reviews_hint">Pridá tlačidlo „Prečítať všetky recenzie“, ktoré v aplikácii otvorí úplnú stránku recenzií Google so všetkými recenziami. Vypnuté = iba vlastný zoznam recenzií vo Vela.</string>
     <string name="settings_buildings_3d">3D budovy</string>
     <string name="settings_buildings_3d_hint">Vyvýšené budovy pri veľkom priblížení, keď je mapa naklonená. Vypnutím môže byť posúvanie mapy na starších telefónoch plynulejšie.</string>
     <string name="settings_building_overlay">Doplniť chýbajúce budovy</string>
@@ -177,8 +175,6 @@
     <string name="settings_texture_render_auto_hint">Automaticky zapnuté %1$s, keď mapa pri spustení dvakrát spadla. Ak mapa funguje aj s vypnutým režimom, nechajte ho vypnutý: je pomalší a mapa môže počas jazdy trhať. Prejaví sa až po reštarte aplikácie.</string>
     <string name="settings_show_reviews">Zobrazovať recenzie</string>
     <string name="settings_show_reviews_hint">Vypnuté = stránky miest nezobrazujú recenzie a Vela ich nikdy nesťahuje.</string>
-    <string name="settings_load_photos">Načítavať fotky</string>
-    <string name="settings_load_photos_hint">Vypnuté = stránky miest nezobrazujú fotky a nič sa pre ne nesťahuje. Šetrí dáta.</string>
     <string name="settings_hide_adult">Skryť kategórie pre dospelých</string>
     <string name="settings_hide_adult_hint">Zapnuté = vo vyhľadávaní a na mape sa skryjú bary, kluby, kasína, obchody s alkoholom a ďalšie miesta pre dospelých či nočného života.</string>
     <string name="settings_hide_external_links">Skryť web a externé odkazy</string>
@@ -364,7 +360,6 @@
     <string name="nav_stops_remove_action">Odstrániť</string>
     <string name="nav_stop_offer_remove">Odstrániť zastávku</string>
     <string name="settings_google_session">Relácia Google</string>
-    <string name="settings_block_google_telemetry">Blokovať telemetriu stránok Google</string>
     <string name="settings_google_usage">Požiadavky na Google</string>
     <string name="settings_google_usage_hint">Počítané v tomto telefóne a nikam neodosielané. Nezahŕňajú mapové dlaždice dopravnej situácie a niektoré satelitné snímky.</string>
     <string name="google_usage_kind_page_resources">Čo načítavajú stránky Google (obrázky, skripty, záznamy)</string>
@@ -374,7 +369,6 @@
     <string name="google_usage_kind_search">Vyhľadávanie a dopyty na miesta</string>
     <string name="google_usage_kind_nearby">Miesta okolo mapy</string>
     <string name="google_usage_kind_details">Podrobnosti o mieste</string>
-    <string name="google_usage_kind_photos">Fotky</string>
     <string name="google_usage_kind_reviews">Recenzie</string>
     <string name="google_usage_kind_images">Obrázky</string>
     <string name="google_usage_kind_directions">Trasy a doprava</string>
@@ -384,7 +378,6 @@
     <string name="google_usage_kind_lists">Zdieľané zoznamy</string>
     <string name="google_usage_kind_page">Stránky Google (%1$s)</string>
     <string name="google_usage_kind_other">Iné</string>
-    <string name="settings_block_google_telemetry_hint">Stránky Google o sebe podávajú hlásenia: záznamové signály a volania na pozadí z lišty účtu. Nič z toho, čo Vela zobrazuje, ich nepotrebuje. Predvolene sa odosielajú, pretože prehliadač, ktorý ich nikdy neodošle, pôsobí pre Google menej ako človek, a to čiastočne rozhoduje o tom, či vaša relácia dostane obmedzené zobrazenie. Ak to zapnete, odpovie na ne priamo telefón.</string>
     <string name="settings_google_session_limited">Google momentálne poskytuje tomuto telefónu obmedzené zobrazenie: menej fotiek na stránke, pri niektorých miestach chýba vyťaženosť a tlačidlo Ďalšie recenzie nič nenačíta. Zvyčajne sa to po čase samo upraví. Úplne nová relácia je spočiatku tiež obmedzená, takže založenie novej zriedka pomôže.</string>
     <string name="place_limited_view">Google momentálne poskytuje obmedzené zobrazenie, takže tu môže chýbať vyťaženosť a ďalšie recenzie.</string>
     <string name="settings_google_session_hint">Google si tento telefón pamätá podľa súboru cookie, takže to, čo Vela počas jeho platnosti vyhľadá, sa dá navzájom prepojiť, aj keď bez mena či účtu. Založením novej relácie to obmedzíte. Nová relácia dostane od Googlu istý čas skrátené zobrazenie (menej recenzií, pri niektorých miestach chýba vyťaženosť).</string>
@@ -498,8 +491,6 @@
     <string name="settings_voice_row_downloaded">Stiahnuté · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Použiť</string>
     <string name="settings_voice_row_remove">Odstrániť %1$s</string>
-    <string name="place_photo_number">Fotka %1$d</string>
-    <string name="place_photo_category_all">Všetky</string>
     <string name="place_saved">Uložené</string>
     <string name="place_save">Uložiť</string>
     <string name="place_more_options">Ďalšie možnosti</string>
@@ -523,7 +514,6 @@
     <string name="place_also_at_location">Na tomto mieste sa nachádza aj</string>
     <string name="place_open">Otvorené</string>
     <string name="place_people_also_search">Ľudia hľadajú aj</string>
-    <string name="place_photo_caption">Fotka · %1$s</string>
     <string name="place_change_start">Zmeniť východiskový bod</string>
     <string name="place_move_stop_up">Posunúť zastávku vyššie</string>
     <string name="place_move_stop_down">Posunúť zastávku nižšie</string>
@@ -567,11 +557,9 @@
     <string name="place_hide_steps">Skryť kroky</string>
     <string name="place_show_steps">Zobraziť kroky</string>
     <string name="place_walk">Pešo</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Hľadať v recenziách</string>
     <string name="place_sort_reviews">Zoradiť recenzie</string>
     <string name="place_tab_reviews">Recenzie</string>
-    <string name="place_tab_menu">Menu</string>
     <string name="place_tab_about">Informácie</string>
     <string name="place_sort_relevant">Najrelevantnejšie</string>
     <string name="place_sort_newest">Najnovšie</string>
@@ -583,7 +571,6 @@
         <item quantity="many">%1$d recenzií</item>
         <item quantity="other">%1$d recenzií</item>
     </plurals>
-    <string name="place_more_photos">Ďalšie fotky</string>
     <string name="place_more_reviews">Ďalšie recenzie</string>
     <string name="place_reviews_limited">Google momentálne zobrazuje kratší zoznam recenzií.</string>
     <string name="place_reviews_so_far">Recenzie · zatiaľ %1$d</string>
@@ -760,12 +747,6 @@
     <string name="welcome_google_off_title">Bez Googlu</string>
     <string name="welcome_google_off_gives">Iba otvorené údaje. Bez recenzií, fotiek a aktuálnej premávky.</string>
     <string name="welcome_google_off_sends">Googlu sa neodosiela nič.</string>
-    <string name="whatsnew_title">Novinky vo verzii %1$s</string>
-    <string name="whatsnew_got_it">Rozumiem</string>
-    <string name="whatsnew_full_notes">Všetky poznámky k vydaniu</string>
-    <string name="settings_whatsnew">Novinky v tejto verzii</string>
-    <string name="settings_whatsnew_hint">Poznámky k vydaniu verzie, ktorú používate.</string>
-    <string name="whatsnew_show_after_updates">Zobrazovať novinky po aktualizácii</string>
     <string name="welcome_donate_title">Páči sa vám Vela?</string>
     <string name="welcome_donate_body">Vela je bezplatná a bez reklám a vzniká s minimálnym rozpočtom. Ak vám je užitočná, malý jednorazový príspevok pomôže v jej vývoji. Je to úplne dobrovoľné a toto je jediný raz, keď sa vás opýta. V Nastaveniach je navyše vždy položka Podpora.</string>
     <string name="welcome_donate_confirm">Podporiť Vela</string>
@@ -1391,15 +1372,8 @@
     <string name="place_traffic_not_loaded">Časy bez aktuálnej premávky.</string>
     <string name="place_show_traffic">Zobraziť premávku</string>
     <string name="place_tab_overview">Prehľad</string>
-    <string name="place_all_reviews_short">Všetky recenzie</string>
-    <string name="place_tab_photos">Fotky</string>
-    <string name="place_photos_all">Všetky</string>
-    <string name="settings_photos_on_tap">Načítať fotky až po ťuknutí</string>
-    <string name="settings_photos_on_tap_hint">Miesto namiesto načítania fotiek zobrazí tlačidlo Zobraziť fotky. Ušetrí jednu požiadavku na Google pre každé miesto.</string>
     <string name="settings_details_retry">Čakať na vyťaženosť</string>
     <string name="settings_details_retry_hint">Google v prvej odpovedi často vyťaženosť vynechá, preto sa Vela opýta ešte najviac dvakrát. Vypnuté = jedna požiadavka na miesto a vyťaženosť môže chýbať.</string>
-    <string name="place_show_photos">Zobraziť fotky</string>
-    <string name="place_no_photos">Zatiaľ žiadne fotky</string>
     <string name="place_all_n_reviews_open">Všetky recenzie (%1$d)</string>
     <string name="place_updates">Aktuality</string>
     <string name="place_updates_all">Zobraziť všetky aktuality (%1$d)</string>

@@ -186,13 +186,6 @@ class GoogleHealthProbeTest {
             check(feed.reviews.isNotEmpty()) { "empty feed (rpcContext no longer opens it?)" }
             "${feed.reviews.size} reviews${if (feed.end && feed.reviews.size < 10) " (end after a short list: Google's limited view)" else ""}"
         }
-        check("photos", results) {
-            fun ask() = app.vela.core.data.google.parse.PhotosParser.parse(rpc("hspqX", cal.photosProto.replace("{FID}", coop).replace("{COUNT}", "20")))
-            val photos = ask().ifEmpty { Thread.sleep(3_000); ask() } // a new session's first answer can be empty
-            check(photos.isNotEmpty()) { "no photos (rpcContext no longer opens it?)" }
-            "${photos.size} photos, ${photos.count { it.postedText != null }} dated"
-        }
-
         val drift = results.filter { "|DRIFT|" in it }
         assertTrue("Google answered in a shape the parsers could not read:\n" + drift.joinToString("\n"), drift.isEmpty())
     }

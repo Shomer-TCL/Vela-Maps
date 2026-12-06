@@ -152,8 +152,6 @@
         <item quantity="one">%1$d Κάμερα στη διαδρομή</item>
         <item quantity="other">%1$d Κάμερες στη διαδρομή</item>
     </plurals>
-    <string name="settings_read_all_reviews">Εμφάνιση όλων των αξιολογήσεων</string>
-    <string name="settings_read_all_reviews_hint">Προσθέτει ένα κουμπί «Εμφάνιση όλων των αξιολογήσεων», το οποίο ανοίγει μέσα στην εφαρμογή την πλήρη σελίδα αξιολογήσεων της Google, με όλες τις αξιολογήσεις. Αν είναι απενεργοποιημένο, εμφανίζεται μόνο η λίστα αξιολογήσεων του Vela.</string>
     <string name="settings_buildings_3d">3D κτίρια</string>
     <string name="settings_buildings_3d_hint">Εμφανίζει τα κτίρια σε ανάγλυφη μορφή όταν ο χάρτης είναι υπό κλίση και έχει γίνει αρκετό ζουμ. Η απενεργοποίηση αυτής της επιλογής μπορεί να κάνει την περιήγηση στον χάρτη πιο ομαλή σε παλαιότερα τηλέφωνα.</string>
     <string name="settings_building_overlay">Συμπλήρωση κτιρίων που λείπουν</string>
@@ -172,8 +170,6 @@
     <string name="settings_texture_render_auto_hint">Ενεργοποιήθηκε αυτόματα στις %1$s, αφού ο χάρτης προκάλεσε δύο φορές κατάρρευση της εφαρμογής κατά την εκκίνηση. Αν ο χάρτης λειτουργεί με αυτή τη ρύθμιση απενεργοποιημένη, αφήστε την απενεργοποιημένη: είναι πιο αργή και μπορεί να προκαλέσει κολλήματα στον χάρτη κατά την οδήγηση. Απαιτείται επανεκκίνηση της εφαρμογής για να εφαρμοστεί.</string>
     <string name="settings_show_reviews">Εμφάνιση αξιολογήσεων</string>
     <string name="settings_show_reviews_hint">Αν είναι απενεργοποιημένο, οι σελίδες τοποθεσιών δεν εμφανίζουν αξιολογήσεις και το Vela δεν τις ανακτά ποτέ.</string>
-    <string name="settings_load_photos">Φόρτωση φωτογραφιών</string>
-    <string name="settings_load_photos_hint">Αν είναι απενεργοποιημένο, οι σελίδες τοποθεσιών δεν εμφανίζουν φωτογραφίες και δεν γίνεται λήψη τους. Εξοικονομεί δεδομένα.</string>
     <string name="settings_hide_adult">Απόκρυψη κατηγοριών ενηλίκων</string>
     <string name="settings_hide_adult_hint">Αν είναι ενεργοποιημένη, αποκρύπτει από την αναζήτηση και τον χάρτη μπαρ, κλαμπ, καζίνο, καταστήματα αλκοολούχων ποτών και άλλους χώρους νυχτερινής διασκέδασης μόνο για ενήλικες.</string>
     <string name="settings_hide_external_links">Απόκρυψη ιστοτόπων και εξωτερικών συνδέσμων</string>
@@ -356,7 +352,6 @@
     <string name="nav_stops_remove_action">Αφαίρεση</string>
     <string name="nav_stop_offer_remove">Αφαίρεση στάσης</string>
     <string name="settings_google_session">Συνεδρία Google</string>
-    <string name="settings_block_google_telemetry">Αποκλεισμός τηλεμετρίας σελίδων της Google</string>
     <string name="settings_google_usage">Αίτημα στην Google</string>
     <string name="settings_google_usage_hint">Η μέτρηση γίνεται σε αυτό το τηλέφωνο και τα δεδομένα δεν αποστέλλονται πουθενά. Δεν περιλαμβάνονται τα πλακίδια χάρτη για τη ζωντανή κίνηση και ορισμένες δορυφορικές εικόνες.</string>
     <string name="google_usage_kind_page_resources">Ποιες σελίδες της Google φορτώνονται (εικόνες, σενάρια, καταγραφή)</string>
@@ -366,7 +361,6 @@
     <string name="google_usage_kind_search">Αναζήτηση και εμφάνιση θέσεων</string>
     <string name="google_usage_kind_nearby">Μέρη γύρω από τον χάρτη</string>
     <string name="google_usage_kind_details">Στοιχεία τοποθεσίας</string>
-    <string name="google_usage_kind_photos">Φωτογραφίες</string>
     <string name="google_usage_kind_reviews">Αξιολογήσεις</string>
     <string name="google_usage_kind_images">Εικόνες</string>
     <string name="google_usage_kind_directions">Οδηγίες και κυκλοφορία</string>
@@ -376,7 +370,6 @@
     <string name="google_usage_kind_lists">Κοινόχρηστες λίστες</string>
     <string name="google_usage_kind_page">Σελίδες Google (%1$s)</string>
     <string name="google_usage_kind_other">Άλλα</string>
-    <string name="settings_block_google_telemetry_hint">Το Vela δεν επιτρέπει ποτέ στις σελίδες της Google να στέλνουν αιτήματα καταγραφής ή διαφημίσεων. Ενεργοποιήστε αυτήν τη ρύθμιση για να απαντά επίσης στο παρασκήνιο τα αιτήματα της γραμμής λογαριασμού στο τηλέφωνο.</string>
     <string name="settings_google_session_limited">Αυτή τη στιγμή η Google παρέχει σε αυτό το τηλέφωνο περιορισμένη προβολή: λιγότερες φωτογραφίες ανά σελίδα, χωρίς ώρες αιχμής σε ορισμένες τοποθεσίες, ενώ η επιλογή «Περισσότερες αξιολογήσεις» δεν φορτώνει τίποτα. Συνήθως ο περιορισμός αίρεται από μόνος του μετά από λίγο. Και μια ολοκαίνουργια συνεδρία ξεκινά με περιορισμένη προβολή, οπότε η έναρξη νέας συνεδρίας σπάνια βοηθά.</string>
     <string name="place_limited_view">Η Google εμφανίζει αυτή τη στιγμή περιορισμένη προβολή, επομένως οι ώρες αιχμής και περισσότερες αξιολογήσεις ενδέχεται να μη διατίθενται εδώ.</string>
     <string name="settings_google_session_hint">Η Google αναγνωρίζει αυτό το τηλέφωνο μέσω cookie, οπότε οι αναζητήσεις του Vela μπορούν να συσχετιστούν μεταξύ τους όσο το cookie παραμένει, χωρίς να συνδέονται με όνομα ή λογαριασμό. Η έναρξη νέας συνεδρίας περιορίζει αυτή τη δυνατότητα. Για λίγο, η Google παρέχει στη νέα συνεδρία πιο περιορισμένη προβολή (λιγότερες αξιολογήσεις και χωρίς ώρες αιχμής σε ορισμένες τοποθεσίες).</string>
@@ -492,8 +485,6 @@
     <string name="settings_voice_row_downloaded">Έγινε λήψη · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Χρήση</string>
     <string name="settings_voice_row_remove">Αφαιρέθηκε %1$s</string>
-    <string name="place_photo_number">Εικόνα %1$d</string>
-    <string name="place_photo_category_all">Όλα</string>
     <string name="place_saved">Έγινε αποθήκευση</string>
     <string name="place_save">Αποθήκευση</string>
     <string name="place_more_options">Περισσότερες επιλογές</string>
@@ -517,7 +508,6 @@
     <string name="place_also_at_location">Επίσης σε αυτήν την τοποθεσία</string>
     <string name="place_open">Άνοιγμα</string>
     <string name="place_people_also_search">Οι χρήστες αναζητούν επίσης</string>
-    <string name="place_photo_caption">Εικόνα · %1$s</string>
     <string name="place_change_start">Αλλαγή αφετηρίας</string>
     <string name="place_move_stop_up">Μετακίνηση στάσης προς τα πάνω</string>
     <string name="place_move_stop_down">Μετακίνηση στάσης προς τα κάτω</string>
@@ -561,11 +551,9 @@
     <string name="place_hide_steps">Απόκρυψη οδηγιών βήμα προς βήμα</string>
     <string name="place_show_steps">Εμφάνιση οδηγιών βήμα προς βήμα</string>
     <string name="place_walk">Περπάτημα</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Αναζήτηση κριτικών</string>
     <string name="place_sort_reviews">Ταξινόμηση κριτικών</string>
     <string name="place_tab_reviews">Αξιολογήσεις</string>
-    <string name="place_tab_menu">Μενού</string>
     <string name="place_tab_about">Σχετικά</string>
     <string name="place_sort_relevant">Πιο σχετικές</string>
     <string name="place_sort_newest">Νεότερες</string>
@@ -575,7 +563,6 @@
         <item quantity="one">%1$d κριτική</item>
         <item quantity="other">%1$d κριτικές</item>
     </plurals>
-    <string name="place_more_photos">Περισσότερες φωτογραφίες</string>
     <string name="place_more_reviews">Περισσότερα σχόλια</string>
     <string name="place_reviews_limited">Η Google δείχνει μια μικρότερη λίστα από κριτικές αυτή τη στιγμή.</string>
     <string name="place_reviews_so_far">Αξιολογήσεις: %1$d μέχρι στιγμής</string>
@@ -750,12 +737,6 @@
     <string name="welcome_google_off_title">Χωρίς Google</string>
     <string name="welcome_google_off_gives">Ανοιχτά δεδομένα μόνο. Όχι σχόλια, φωτογραφίες ή ζωντανή κυκλοφορία.</string>
     <string name="welcome_google_off_sends">Τίποτα δεν αποστέλλεται στην Google.</string>
-    <string name="whatsnew_title">Τι νέο υπάρχει στην έκδοση %1$s</string>
-    <string name="whatsnew_got_it">Το κατάλαβα</string>
-    <string name="whatsnew_full_notes">Πλήρης σημειώσεις</string>
-    <string name="settings_whatsnew">Τι νέο υπάρχει σε αυτή την έκδοση</string>
-    <string name="settings_whatsnew_hint">Οι σημειώσεις έκδοσης για την έκδοση που χρησιμοποιείτε</string>
-    <string name="whatsnew_show_after_updates">Εμφάνιση των νέων στοιχείων μετά τις ενημερώσεις</string>
     <string name="welcome_donate_title">Σας αρέσει το Vela;</string>
     <string name="welcome_donate_body">Το Vela είναι δωρεάν και χωρίς διαφημίσεις, και αναπτύσσεται με περιορισμένους πόρους. Αν σας έχει φανεί χρήσιμο, μια μικρή εφάπαξ δωρεά βοηθά να συνεχιστεί η ανάπτυξή του. Είναι εντελώς προαιρετική και αυτή είναι η μόνη φορά που θα σας ζητηθεί. Υπάρχει πάντα και η επιλογή «Υποστήριξη» στις Ρυθμίσεις.</string>
     <string name="welcome_donate_confirm">Στηρίξτε το Vela</string>

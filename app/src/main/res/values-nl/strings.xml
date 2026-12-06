@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Kleurt wegen naar drukte tijdens het browsen. Navigatie kleurt je route toch al naar verkeer.</string>
     <string name="settings_transit_layer">OV-lijnen markeren</string>
     <string name="settings_transit_layer_hint">Tekent trein- en metrolijnen op de kaart, elke lijn in zijn eigen kleur op basis van de open OV-gegevens.</string>
-    <string name="settings_read_all_reviews">Knop “Alle recensies lezen”</string>
-    <string name="settings_read_all_reviews_hint">Voegt een knop toe die Googles volledige reviewpagina in de app opent, met alle reviews. Uit = alleen Vela\'s eigen lijst.</string>
     <string name="settings_buildings_3d">3D-gebouwen</string>
     <string name="settings_buildings_3d_hint">Verhoogde gebouwen bij dichtbij zoomen als de kaart gekanteld is. Uitzetten kan het pannen soepeler maken op oudere telefoons.</string>
     <string name="settings_show_reviews">Reviews tonen</string>
     <string name="settings_show_reviews_hint">Uit = plaatspagina\'s tonen geen reviews en Vela haalt ze ook nooit op.</string>
-    <string name="settings_load_photos">Foto\'s laden</string>
-    <string name="settings_load_photos_hint">Uit = plaatspagina\'s tonen geen foto\'s en er wordt niets voor gedownload. Bespaart data.</string>
     <string name="settings_hide_adult">Volwassen categorieën verbergen</string>
     <string name="settings_hide_adult_hint">Aan = verbergt bars, clubs, casino’s, slijterijen en andere volwassen- / uitgaanslocaties uit zoekresultaten en de kaart.</string>
     <string name="settings_hide_external_links">Website en externe links verbergen</string>
@@ -176,8 +172,6 @@
     <string name="settings_voice_row_downloaded">Gedownload · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Gebruiken</string>
     <string name="settings_voice_row_remove">%1$s verwijderen</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Alle</string>
     <string name="place_saved">Opgeslagen</string>
     <string name="place_save">Opslaan</string>
     <string name="place_more_options">Meer opties</string>
@@ -219,7 +213,6 @@
     <string name="place_also_at_location">Ook op deze locatie</string>
     <string name="place_open">Open</string>
     <string name="place_people_also_search">Mensen zoeken ook naar</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Startpunt wijzigen</string>
     <string name="place_move_stop_up">Tussenstop omhoog</string>
     <string name="place_move_stop_down">Tussenstop omlaag</string>
@@ -262,7 +255,6 @@
     <string name="place_hide_steps">Stappen verbergen</string>
     <string name="place_show_steps">Stappen tonen</string>
     <string name="place_walk">Lopen</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Recensies zoeken</string>
     <string name="place_sort_reviews">Recensies sorteren</string>
     <plurals name="place_review_count">
@@ -270,7 +262,6 @@
         <item quantity="one">%1$d recensie</item>
         <item quantity="other">%1$d recensies</item>
     </plurals>
-    <string name="place_more_photos">Meer foto\'s</string>
     <string name="place_more_reviews">Meer recensies</string>
     <string name="place_reviews_limited">Google toont op dit moment een kortere lijst met recensies.</string>
     <string name="place_reviews_so_far">Recensies · %1$d tot nu toe</string>
@@ -842,8 +833,6 @@
     <string name="nav_stops_remove_action">Verwijderen</string>
     <string name="nav_stop_offer_remove">Stop verwijderen</string>
     <string name="settings_google_session">Google-sessie</string>
-    <string name="settings_block_google_telemetry">Paginatelemetrie van Google blokkeren</string>
-    <string name="settings_block_google_telemetry_hint">Vela laat de pagina\'s van Google nooit hun logging-pings of advertentieverzoeken verzenden. Schakel dit in om ook de achtergrondoproepen van de accountbalk op de telefoon te beantwoorden.</string>
     <string name="settings_google_session_limited">Google geeft deze telefoon op dit moment een beperkte weergave: minder foto\'s per pagina, bij sommige plaatsen geen drukke tijden, en Meer recensies laadt niets. Meestal gaat dat na een tijdje vanzelf over. Een gloednieuwe sessie begint ook beperkt, dus een nieuwe starten helpt zelden.</string>
     <string name="place_limited_view">Google toont op dit moment een beperkte weergave, dus drukke tijden en meer recensies kunnen hier ontbreken.</string>
     <string name="settings_google_session_hint">Google herkent deze telefoon aan een cookie, dus wat Vela opzoekt zolang die geldig is, kan aan elkaar worden gekoppeld, zonder naam of account. Een nieuwe starten beperkt dat. Een nieuwe sessie krijgt een tijdje een kortere weergave van Google (minder recensies, bij sommige plaatsen geen drukke tijden).</string>
@@ -890,7 +879,6 @@
     <string name="trip_name_prompt_save">Naam opslaan</string>
     <string name="trip_name_prompt_skip">Niet nu</string>
     <string name="donate_no_browser">Geen browser geïnstalleerd om de donatiepagina te openen</string>
-    <string name="place_tab_menu">Menu</string>
     <string name="place_sort_relevant">Meest relevant</string>
     <string name="place_sort_newest">Nieuwste</string>
     <string name="place_sort_highest">Hoogste beoordeling</string>
@@ -910,11 +898,6 @@
     <string name="mapscreen_menu_rename">Hernoemen</string>
     <string name="saved_rename_title">Opgeslagen plaats hernoemen</string>
     <string name="saved_rename_action">Hernoemen</string>
-    <string name="whatsnew_title">Wat is er nieuw in %1$s</string>
-    <string name="whatsnew_got_it">Begrepen</string>
-    <string name="whatsnew_full_notes">Volledige notities</string>
-    <string name="settings_whatsnew">Wat is er nieuw in deze versie</string>
-    <string name="settings_whatsnew_hint">De releasenotities van de build die je gebruikt.</string>
     <string name="mapvm_export_trips_subject">Vela-ritten: %1$d ritten (%2$d punten)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-rit: %1$d punten, uiteinden ingekort</string>
     <string name="mapvm_area_uses_pack">Plaatsen en adressen voor dit gebied komen mee met de download van %1$s</string>
@@ -1024,15 +1007,8 @@
     <string name="place_traffic_not_loaded">Tijden zonder live verkeer.</string>
     <string name="place_show_traffic">Verkeer tonen</string>
     <string name="place_tab_overview">Overzicht</string>
-    <string name="place_all_reviews_short">Alle reviews</string>
-    <string name="place_tab_photos">Foto\'s</string>
-    <string name="place_photos_all">Alle</string>
-    <string name="settings_photos_on_tap">Foto\'s alleen laden als ik tik</string>
-    <string name="settings_photos_on_tap_hint">Een plaats toont een knop Foto\'s tonen in plaats van de foto\'s te laden. Scheelt één Google-verzoek per plaats.</string>
     <string name="settings_details_retry">Wachten op drukke tijden</string>
     <string name="settings_details_retry_hint">Google laat de drukke tijden vaak weg in het eerste antwoord, dus Vela vraagt tot twee keer opnieuw. Uit = één verzoek per plaats, en de drukke tijden kunnen ontbreken.</string>
-    <string name="place_show_photos">Foto\'s tonen</string>
-    <string name="place_no_photos">Nog geen foto\'s</string>
     <string name="place_all_n_reviews_open">Alle %1$d reviews</string>
     <!-- format -->
     <string name="place_updates">Nieuws</string>
@@ -1068,7 +1044,6 @@
     <string name="google_usage_kind_search">Zoeken en plaatsen opzoeken</string>
     <string name="google_usage_kind_nearby">Plaatsen rond de kaart</string>
     <string name="google_usage_kind_details">Plaatsdetails</string>
-    <string name="google_usage_kind_photos">Foto\'s</string>
     <string name="google_usage_kind_reviews">Recensies</string>
     <string name="google_usage_kind_images">Afbeeldingen</string>
     <string name="google_usage_kind_directions">Routes en verkeer</string>
@@ -1240,7 +1215,6 @@
     <string name="settings_other_locations_auto">Andere locaties automatisch zoeken</string>
     <string name="settings_other_locations_auto_hint">Als een zoekopdracht op naam bij één plaats uitkomt, vraagt Vela Google ook naar de andere locaties. Dat zijn bij elke zoekopdracht van dit soort een paar extra verzoeken aan Google. Uit: een knop \"Andere locaties tonen\" doet dit wanneer je erop tikt.</string>
     <string name="mapscreen_view_map">Kaart bekijken</string>
-    <string name="whatsnew_show_after_updates">Na updates tonen wat er nieuw is</string>
     <string name="replay_play">Afspelen</string>
     <string name="replay_pause">Pauzeren</string>
     <string name="transit_min_late">%1$d min vertraagd</string>

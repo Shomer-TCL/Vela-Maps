@@ -1,7 +1,6 @@
 package app.vela.ui
 
 import app.vela.ui.icons.Sym
-import app.vela.dpad.readingScroll
 import app.vela.ui.icons.SymOutlined
 
 import androidx.compose.foundation.rememberScrollState
@@ -471,53 +470,6 @@ private fun WelcomeFeature(icon: ImageVector, title: String, body: String) {
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-}
-
-/** The release notes of the build just updated to, shown once (see [WhatsNew]). Same shape as the
- *  donate prompt: an icon, a title, the text, a filled "Got it" and a quiet "Full notes". */
-@Composable
-fun WhatsNewPrompt(version: String, notes: String, onOpenRelease: () -> Unit, onDismiss: () -> Unit) {
-    VelaDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.whatsnew_title, version),
-        confirmText = stringResource(R.string.whatsnew_got_it),
-        onConfirm = onDismiss,
-        dismissText = stringResource(R.string.whatsnew_full_notes),
-        onDismiss = onOpenRelease,
-        dismissLowEmphasis = true,
-        icon = { Icon(Sym.NewReleases, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        text = {
-          Column {
-            // The list can be long after a week of nightlies; cap it and scroll inside the dialog.
-            // Keys read it as a block (app.vela.dpad.readingScroll): Up from the buttons lands on
-            // it while it overflows, and Up/Down then move it a fixed step.
-            Column(
-                Modifier
-                    .heightIn(max = 320.dp)
-                    .dpadHighlight()
-                    .readingScroll(rememberScrollState()),
-            ) {
-                Text(notes, style = MaterialTheme.typography.bodyMedium)
-            }
-            // The same switch as Settings > About, where the prompt is.
-            val context = androidx.compose.ui.platform.LocalContext.current
-            androidx.compose.foundation.layout.Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .dpadHighlight()
-                    .dpadClickable { WhatsNew.setEnabled(context, !WhatsNew.enabled.value) },
-            ) {
-                androidx.compose.material3.Checkbox(checked = WhatsNew.enabled.value, onCheckedChange = null)
-                Text(
-                    stringResource(R.string.whatsnew_show_after_updates),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-          }
-        },
-    )
 }
 
 /** The one-time, low-pressure donation prompt (see [Onboarding] for the etiquette). */

@@ -152,8 +152,6 @@
         <item quantity="few">%1$d camere pe acest traseu</item>
         <item quantity="other">%1$d de camere pe acest traseu</item>
     </plurals>
-    <string name="settings_read_all_reviews">Butonul „Citește toate recenziile”</string>
-    <string name="settings_read_all_reviews_hint">Adaugă un buton „Citește toate recenziile” care deschide pagina completă de recenzii Google în aplicație, cu fiecare recenzie. Dezactivat = Doar lista proprie de recenzii Vela.</string>
     <string name="settings_buildings_3d">Clădiri 3D</string>
     <string name="settings_buildings_3d_hint">Clădiri volumetrice la zoom apropiat când harta este înclinată. Dezactivarea acestei opțiuni poate face panoramarea mai lină pe telefoanele mai vechi.</string>
     <string name="settings_building_overlay">Completează clădirile lipsă</string>
@@ -172,8 +170,6 @@
     <string name="settings_texture_render_auto_hint">Activat automat pe %1$s după ce harta s-a blocat de două ori la pornire. Dacă harta funcționează cu această opțiune dezactivată, las-o dezactivată: este mai lentă și poate face ca harta să se tremure în timpul conducerii. Necesită o repornire a aplicației pentru a se aplica.</string>
     <string name="settings_show_reviews">Afișează recenziile</string>
     <string name="settings_show_reviews_hint">Dezactivat = paginile locației nu afișează recenzii, iar Vela nu le preia niciodată.</string>
-    <string name="settings_load_photos">Încarcă fotografiile</string>
-    <string name="settings_load_photos_hint">Dezactivat = paginile locațiilor nu afișează fotografii și nu se descarcă nimic pentru acestea. Salvează date.</string>
     <string name="settings_hide_adult">Ascunde categoriile pentru adulți</string>
     <string name="settings_hide_adult_hint">Activat = ascunde baruri, cluburi, cazinouri, magazine de băuturi alcoolice și alte locuri pentru adulți din căutare și de pe hartă.</string>
     <string name="settings_hide_external_links">Ascunde paginile web și linkurile externe</string>
@@ -339,7 +335,6 @@
     <string name="nav_stops_remove_action">Elimină</string>
     <string name="nav_stop_offer_remove">Elimină oprirea</string>
     <string name="settings_google_session">Sesiune Google</string>
-    <string name="settings_block_google_telemetry">Blochează telemetria paginilor Google</string>
     <string name="settings_google_usage">Solicitări către Google</string>
     <string name="settings_google_usage_hint">Acestea sunt calculate pe acest telefon și nu sunt trimise nicăieri. Dalele de trafic și unele imagini din satelit nu sunt incluse.</string>
     <string name="google_usage_kind_page_resources">Ce încarcă paginile Google (imagini, script-uri, jurnalizare)</string>
@@ -349,7 +344,6 @@
     <string name="google_usage_kind_search">Căutare și informații despre locuri</string>
     <string name="google_usage_kind_nearby">Locuri de pe hartă</string>
     <string name="google_usage_kind_details">Detalii despre locație</string>
-    <string name="google_usage_kind_photos">Fotografii</string>
     <string name="google_usage_kind_reviews">Recenzii</string>
     <string name="google_usage_kind_images">Imagini</string>
     <string name="google_usage_kind_directions">Indicații rutiere și trafic</string>
@@ -359,7 +353,6 @@
     <string name="google_usage_kind_lists">Liste partajate</string>
     <string name="google_usage_kind_page">Pagini Google (%1$s)</string>
     <string name="google_usage_kind_other">Altele</string>
-    <string name="settings_block_google_telemetry_hint">Vela nu permite niciodată paginilor Google să trimită ping-uri de înregistrare sau solicitări publicitare. Activează această opțiune pentru a răspunde și la apelurile de fundal ale barei de cont de pe telefon.</string>
     <string name="settings_google_session_limited">Google afișează în prezent pentru acest telefon o versiune limitată: mai puține fotografii pe pagină, unele locuri nu au ore de popularitate, iar funcția „Mai multe recenzii” nu încarcă nimic. De obicei, problema se rezolvă singură după un timp. Sesiunile noi sunt, de asemenea, limitate la început, așa că începerea uneia noi rareori ajută.</string>
     <string name="place_limited_view">Google afișează o vizualizare limitată în acest moment, așa că este posibil să lipsească orele de popularitate și mai multe recenzii.</string>
     <string name="settings_google_session_hint">Google recunoaște acest dispozitiv prin intermediul cookie, așadar tot ceea ce caută Vela cât timp este activă pot fi legat între ele, deși fără un nume sau un cont. Acest lucru limitează noua sesiune. Pentru o perioadă, o nouă sesiune primește o versiune prescurtată de la Google (mai puține recenzii, unele locațiile nu au ore de popularitate).</string>
@@ -471,8 +464,6 @@
     <string name="settings_voice_row_downloaded">Descărcat · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Utilizează</string>
     <string name="settings_voice_row_remove">Elimină %1$s</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Tot</string>
     <string name="place_saved">Salvat</string>
     <string name="place_save">Salvează</string>
     <string name="place_more_options">Mai multe opțiuni</string>
@@ -496,7 +487,6 @@
     <string name="place_also_at_location">De asemenea, în această locație</string>
     <string name="place_open">Deschis</string>
     <string name="place_people_also_search">Se caută și</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Modifică punctul de plecare</string>
     <string name="place_move_stop_up">Deplasează oprirea în sus</string>
     <string name="place_move_stop_down">Mută oprirea mai jos</string>
@@ -540,11 +530,9 @@
     <string name="place_hide_steps">Ascunde pașii</string>
     <string name="place_show_steps">Afișează pașii</string>
     <string name="place_walk">Pe jos</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Căutare recenzii</string>
     <string name="place_sort_reviews">Sortează recenziile</string>
     <string name="place_tab_reviews">Recenzii</string>
-    <string name="place_tab_menu">Meniu</string>
     <string name="place_tab_about">Despre</string>
     <string name="place_sort_relevant">Cele mai relevante</string>
     <string name="place_sort_newest">Cele mai recente</string>
@@ -555,7 +543,6 @@
         <item quantity="few">%1$d recenzii</item>
         <item quantity="other">%1$d de recenzii</item>
     </plurals>
-    <string name="place_more_photos">Mai multe fotografii</string>
     <string name="place_more_reviews">Mai multe recenzii</string>
     <string name="place_reviews_limited">În acest moment, Google afișează o listă mai scurtă de recenzii.</string>
     <string name="place_reviews_so_far">Recenzii · %1$d până acum</string>
@@ -742,12 +729,6 @@
     <string name="welcome_google_off_title">Fără Google</string>
     <string name="welcome_google_off_gives">Doar date deschise. Fără recenzii, fotografii sau informații în timp real despre trafic.</string>
     <string name="welcome_google_off_sends">Nu se transmite nimic către Google.</string>
-    <string name="whatsnew_title">Noutăți în %1$s</string>
-    <string name="whatsnew_got_it">Am înțeles</string>
-    <string name="whatsnew_full_notes">Note complete</string>
-    <string name="settings_whatsnew">Noutăți în această versiune</string>
-    <string name="settings_whatsnew_hint">Notele de lansare pentru versiunea pe care o utilizezi.</string>
-    <string name="whatsnew_show_after_updates">Afișează noutățile după actualizări</string>
     <string name="welcome_donate_title">Îți place Vela?</string>
     <string name="welcome_donate_body">Vela este gratuită și fără reclame, fiind dezvoltată cu un buget foarte redus. Dacă ți s-a dovedit utilă, o mică donație unică ne ajută să o menținem în funcțiune. Este o acțiune complet opțională, iar aceasta este singura dată când ți se va solicita acest lucru. De asemenea, în Setări vei găsi întotdeauna o secțiune dedicată sprijinului.</string>
     <string name="welcome_donate_confirm">Susține Vela</string>
@@ -1342,15 +1323,8 @@
     <string name="place_traffic_not_loaded">Durata fără a ține cont de ambuteiaje.</string>
     <string name="place_show_traffic">Afișează ambuteiajele</string>
     <string name="place_tab_overview">Prezentare generală</string>
-    <string name="place_all_reviews_short">Toate recenziile</string>
-    <string name="place_tab_photos">Fotografii</string>
-    <string name="place_photos_all">Toate</string>
-    <string name="settings_photos_on_tap">Se încarcă fotografiile doar când atingi ecranul</string>
-    <string name="settings_photos_on_tap_hint">Pentru o anumită locație, se afișează butonul „Afișează fotografiile” în loc să se încarce fotografiile respective. Se economisește o solicitare către Google pentru fiecare locație.</string>
     <string name="settings_details_retry">Se așteaptă orele de vârf</string>
     <string name="settings_details_retry_hint">Google omite adesea orele de vârf din primul răspuns, așa că Vela mai face încă două încercări. Opțiunea „Oprit” înseamnă o singură solicitare per locație, iar orele de vârf ar putea lipsi.</string>
-    <string name="place_show_photos">Afișează fotografiile</string>
-    <string name="place_no_photos">Nu există încă fotografii</string>
     <string name="place_all_n_reviews_open">Toate cele %1$d recenzii</string>
     <string name="place_updates">Actualizări</string>
     <string name="place_updates_all">Afișează toate %1$d actualizări</string>

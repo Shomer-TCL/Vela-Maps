@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.vela.R
-import app.vela.ui.place.PlaceOverlays
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.vela.ui.map.MapScreen
 import app.vela.ui.map.MapViewModel
@@ -202,24 +201,8 @@ fun VelaRoot(vm: MapViewModel = hiltViewModel()) {
                     },
                     onDismiss = { Onboarding.dismissDonatePrompt(context) },
                 )
-            } else if (app.vela.ui.WhatsNew.notes.value != null) {
-                // After an update: this build's release notes, once. Last in the chain so it
-                // never stacks on a setup prompt.
-                WhatsNewPrompt(
-                    version = app.vela.ui.WhatsNew.version.value,
-                    notes = app.vela.ui.WhatsNew.notes.value.orEmpty(),
-                    onOpenRelease = {
-                        app.vela.ui.WhatsNew.openRelease(context)
-                        app.vela.ui.WhatsNew.dismiss(context)
-                    },
-                    onDismiss = { app.vela.ui.WhatsNew.dismiss(context) },
-                )
             }
         }
-        // Full-screen photo viewer + reviews page render HERE, in the activity's own edge-to-edge
-        // window (not a child Dialog) — genuinely full-screen and rotation-safe. Last child = top
-        // z-order, above the map + sheet + settings.
-        PlaceOverlays()
         // The glance screen of a turn wake (Settings > Navigation), over everything.
         app.vela.ui.nav.TurnGlance(vm)
     }

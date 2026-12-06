@@ -4,7 +4,8 @@ import android.content.Context
 import android.os.Build
 
 /**
- * Who Android thinks installed Vela, and why updating can cost somebody their car screen.
+ * Who Android thinks installed Vela (shown in Settings > About). The kosher build has no in-app
+ * updater; the notes below are kept for the history of the Android Auto install-source issue.
  *
  * Android Auto refuses to show a sideloaded navigation app (issue #179: the block is Google's, it
  * is keyed on the app rather than on anything Vela does, and nothing in this codebase fixes it).

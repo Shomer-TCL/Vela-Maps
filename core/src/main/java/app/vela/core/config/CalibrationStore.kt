@@ -122,7 +122,7 @@ class CalibrationStore @Inject constructor(
     /** Security gate: every endpoint must point at an allow-listed host, so a
      *  compromised config can never exfiltrate requests to an attacker's server. */
     private fun isAllowed(c: Calibration): Boolean {
-        val hosts = listOf(c.searchEndpoint, c.directionsEndpoint, c.reviewsEndpoint, c.photosEndpoint, c.sessionWarmUrl, c.suggestEndpoint)
+        val hosts = listOf(c.searchEndpoint, c.directionsEndpoint, c.reviewsEndpoint, c.sessionWarmUrl, c.suggestEndpoint)
             .map { runCatching { URI(it).host }.getOrNull() }
         return hosts.all { it != null && it in ALLOWED_HOSTS } && VelaLinks.acceptable(c.links)
     }
@@ -211,8 +211,6 @@ class CalibrationStore @Inject constructor(
                     ?: BrowserHeaders.sanitize((o["secChUa"] as? JsonPrimitive)?.content)
                     ?: d.secChUa,
                 chromeFullVersion = BrowserHeaders.sanitize((o["chromeFullVersion"] as? JsonPrimitive)?.content) ?: d.chromeFullVersion,
-                photosEndpoint = str("photosEndpoint", d.photosEndpoint),
-                photosProto = str("photosProto", d.photosProto),
                 rpcContext = (o["rpcContext"] as? JsonPrimitive)?.content?.let { BrowserHeaders.sanitize(it) ?: "" } ?: d.rpcContext,
                 reviewFeedProto = str("reviewFeedProto", d.reviewFeedProto),
                 streetViewSearchBody = str("streetViewSearchBody", d.streetViewSearchBody),

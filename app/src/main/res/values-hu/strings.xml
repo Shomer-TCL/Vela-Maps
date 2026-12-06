@@ -89,8 +89,6 @@
     <string name="settings_topography_hint">Dombokat és hegyeket árnyékol a térképen. Alapból kikapcsolva.</string>
     <string name="settings_speed_cams">Traffipaxok</string>
     <string name="settings_speed_cams_hint">Az OpenStreetMap-ben térképezett fix radarokat és traffipaxokat jeleníti meg. Csak fix telepítések; a lefedettség a térképet követi, Európában a legerősebb. Alapból kikapcsolva.</string>
-    <string name="settings_read_all_reviews">„Összes vélemény elolvasása” gomb</string>
-    <string name="settings_read_all_reviews_hint">Hozzáad egy „Összes vélemény elolvasása” gombot, ami megnyitja a Google teljes véleményoldalát az appon belül, minden véleménnyel. Ki = csak a Vela saját véleménylistája.</string>
     <string name="settings_buildings_3d">3D épületek</string>
     <string name="settings_buildings_3d_hint">Kiemelt épületek közeli nagyításnál, ha a térkép meg van döntve. Kikapcsolása simábbá teheti a mozgatást régebbi telefonokon.</string>
     <string name="settings_building_overlay">Hiányzó épületek kitöltése</string>
@@ -108,8 +106,6 @@
     <string name="settings_texture_render_hint">A térképet egy kompatibilitási úton rajzolja ki, ami elkerül bizonyos eszközök grafikai driver-hibáit. Magától bekapcsol, ha a térkép induláskor összeomlasztotta az appot. Kicsit lassabb; az alkalmazás újraindítása szükséges hozzá.</string>
     <string name="settings_show_reviews">Vélemények megjelenítése</string>
     <string name="settings_show_reviews_hint">Ki = a helyoldalak nem mutatnak véleményeket, és a Vela soha nem is tölti le őket.</string>
-    <string name="settings_load_photos">Fotók betöltése</string>
-    <string name="settings_load_photos_hint">Ki = a helyoldalak nem mutatnak fotókat, és semmi nem töltődik le hozzájuk. Adatot takarít meg.</string>
     <string name="settings_hide_adult">Felnőtt kategóriák elrejtése</string>
     <string name="settings_hide_adult_hint">Be = elrejti a bárokat, klubokat, kaszinókat, italboltokat és más felnőtt/éjszakai szórakozóhelyeket a keresésből és a térképről.</string>
     <string name="settings_hide_external_links">Weboldal és külső linkek elrejtése</string>
@@ -180,8 +176,6 @@
     <string name="nav_stops_remove_action">Eltávolítás</string>
     <string name="nav_stop_offer_remove">Megálló eltávolítása</string>
     <string name="settings_google_session">Google-munkamenet</string>
-    <string name="settings_block_google_telemetry">Google-oldalak telemetriájának tiltása</string>
-    <string name="settings_block_google_telemetry_hint">A Google oldalai jelentenek magukról: naplózó pingek és a fióksáv háttérhívásai. Semmi, amit a Vela mutat, nem igényli őket. Alapból kimennek, mert egy böngésző, amely soha nem küldi el őket, kevésbé tűnik embernek a Google szemében, és ez is befolyásolja, hogy a munkameneted korlátozott nézetet kap-e. Kapcsold be, hogy inkább a telefon válaszoljon rájuk.</string>
     <string name="settings_google_session_limited">A Google most korlátozott nézetet ad ennek a telefonnak: oldalanként kevesebb fotó, egyes helyeknél nincsenek népszerű időpontok, és a További vélemények nem tölt be semmit. Általában egy idő után magától megszűnik. Egy vadonatúj munkamenet is korlátozottan indul, így egy új indítása ritkán segít.</string>
     <string name="place_limited_view">A Google most korlátozott nézetet mutat, ezért a népszerű időpontok és a további vélemények hiányozhatnak itt.</string>
     <string name="settings_google_session_hint">A Google egy sütivel ismeri fel ezt a telefont, így amit a Vela a süti élettartama alatt lekérdez, összekapcsolható, név vagy fiók nélkül is. Egy új munkamenet indítása ezt korlátozza. Egy új munkamenet egy ideig rövidebb nézetet kap a Google-tól (kevesebb vélemény, egyes helyeknél hiányoznak a népszerű időpontok).</string>
@@ -253,8 +247,6 @@
     <string name="settings_voice_row_downloaded">Letöltve · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Használat</string>
     <string name="settings_voice_row_remove">%1$s eltávolítása</string>
-    <string name="place_photo_number">%1$d. fotó</string>
-    <string name="place_photo_category_all">Összes</string>
     <string name="place_saved">Mentve</string>
     <string name="place_save">Mentés</string>
     <string name="place_more_options">További lehetőségek</string>
@@ -278,7 +270,6 @@
     <string name="place_also_at_location">Ezen a helyen is</string>
     <string name="place_open">Nyitva</string>
     <string name="place_people_also_search">Mások ezt is keresték</string>
-    <string name="place_photo_caption">Fotó · %1$s</string>
     <string name="place_change_start">Kiindulópont módosítása</string>
     <string name="place_move_stop_up">Megálló feljebb</string>
     <string name="place_move_stop_down">Megálló lejjebb</string>
@@ -321,17 +312,14 @@
     <string name="place_hide_steps">Lépések elrejtése</string>
     <string name="place_show_steps">Lépések megjelenítése</string>
     <string name="place_walk">Gyaloglás</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Vélemények keresése</string>
     <string name="place_sort_reviews">Vélemények rendezése</string>
     <string name="place_tab_reviews">Vélemények</string>
-    <string name="place_tab_menu">Menü</string>
     <string name="place_tab_about">Névjegy</string>
     <string name="place_sort_relevant">Leginkább releváns</string>
     <string name="place_sort_newest">Legújabb</string>
     <string name="place_sort_highest">Legmagasabb értékelés</string>
     <string name="place_sort_lowest">Legalacsonyabb értékelés</string>
-    <string name="place_more_photos">További fotók</string>
     <string name="place_more_reviews">További vélemények</string>
     <string name="place_reviews_limited">A Google most rövidebb véleménylistát mutat.</string>
     <string name="place_reviews_so_far">Vélemények · eddig %1$d</string>
@@ -890,11 +878,6 @@
     <string name="mapscreen_menu_rename">Átnevezés</string>
     <string name="saved_rename_title">Mentett hely átnevezése</string>
     <string name="saved_rename_action">Átnevezés</string>
-    <string name="whatsnew_title">Újdonságok a(z) %1$s verzióban</string>
-    <string name="whatsnew_got_it">Értem</string>
-    <string name="whatsnew_full_notes">Teljes kiadási jegyzet</string>
-    <string name="settings_whatsnew">Újdonságok ebben a verzióban</string>
-    <string name="settings_whatsnew_hint">A jelenleg használt build kiadási jegyzete. Minden frissítés után egyszer automatikusan is megjelenik.</string>
     <string name="mapvm_export_trips_subject">Vela utak: %1$d út (%2$d pont)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela út: %1$d pont, levágott végekkel</string>
     <string name="mapvm_area_uses_pack">Ennek a területnek a helyei és címei a(z) %1$s letöltésével érkeznek</string>
@@ -993,15 +976,8 @@
     <string name="place_traffic_not_loaded">Idők élő forgalom nélkül.</string>
     <string name="place_show_traffic">Forgalom megjelenítése</string>
     <string name="place_tab_overview">Áttekintés</string>
-    <string name="place_all_reviews_short">Összes értékelés</string>
-    <string name="place_tab_photos">Fotók</string>
-    <string name="place_photos_all">Összes</string>
-    <string name="settings_photos_on_tap">Fotók betöltése csak koppintásra</string>
-    <string name="settings_photos_on_tap_hint">A helyoldalon egy Fotók megjelenítése gomb jelenik meg a betöltés helyett. Helyenként egy Google-kérést takarít meg.</string>
     <string name="settings_details_retry">Várakozás a forgalmas időszakokra</string>
     <string name="settings_details_retry_hint">A Google az első válaszból gyakran kihagyja a forgalmas időszakokat, ezért a Vela legfeljebb még kétszer rákérdez. Ki = helyenként egy kérés, és a forgalmas időszakok hiányozhatnak.</string>
-    <string name="place_show_photos">Fotók megjelenítése</string>
-    <string name="place_no_photos">Még nincsenek fotók</string>
     <string name="place_all_n_reviews_open">Mind a(z) %1$d értékelés</string>
     <!-- format -->
     <string name="place_updates">Hírek</string>
@@ -1037,7 +1013,6 @@
     <string name="google_usage_kind_search">Keresés és helylekérdezések</string>
     <string name="google_usage_kind_nearby">Helyek a térképen</string>
     <string name="google_usage_kind_details">Hely részletei</string>
-    <string name="google_usage_kind_photos">Fotók</string>
     <string name="google_usage_kind_reviews">Vélemények</string>
     <string name="google_usage_kind_images">Képek</string>
     <string name="google_usage_kind_directions">Útvonaltervezés és forgalom</string>
@@ -1209,7 +1184,6 @@
     <string name="settings_other_locations_auto">További helyszínek automatikus keresése</string>
     <string name="settings_other_locations_auto_hint">Ha egy névre keresés egyetlen helyet talál, a Vela a Google-től a többi helyszínét is lekéri. Ez minden ilyen keresésnél néhány további kérés a Google felé. Kikapcsolva a „További helyszínek megjelenítése” gomb teszi ezt meg, amikor rákoppintasz.</string>
     <string name="mapscreen_view_map">Térkép megtekintése</string>
-    <string name="whatsnew_show_after_updates">Újdonságok megjelenítése frissítés után</string>
     <string name="replay_play">Lejátszás</string>
     <string name="replay_pause">Szünet</string>
     <string name="transit_min_late">%1$d perc késés</string>

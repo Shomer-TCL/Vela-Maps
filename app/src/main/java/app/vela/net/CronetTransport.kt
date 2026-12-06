@@ -27,8 +27,7 @@ import java.util.concurrent.TimeUnit
  * handshake and HTTP/2 settings identify OkHttp whatever the user agent claims; Cronet's are
  * Chrome's (SPEC 3.6: the same ClientHello as desktop Chromium, minus the newest signature
  * algorithms until the Cronet build tracks Chrome's release). One lazily built engine, shared by
- * the API transport ([Transport], behind calibration `useCronet`) and the WebView proxy
- * (`app.vela.web.WebProxy`, behind `webProxy`). If the engine cannot be built the requests stay on
+ * the API transport ([Transport], behind calibration `useCronet`). If the engine cannot be built the requests stay on
  * OkHttp; nothing depends on Cronet being there.
  */
 object CronetHolder {
@@ -103,11 +102,8 @@ object CronetHolder {
  *  when Cronet is off or broken, which GoogleTransport turns into a plain OkHttp request. */
 class CronetTransport(
     private val appCookies: CookieJar,
-    /** The WebView's Google session, for requests tagged [app.vela.core.net.AgedSession]. */
-    private val agedCookies: CookieJar? = null,
 ) : Interceptor {
     private val logged = java.util.concurrent.atomic.AtomicInteger()
-    private val agedLogged = java.util.concurrent.atomic.AtomicInteger()
     private val executor = Executors.newCachedThreadPool { r -> Thread(r, "cronet-cb").apply { isDaemon = true } }
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -139,8 +135,7 @@ class CronetTransport(
             b.addHeader(k, value)
         }
         CronetHolder.shape(b, mainFrame = req.header("Sec-Fetch-Mode") == "navigate")
-        val aged = agedCookies != null && req.tag(app.vela.core.net.AgedSession::class.java) != null
-        val cookies = if (aged) agedCookies!! else appCookies
+        val cookies = appCookies
         val jar = cookies.loadForRequest(req.url)
         if (jar.isNotEmpty() && req.header("Cookie") == null) b.addHeader("Cookie", jar.joinToString("; ") { "${it.name}=${it.value}" })
         req.body?.let { body ->
@@ -163,7 +158,7 @@ class CronetTransport(
             i.allHeadersAsList.forEach { (k, v) -> if (!k.equals("content-encoding", true) && !k.equals("content-length", true)) add(k, v) }
         }.build()
         okhttp3.Cookie.parseAll(req.url, headers).takeIf { it.isNotEmpty() }?.let { cookies.saveFromResponse(req.url, it) }
-        if ((if (aged) agedLogged else logged).getAndIncrement() < 5) Log.i("VelaCronet", "google over cronet: ${req.url.encodedPath.take(40)} ${i.negotiatedProtocol} ${i.httpStatusCode}${if (aged) " (aged session)" else ""}")
+        if (logged.getAndIncrement() < 5) Log.i("VelaCronet", "google over cronet: ${req.url.encodedPath.take(40)} ${i.negotiatedProtocol} ${i.httpStatusCode}")
         val proto = when {
             i.negotiatedProtocol.startsWith("h3") || i.negotiatedProtocol.contains("quic") -> Protocol.QUIC
             i.negotiatedProtocol == "h2" -> Protocol.HTTP_2

@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Skuggar vägar efter trafik när du utforskar. Navigeringen färgar redan din rutt efter trafiken.</string>
     <string name="settings_transit_layer">Markera kollektivtrafiklinjer</string>
     <string name="settings_transit_layer_hint">Ritar tåg- och tunnelbanelinjer på kartan.</string>
-    <string name="settings_read_all_reviews">Knappen ”Läs alla recensioner”</string>
-    <string name="settings_read_all_reviews_hint">Lägger till en knapp som öppnar Googles fullständiga recensionssida i appen, med alla recensioner. Av = endast Velas egen lista.</string>
     <string name="settings_buildings_3d">3D-byggnader</string>
     <string name="settings_buildings_3d_hint">Upphöjda byggnader vid nära zoom när kartan är lutad. Att stänga av kan göra panorering mjukare på äldre telefoner.</string>
     <string name="settings_show_reviews">Visa recensioner</string>
     <string name="settings_show_reviews_hint">Av = platssidor visar inga recensioner och Vela hämtar dem aldrig.</string>
-    <string name="settings_load_photos">Ladda foton</string>
-    <string name="settings_load_photos_hint">Av = platssidor visar inga foton och inget laddas ner. Sparar data.</string>
     <string name="settings_hide_adult">Dölj vuxenkategorier</string>
     <string name="settings_hide_adult_hint">På = döljer barer, klubbar, kasinon, spritbutiker och andra vuxen- / nöjeslivsplatser från sökning och karta.</string>
     <string name="settings_hide_external_links">Dölj webbplats och externa länkar</string>
@@ -155,8 +151,6 @@
     <string name="settings_voice_row_downloaded">Hämtad · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Använd</string>
     <string name="settings_voice_row_remove">Ta bort %1$s</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Alla</string>
     <string name="place_saved">Sparad</string>
     <string name="place_save">Spara</string>
     <string name="place_more_options">Fler alternativ</string>
@@ -188,7 +182,6 @@
     <string name="place_also_at_location">Även på den här platsen</string>
     <string name="place_open">Öppet</string>
     <string name="place_people_also_search">Andra söker även efter</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Ändra startpunkt</string>
     <string name="place_move_stop_up">Flytta stopp uppåt</string>
     <string name="place_move_stop_down">Flytta stopp nedåt</string>
@@ -231,7 +224,6 @@
     <string name="place_hide_steps">Dölj steg</string>
     <string name="place_show_steps">Visa steg</string>
     <string name="place_walk">Gå</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Sök recensioner</string>
     <string name="place_sort_reviews">Sortera recensioner</string>
     <plurals name="place_review_count">
@@ -787,7 +779,6 @@
     <string name="trip_name_prompt_save">Spara namn</string>
     <string name="trip_name_prompt_skip">Inte nu</string>
     <string name="donate_no_browser">Ingen webbläsare installerad för att öppna donationssidan</string>
-    <string name="place_tab_menu">Meny</string>
     <string name="place_sort_relevant">Mest relevanta</string>
     <string name="place_sort_newest">Nyaste</string>
     <string name="place_sort_highest">Högsta betyg</string>
@@ -807,11 +798,6 @@
     <string name="mapscreen_menu_rename">Byt namn</string>
     <string name="saved_rename_title">Byt namn på sparad plats</string>
     <string name="saved_rename_action">Byt namn</string>
-    <string name="whatsnew_title">Nyheter i %1$s</string>
-    <string name="whatsnew_got_it">Uppfattat</string>
-    <string name="whatsnew_full_notes">Alla nyheter</string>
-    <string name="settings_whatsnew">Nyheter i den här versionen</string>
-    <string name="settings_whatsnew_hint">Versionsinformationen för bygget du kör. Den visas också en gång efter varje uppdatering.</string>
     <string name="mapvm_export_trips_subject">Vela-resor: %1$d körningar (%2$d punkter)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-resa: %1$d punkter, ändarna beskurna</string>
     <string name="mapvm_area_uses_pack">Platser och adresser för det här området följer med nedladdningen av %1$s</string>
@@ -944,8 +930,6 @@
     <string name="nav_stops_remove_action">Ta bort</string>
     <string name="nav_stop_offer_remove">Ta bort stopp</string>
     <string name="settings_google_session">Google-session</string>
-    <string name="settings_block_google_telemetry">Blockera telemetri från Googles sidor</string>
-    <string name="settings_block_google_telemetry_hint">Googles sidor rapporterar om sig själva: loggningspingar och kontofältets bakgrundsanrop. Inget som Vela visar behöver dem. De skickas som standard, eftersom en webbläsare som aldrig skickar dem ser mindre ut som en människa för Google, och det är en del av det som avgör om din session får den begränsade vyn. Slå på detta för att besvara dem på telefonen i stället.</string>
     <string name="settings_google_session_limited">Just nu ger Google den här telefonen en begränsad vy: färre foton per sida, inga populära tider för vissa platser, och Fler recensioner laddar ingenting. Det brukar släppa av sig självt efter ett tag. En helt ny session börjar också begränsad, så att starta en hjälper sällan.</string>
     <string name="place_limited_view">Google visar en begränsad vy just nu, så populära tider och fler recensioner kan saknas här.</string>
     <string name="settings_google_session_hint">Google känner igen den här telefonen med en cookie, så det Vela slår upp medan den gäller kan kopplas ihop, utan namn eller konto. Att starta en ny sätter en gräns för det. En ny session får en kortare vy från Google ett tag (färre recensioner, populära tider saknas för vissa platser).</string>
@@ -978,7 +962,6 @@
     <string name="place_origin_checking">Från %1$s · kontrollerar mot Google</string>
     <string name="place_origin_unlinked">Från %1$s · hittades inte på Google</string>
     <string name="place_origin_plain">Från %1$s</string>
-    <string name="place_more_photos">Fler foton</string>
     <string name="place_more_reviews">Fler recensioner</string>
     <string name="place_reviews_limited">Google visar en kortare lista med recensioner just nu.</string>
     <string name="nav_pause">Pausa körningen</string>
@@ -1037,15 +1020,8 @@
     <string name="place_traffic_not_loaded">Tider utan trafik i realtid.</string>
     <string name="place_show_traffic">Visa trafik</string>
     <string name="place_tab_overview">Översikt</string>
-    <string name="place_all_reviews_short">Alla recensioner</string>
-    <string name="place_tab_photos">Foton</string>
-    <string name="place_photos_all">Alla</string>
-    <string name="settings_photos_on_tap">Läs in foton bara när jag trycker</string>
-    <string name="settings_photos_on_tap_hint">En plats visar knappen Visa foton i stället för att läsa in fotona. Sparar en Google-förfrågan per plats.</string>
     <string name="settings_details_retry">Vänta på populära tider</string>
     <string name="settings_details_retry_hint">Google utelämnar ofta populära tider i första svaret, så Vela frågar upp till två gånger till. Av = en förfrågan per plats, och populära tider kan saknas.</string>
-    <string name="place_show_photos">Visa foton</string>
-    <string name="place_no_photos">Inga foton än</string>
     <string name="place_all_n_reviews_open">Alla %1$d recensioner</string>
     <!-- format -->
     <string name="place_updates">Nyheter</string>
@@ -1081,7 +1057,6 @@
     <string name="google_usage_kind_search">Sökningar och platsuppslag</string>
     <string name="google_usage_kind_nearby">Platser i kartvyn</string>
     <string name="google_usage_kind_details">Platsinformation</string>
-    <string name="google_usage_kind_photos">Foton</string>
     <string name="google_usage_kind_reviews">Recensioner</string>
     <string name="google_usage_kind_images">Bilder</string>
     <string name="google_usage_kind_directions">Vägbeskrivningar och trafik</string>
@@ -1253,7 +1228,6 @@
     <string name="settings_other_locations_auto">Hitta andra filialer automatiskt</string>
     <string name="settings_other_locations_auto_hint">När en namnsökning hamnar på en enda plats frågar Vela också Google efter dess andra filialer. Det blir några fler förfrågningar till Google vid varje sådan sökning. Av: knappen ”Visa andra filialer” gör det när du trycker på den.</string>
     <string name="mapscreen_view_map">Visa kartan</string>
-    <string name="whatsnew_show_after_updates">Visa nyheter efter uppdateringar</string>
     <string name="replay_play">Spela upp</string>
     <string name="replay_pause">Pausa</string>
     <string name="transit_min_late">%1$d min sen</string>

@@ -26,15 +26,9 @@ data class Calibration(
     val reviewsEndpoint: String,
     val reviewsPb: String,
     val sessionWarmUrl: String,
-    // Full place gallery: the batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos)
-    // POST — keyless (no `at` token, just the warmed session cookies). `{FID}` is the
-    // place feature id, `{COUNT}` the page size. Returns ~40+ photos vs the search
-    // preview's ~10. (Calibrated live 2026-06-17.)
-    val photosEndpoint: String = DEFAULT_PHOTOS_ENDPOINT,
-    val photosProto: String = DEFAULT_PHOTOS_PROTO,
     // The ONE header Google's Maps web app sends on its batchexecute RPCs that a bare request
     // lacked (found 2026-09-23): without `x-maps-diversion-context-bin` the review feed answers
-    // empty and the photo RPC answers zero photos; with it both answer a plain request, no page,
+    // empty; with it it answers a plain request, no page,
     // no BotGuard token. Blank = don't send. Remote so a changed value is a config push.
     val rpcContext: String = DEFAULT_RPC_CONTEXT,
     /** The review feed (`qv9Egd`) inner proto: {FID} the feature id, {TOKEN} the page token. */
@@ -140,9 +134,9 @@ data class Calibration(
     // The review scrape's two levers that Google actually moves (2026-09-13): the WORD
     // alternations that find the reviews tab ("review") and the more-reviews button ("more"),
     // and the CSS SELECTORS of the review card and its parts ("card", "id", "moreToggle",
-    // "author", "text", "date"). Null / missing keys = the compiled values in ReviewWords and
-    // WebReviewsFetcher. Selectors are class names Google rotates; a rotation used to be an
-    // app release.
+    // "author", "text", "date"). Null / missing keys = the compiled values. Still parsed from
+    // the signed bundle so an older bundle loads, but nothing reads them since the review page
+    // scrape (a WebView) was removed in the kosher build.
     val reviewWords: Map<String, String>? = null,
     val reviewSelectors: Map<String, String>? = null,
     // The project's own addresses (repository, releases, site, this file), by the names
@@ -181,9 +175,6 @@ data class Calibration(
         // HFC Female — the user's pick for the fleet default voice (2026-07-03). Kept in sync with
         // VelaPiper.DEFAULT_VOICE_ID (the compiled fallback used where calibration isn't handy).
         const val DEFAULT_VOICE_ID = app.vela.core.voice.VelaPiper.DEFAULT_VOICE_ID
-        const val DEFAULT_PHOTOS_ENDPOINT =
-            "https://www.google.com/maps/_/MapsWizUi/data/batchexecute?rpcids=hspqX&source-path=/maps&hl=en&_reqid=1&rt=c"
-
         // Street View nearest-pano search. The `pb` is the JS Maps API's own form (verified keyless
         // 2026-07-15): !2m4!1m2!3d{LAT}!4d{LNG} is the query point, !2d50 the search radius (m).
         const val STREETVIEW_SEARCH_URL =
@@ -204,16 +195,10 @@ data class Calibration(
                 "!9m36!1m3!1e2!2b1!3e2!1m3!1e2!2b0!3e3!1m3!1e3!2b1!3e2!1m3!1e3!2b0!3e3!1m3!1e8!2b0!3e3" +
                 "!1m3!1e1!2b0!3e3!1m3!1e4!2b0!3e3!1m3!1e10!2b1!3e2!1m3!1e10!2b0!3e3"
 
-        // hspqX request proto: feature id at [2][0], page size at [4][2][1].
         const val DEFAULT_RPC_CONTEXT = "CAE="
         const val DEFAULT_REVIEW_FEED_PROTO = "[[[\"{FID}\"],null,null,null,null,[null,null,null,[[1],[3]]]],[10,\"{TOKEN}\"],null,null," +
             "[null,null,null,null,null,null,81],null,null,[null,1,1,null,1,null,1,null,null,null,null,[1,1,null,[[1]]]],null,null," +
             "[3,1,null,null,null,[2]],null,[1]]"
-        const val DEFAULT_PHOTOS_PROTO =
-            "[2,null,[\"{FID}\",null,null,null,null,null,null,null,0],null," +
-                "[null,[1200,1000],[null,{COUNT},null,null,1],null,null,null," +
-                "[[[1,0,3],[2,1,2],[2,0,3],[8,0,3],[10,0,3],[10,1,2],[10,0,4],[9,1,2]],1],null,0]," +
-                "null,null,null,null,null,null,null,null,null,null,[null,1,null,1]]"
 
         /** Directions response anchors (see DirectionsParser's header for the shape). Relative to
          *  the response root for routes/geometries, to the route node for summary/spans, and to
@@ -291,14 +276,10 @@ data class Calibration(
             "phone" to listOf(1, 178, 0, 0),
             "featureId" to listOf(1, 10),
             "placeId" to listOf(1, 78),
-            // Preview photos. Google MOVED this block [105]→[72] (drift caught 2026-06-27:
-            // every place lost its hero strip); the photo array is now [1][72][0], each
-            // photo's FIFE URL still at [6][0]. Verified live (Taco Bell / Starbucks / a salon).
-            "photos" to listOf(1, 72, 0),
             "featuredReview" to listOf(1, 142, 1, 0, 1, 0, 0),
             "about" to listOf(1, 100, 1),
             // The business's posts: [1][122][1], each [1][0][0][0] text, [2][0] posted epoch,
-            // [4][1]/[4][2] link and label, [5][0][0] photo (captured 2026-09-27).
+            // [4][1]/[4][2] link and label (captured 2026-09-27).
             "updates" to listOf(1, 122, 1),
             // Editorial one-liner ([32][1][1] = the fuller "Classic burger chain
             // serving…"; [32][0][1] is the shorter category subtitle) and the
@@ -348,8 +329,6 @@ data class Calibration(
             reviewsEndpoint = "https://www.google.com/maps/preview/review/listentitiesreviews?authuser=0&hl=en&gl=us",
             reviewsPb = "!1m2!1y{HIGH}!2y{LOW}!2m2!2i0!3i20!3e1!5m2!1svela!7e81",
             sessionWarmUrl = "https://www.google.com/maps?hl=en&gl=us",
-            photosEndpoint = DEFAULT_PHOTOS_ENDPOINT,
-            photosProto = DEFAULT_PHOTOS_PROTO,
             streetViewMetaUrl = DEFAULT_STREETVIEW_META,
             streetViewPanoUrl = DEFAULT_STREETVIEW_PANO,
             paths = DEFAULT_PATHS,

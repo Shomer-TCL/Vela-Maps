@@ -59,36 +59,21 @@ internal fun BoxScope.MapFloaters(state: MapUiState, vm: MapViewModel, sheet: Sh
     MapKeysCrosshair(state)
 }
 
-/** Google's own Street View preview of the open place, above the place card's left corner (beside
- *  the panel in landscape); a tap opens the viewer. The search reply names the view (pano id and
- *  heading), so this is the image request and nothing else, and it follows the photo settings.
- *  When no picture loads by itself (no pano named, photos off or on tap, or the picture failed),
- *  the same window shows the Street View figure and "360°" instead, asking for the tap, which
- *  makes the lookup the card's Street View button makes (user 2026-10-18). Nothing is requested
- *  until then. */
+/** A Street View button above the place card's left corner (beside the panel in landscape): the
+ *  Street View figure and "360°"; a tap makes the lookup the card's Street View button makes and
+ *  opens the viewer. No preview picture is loaded: nothing is requested until the tap. */
 @Composable
 private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetTop: State<Int>) {
     val place = state.selected ?: return
     if (place.id.startsWith("shape:")) return // a drawn line or area has no one place to stand
     if (state.navigating || state.directionsOpen || state.transitNav != null || state.streetView != null || state.streetViewLoading) return
     if (app.vela.ui.GoogleFree.on.value || state.offline) return
-    val pano = place.svPanoId?.takeIf { app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value }
     val cfg = LocalConfiguration.current
     val landscape = cfg.screenWidthDp > cfg.screenHeightDp
     val windowH = LocalView.current.height
     // Portrait: only while the card leaves map above it to float on.
     val room by remember(windowH) { derivedStateOf { sheetTop.value > windowH * 0.35f } }
     if (!landscape && !room) return
-    val url = remember(pano, place.svYawDeg) {
-        pano?.let {
-            "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=$it&cb_client=maps_sv.tactile.gps" +
-                "&w=408&h=240&yaw=${place.svYawDeg ?: 0.0}&pitch=0&thumbfov=100"
-        }
-    }
-    // No picture (Google refused it): the window stays, as the tap-to-open kind.
-    // Per place, not per picture: two neighbors can share a pano, and the first one's refusal
-    // must not turn the second's picture off.
-    var failed by remember(place.id) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val label = stringResource(R.string.place_street_view)
     val panel = sidePanelWidth()
@@ -108,25 +93,12 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
             .clickable(onClickLabel = label) { vm.openStreetView(place) },
     ) {
         Box(Modifier.clip(shape).background(Color(0xFF3C4043))) {
-            if (url != null && !failed) {
-                coil.compose.AsyncImage(
-                    model = url,
-                    contentDescription = label,
-                    contentScale = ContentScale.Crop,
-                    onError = { failed = true },
-                )
-                Icon(
-                    Sym.Streetview, contentDescription = null, tint = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(18.dp).background(Color(0x99000000), CircleShape).padding(2.dp),
-                )
-            } else {
-                Column(
-                    Modifier.align(Alignment.Center).semantics { contentDescription = label },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Sym.Streetview, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-                    Text("360\u00b0", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                }
+            Column(
+                Modifier.align(Alignment.Center).semantics { contentDescription = label },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Sym.Streetview, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                Text("360\u00b0", color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

@@ -154,8 +154,6 @@
     <plurals name="dir_cameras_on_route">
         <item quantity="other">มีกล้อง %1$d ตัวบนเส้นทางนี้</item>
     </plurals>
-    <string name="settings_read_all_reviews">ปุ่ม “อ่านรีวิวทั้งหมด”</string>
-    <string name="settings_read_all_reviews_hint">เพิ่มปุ่ม “อ่านรีวิวทั้งหมด” ที่เปิดหน้ารีวิวฉบับเต็มของ Google ภายในแอป พร้อมรีวิวทุกรายการ ปิด = แสดงเฉพาะรายการรีวิวของ Vela เอง</string>
     <string name="settings_buildings_3d">อาคาร 3 มิติ</string>
     <string name="settings_buildings_3d_hint">แสดงอาคารแบบยกสูงเมื่อซูมใกล้และเอียงแผนที่ การปิดตัวเลือกนี้อาจทำให้เลื่อนแผนที่ได้ลื่นขึ้นในโทรศัพท์รุ่นเก่า</string>
     <string name="settings_building_overlay">เติมอาคารที่ขาดหาย</string>
@@ -174,8 +172,6 @@
     <string name="settings_texture_render_auto_hint">เปิดอัตโนมัติบน %1$s หลังจากแผนที่ทำให้แอปค้างตอนเริ่มทำงานสองครั้ง หากแผนที่ทำงานได้เมื่อปิดตัวเลือกนี้ ให้ปิดไว้ เพราะช้ากว่าและอาจทำให้แผนที่กระตุกขณะขับรถ ต้องรีสตาร์ทแอปจึงจะมีผล</string>
     <string name="settings_show_reviews">แสดงรีวิว</string>
     <string name="settings_show_reviews_hint">ปิด = หน้าสถานที่จะไม่แสดงรีวิว และ Vela จะไม่ดึงรีวิวเลย</string>
-    <string name="settings_load_photos">โหลดรูปภาพ</string>
-    <string name="settings_load_photos_hint">ปิด = หน้าสถานที่จะไม่แสดงรูปภาพ และไม่มีการดาวน์โหลดรูปใดๆ ช่วยประหยัดเน็ต</string>
     <string name="settings_hide_adult">ซ่อนหมวดหมู่สำหรับผู้ใหญ่</string>
     <string name="settings_hide_adult_hint">เปิด = ซ่อนบาร์ คลับ คาสิโน ร้านขายสุรา และสถานที่สำหรับผู้ใหญ่หรือสถานบันเทิงยามค่ำคืนอื่นๆ จากการค้นหาและแผนที่</string>
     <string name="settings_hide_external_links">ซ่อนเว็บไซต์และลิงก์ภายนอก</string>
@@ -355,7 +351,6 @@
     <string name="nav_stops_remove_action">ลบ</string>
     <string name="nav_stop_offer_remove">ลบจุดแวะ</string>
     <string name="settings_google_session">เซสชัน Google</string>
-    <string name="settings_block_google_telemetry">บล็อกการเก็บข้อมูลจากหน้าเว็บของ Google</string>
     <string name="settings_google_usage">คำขอที่ส่งไปยัง Google</string>
     <string name="settings_google_usage_hint">นับไว้ในโทรศัพท์เครื่องนี้และไม่ส่งไปที่ใด ไม่รวมไทล์แผนที่สำหรับการจราจรสดและภาพถ่ายดาวเทียมบางส่วน</string>
     <string name="google_usage_kind_page_resources">สิ่งที่หน้าเว็บ Google โหลด (รูปภาพ สคริปต์ การบันทึก)</string>
@@ -365,7 +360,6 @@
     <string name="google_usage_kind_search">การค้นหาและการค้นสถานที่</string>
     <string name="google_usage_kind_nearby">สถานที่รอบแผนที่</string>
     <string name="google_usage_kind_details">รายละเอียดสถานที่</string>
-    <string name="google_usage_kind_photos">รูปภาพ</string>
     <string name="google_usage_kind_reviews">รีวิว</string>
     <string name="google_usage_kind_images">ภาพ</string>
     <string name="google_usage_kind_directions">เส้นทางและการจราจร</string>
@@ -375,7 +369,6 @@
     <string name="google_usage_kind_lists">รายการที่แชร์</string>
     <string name="google_usage_kind_page">หน้าเว็บ Google (%1$s)</string>
     <string name="google_usage_kind_other">อื่นๆ</string>
-    <string name="settings_block_google_telemetry_hint">หน้าเว็บของ Google รายงานข้อมูลของตัวเอง: การส่งสัญญาณบันทึกและการเรียกเบื้องหลังของแถบบัญชี Vela ไม่ต้องใช้สิ่งเหล่านี้เลย แต่ค่าเริ่มต้นจะส่งออกไป เพราะเบราว์เซอร์ที่ไม่เคยส่งจะดูไม่เหมือนคนจริงในสายตาของ Google ซึ่งเป็นส่วนหนึ่งที่ใช้ตัดสินว่าเซสชันของคุณจะได้มุมมองแบบจำกัดหรือไม่ เปิดตัวเลือกนี้เพื่อให้โทรศัพท์ตอบคำขอเหล่านั้นเองแทน</string>
     <string name="settings_google_session_limited">ตอนนี้ Google ให้มุมมองแบบจำกัดกับโทรศัพท์เครื่องนี้: รูปภาพต่อหน้าน้อยลง บางสถานที่ไม่มีช่วงเวลาที่มีคนเยอะ และรีวิวเพิ่มเติมจะโหลดไม่ขึ้น โดยทั่วไปจะหายไปเองหลังจากผ่านไปสักพัก เซสชันใหม่ก็เริ่มต้นแบบจำกัดเช่นกัน การเริ่มเซสชันใหม่จึงมักไม่ช่วย</string>
     <string name="place_limited_view">ตอนนี้ Google แสดงมุมมองแบบจำกัด ช่วงเวลาที่มีคนเยอะและรีวิวเพิ่มเติมจึงอาจไม่มีในที่นี้</string>
     <string name="settings_google_session_hint">Google จดจำโทรศัพท์เครื่องนี้ด้วยคุกกี้ สิ่งที่ Vela ค้นหาในช่วงที่คุกกี้ยังอยู่จึงเชื่อมโยงกันได้ โดยไม่มีชื่อหรือบัญชีใดๆ การเริ่มเซสชันใหม่จะจำกัดสิ่งนี้ เซสชันใหม่จะได้มุมมองที่สั้นลงจาก Google สักระยะ (รีวิวน้อยลง บางสถานที่ไม่มีช่วงเวลาที่มีคนเยอะ)</string>
@@ -495,8 +488,6 @@
     <string name="settings_voice_row_remove">ลบ %1$s</string>
 
     <!-- place: PlaceSheet.kt -->
-    <string name="place_photo_number">รูปที่ %1$d</string>
-    <string name="place_photo_category_all">ทั้งหมด</string>
     <string name="place_saved">บันทึกแล้ว</string>
     <string name="place_save">บันทึก</string>
     <string name="place_more_options">ตัวเลือกเพิ่มเติม</string>
@@ -520,7 +511,6 @@
     <string name="place_also_at_location">ที่ตั้งเดียวกันนี้ยังมี</string>
     <string name="place_open">เปิด</string>
     <string name="place_people_also_search">ผู้คนยังค้นหา</string>
-    <string name="place_photo_caption">รูปภาพ · %1$s</string>
     <string name="place_change_start">เปลี่ยนจุดเริ่มต้น</string>
     <string name="place_move_stop_up">เลื่อนจุดแวะขึ้น</string>
     <string name="place_move_stop_down">เลื่อนจุดแวะลง</string>
@@ -564,11 +554,9 @@
     <string name="place_hide_steps">ซ่อนขั้นตอน</string>
     <string name="place_show_steps">แสดงขั้นตอน</string>
     <string name="place_walk">เดิน</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">ค้นหารีวิว</string>
     <string name="place_sort_reviews">เรียงรีวิว</string>
     <string name="place_tab_reviews">รีวิว</string>
-    <string name="place_tab_menu">เมนู</string>
     <string name="place_tab_about">เกี่ยวกับ</string>
     <string name="place_sort_relevant">เกี่ยวข้องที่สุด</string>
     <string name="place_sort_newest">ใหม่ที่สุด</string>
@@ -577,7 +565,6 @@
     <plurals name="place_review_count">
         <item quantity="other">%1$d รีวิว</item>
     </plurals>
-    <string name="place_more_photos">รูปภาพเพิ่มเติม</string>
     <string name="place_more_reviews">รีวิวเพิ่มเติม</string>
     <string name="place_reviews_limited">ตอนนี้ Google แสดงรายการรีวิวที่สั้นลง</string>
     <string name="place_reviews_so_far">รีวิว · %1$d รายการแล้ว</string>
@@ -762,12 +749,6 @@
     <string name="welcome_google_off_title">ไม่ใช้ Google</string>
     <string name="welcome_google_off_gives">ใช้ข้อมูลแบบเปิดเท่านั้น ไม่มีรีวิว รูปภาพ หรือการจราจรสด</string>
     <string name="welcome_google_off_sends">ไม่มีข้อมูลใดส่งไปยัง Google</string>
-    <string name="whatsnew_title">มีอะไรใหม่ใน %1$s</string>
-    <string name="whatsnew_got_it">เข้าใจแล้ว</string>
-    <string name="whatsnew_full_notes">บันทึกฉบับเต็ม</string>
-    <string name="settings_whatsnew">มีอะไรใหม่ในเวอร์ชันนี้</string>
-    <string name="settings_whatsnew_hint">บันทึกประจำรุ่นของบิลด์ที่คุณใช้อยู่</string>
-    <string name="whatsnew_show_after_updates">แสดงสิ่งที่มีใหม่หลังการอัปเดต</string>
     <string name="welcome_donate_title">ชอบ Vela ไหม</string>
     <string name="welcome_donate_body">Vela ใช้ฟรีและไม่มีโฆษณา สร้างด้วยทุนอันจำกัด หากแอปมีประโยชน์กับคุณ การบริจาคเล็กๆ น้อยๆ ครั้งเดียวจะช่วยให้แอปไปต่อได้ ไม่บังคับแต่อย่างใด และจะถามแค่ครั้งนี้ครั้งเดียว ในการตั้งค่ายังมีเมนูสนับสนุนอยู่เสมอ</string>
     <string name="welcome_donate_confirm">สนับสนุน Vela</string>
@@ -1385,15 +1366,8 @@
     <string name="place_traffic_not_loaded">เวลาไม่รวมการจราจรสด</string>
     <string name="place_show_traffic">แสดงการจราจร</string>
     <string name="place_tab_overview">ภาพรวม</string>
-    <string name="place_all_reviews_short">รีวิวทั้งหมด</string>
-    <string name="place_tab_photos">รูปภาพ</string>
-    <string name="place_photos_all">ทั้งหมด</string>
-    <string name="settings_photos_on_tap">โหลดรูปภาพเมื่อฉันแตะเท่านั้น</string>
-    <string name="settings_photos_on_tap_hint">สถานที่จะแสดงปุ่มแสดงรูปภาพแทนการโหลดรูปภาพ ช่วยลดคำขอไปยัง Google หนึ่งครั้งต่อสถานที่</string>
     <string name="settings_details_retry">รอข้อมูลช่วงเวลาที่มีคนเยอะ</string>
     <string name="settings_details_retry_hint">Google มักไม่ส่งช่วงเวลาที่มีคนเยอะมาในคำตอบแรก Vela จึงขอซ้ำได้อีกสูงสุดสองครั้ง ปิด = ขอหนึ่งครั้งต่อสถานที่ และอาจไม่มีช่วงเวลาที่มีคนเยอะ</string>
-    <string name="place_show_photos">แสดงรูปภาพ</string>
-    <string name="place_no_photos">ยังไม่มีรูปภาพ</string>
     <string name="place_all_n_reviews_open">รีวิวทั้งหมด %1$d รายการ</string>
     <string name="place_updates">อัปเดต</string>
     <string name="place_updates_all">แสดงอัปเดตทั้งหมด %1$d รายการ</string>

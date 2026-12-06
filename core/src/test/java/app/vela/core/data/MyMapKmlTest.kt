@@ -63,7 +63,6 @@ class MyMapKmlTest {
         assertEquals("Saturday mornings\nBring cash", pin.savedNote)
         assertEquals(0xFF0288D1, pin.pinColor) // IconStyle ffd18802 is aabbggrr
         assertEquals("Meeting spots", pin.mapLayer)
-        assertEquals(listOf("https://example.com/x.jpg"), pin.photoUrls)
         // KML is lng,lat: the pin must land in Davis, not off Antarctica.
         assertEquals(38.5435, pin.location.lat, 1e-6); assertEquals(-121.7445, pin.location.lng, 1e-6)
 
@@ -119,7 +118,7 @@ class MyMapKmlTest {
         assertTrue("a line whose ends are not its layer's points is only a line", m.shapes[1].stops.isEmpty())
     }
 
-    @Test fun `a map at the pin cap reads every placemark with its note and photos`() {
+    @Test fun `a map at the pin cap reads every placemark with its note`() {
         val sb = StringBuilder("<kml><Document><name>Big</name><Folder><name>All</name>")
         for (i in 0 until MyMapKml.MAX_PLACES + 5) {
             val lat = 38.5400 + (i / 100) * 0.0001
@@ -138,7 +137,6 @@ class MyMapKmlTest {
         val last = m.places.last()
         assertEquals("Stop $n", last.name)
         assertEquals("Line one\nline two\n\nline three", last.savedNote)
-        assertEquals(listOf("https://example.com/$n-a.jpg", "https://example.com/$n-b.jpg"), last.photoUrls)
         assertEquals(38.5400 + (n / 100) * 0.0001, last.location.lat, 1e-6)
         assertEquals(-121.7500 + (n % 100) * 0.0001, last.location.lng, 1e-6)
     }

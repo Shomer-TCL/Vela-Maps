@@ -84,14 +84,10 @@
     <string name="settings_live_traffic_hint">地図の閲覧中、混雑状況に応じて道路を色分けします。ナビ中のルートは常に交通状況で色分けされます。</string>
     <string name="settings_transit_layer">交通機関の路線を強調</string>
     <string name="settings_transit_layer_hint">鉄道や地下鉄の路線を地図上に表示します。</string>
-    <string name="settings_read_all_reviews">「クチコミをすべて読む」ボタン</string>
-    <string name="settings_read_all_reviews_hint">アプリ内で Google のクチコミページ全体を開く「クチコミをすべて読む」ボタンを追加します。すべてのクチコミを確認できます。オフの場合は Vela 独自のクチコミ一覧のみ表示します。</string>
     <string name="settings_buildings_3d">3D 建物</string>
     <string name="settings_buildings_3d_hint">地図を傾けてズームインすると、建物を立体表示します。オフにすると、古い端末では地図の動きが滑らかになることがあります。</string>
     <string name="settings_show_reviews">クチコミを表示</string>
     <string name="settings_show_reviews_hint">オフにすると、場所のページにクチコミが表示されず、Vela がクチコミを取得することもありません。</string>
-    <string name="settings_load_photos">写真を読み込む</string>
-    <string name="settings_load_photos_hint">オフにすると、場所のページに写真が表示されず、写真のダウンロードも行われません。通信量を節約できます。</string>
     <string name="settings_hide_adult">アダルトカテゴリを非表示</string>
     <string name="settings_hide_adult_hint">オンにすると、バー、クラブ、カジノ、酒店などの成人向け・ナイトライフ系の場所を検索と地図から非表示にします。</string>
     <string name="settings_hide_external_links">ウェブサイトと外部リンクを非表示</string>
@@ -194,9 +190,7 @@
     <!-- format -->
 
     <!-- place: PlaceSheet.kt -->
-    <string name="place_photo_number">写真 %1$d</string>
     <!-- format -->
-    <string name="place_photo_category_all">すべて</string>
     <string name="place_saved">保存済み</string>
     <string name="place_save">保存</string>
     <string name="place_more_options">その他のオプション</string>
@@ -214,7 +208,6 @@
     <string name="place_also_at_location">この場所にあるほかのスポット</string>
     <string name="place_open">開く</string>
     <string name="place_people_also_search">他の人はこちらも検索</string>
-    <string name="place_photo_caption">写真 · %1$s</string>
     <!-- format -->
     <string name="place_change_start">出発地を変更</string>
     <string name="place_move_stop_up">経由地を上へ移動</string>
@@ -264,7 +257,6 @@
     <string name="place_hide_steps">詳細を非表示</string>
     <string name="place_show_steps">詳細を表示</string>
     <string name="place_walk">徒歩</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <!-- format -->
     <string name="place_search_reviews">クチコミを検索</string>
     <string name="place_sort_reviews">クチコミを並べ替え</string>
@@ -844,7 +836,6 @@
     <string name="trip_name_prompt_save">名前を保存</string>
     <string name="trip_name_prompt_skip">後で</string>
     <string name="donate_no_browser">寄付ページを開けるブラウザがインストールされていません</string>
-    <string name="place_tab_menu">メニュー</string>
     <string name="place_sort_relevant">関連度順</string>
     <string name="place_sort_newest">新しい順</string>
     <string name="place_sort_highest">評価の高い順</string>
@@ -864,11 +855,6 @@
     <string name="mapscreen_menu_rename">名前を変更</string>
     <string name="saved_rename_title">保存した場所の名前を変更</string>
     <string name="saved_rename_action">変更</string>
-    <string name="whatsnew_title">%1$s の新機能</string>
-    <string name="whatsnew_got_it">OK</string>
-    <string name="whatsnew_full_notes">リリースノート全文</string>
-    <string name="settings_whatsnew">このバージョンの新機能</string>
-    <string name="settings_whatsnew_hint">ご使用中のビルドのリリースノートです。アップデート後にも 1 回表示されます。</string>
     <string name="mapvm_export_trips_subject">Vela の移動記録：走行 %1$d 件（%2$d 点）</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela の移動記録：%1$d 点、両端をトリミング済み</string>
     <string name="mapvm_area_uses_pack">このエリアの場所と住所は %1$s のダウンロードに含まれます</string>
@@ -992,8 +978,6 @@
     <string name="nav_stops_remove_action">削除</string>
     <string name="nav_stop_offer_remove">経由地を削除</string>
     <string name="settings_google_session">Google セッション</string>
-    <string name="settings_block_google_telemetry">Google ページのテレメトリをブロック</string>
-    <string name="settings_block_google_telemetry_hint">Google のページは自身の動作を報告しています。ログ送信の ping や、アカウントバーがバックグラウンドで行う通信です。Vela が表示する内容には一切必要ありません。初期状態で送信しているのは、これらをまったく送らないブラウザは Google から見て人間らしくなく、それがセッションを制限付きの表示にするかどうかの判断材料の一つになるためです。オンにすると、送信せずに端末内で応答を返します。</string>
     <string name="settings_google_session_limited">現在、Google はこの端末に制限付きの表示を返しています。ページあたりの写真が少なく、一部の場所で混雑する時間帯が表示されず、「クチコミをもっと見る」を押しても何も読み込まれません。通常はしばらくすると自然に解除されます。新しいセッションも最初は制限付きなので、新しく始めてもほとんど効果はありません。</string>
     <string name="place_limited_view">現在 Google が制限付きの表示を返しているため、ここでは混雑する時間帯や追加のクチコミが表示されないことがあります。</string>
     <string name="settings_google_session_hint">Google は Cookie でこの端末を識別するため、その Cookie が有効な間に Vela が調べた内容は、名前やアカウントがなくても互いに結び付けられます。新しいセッションを始めると、それを区切れます。新しいセッションでは、しばらく Google の表示が制限されます（クチコミが少なく、一部の場所で混雑する時間帯が表示されない）。</string>
@@ -1022,7 +1006,6 @@
     <string name="place_origin_checking">%1$s のデータ · Google で確認中</string>
     <string name="place_origin_unlinked">%1$s のデータ · Google に該当なし</string>
     <string name="place_origin_plain">%1$s のデータ</string>
-    <string name="place_more_photos">写真をもっと見る</string>
     <string name="place_more_reviews">クチコミをもっと見る</string>
     <string name="place_reviews_limited">現在 Google が返すクチコミの一覧は短縮されています。</string>
     <string name="nav_pause">ナビを一時停止</string>
@@ -1080,15 +1063,8 @@
     <string name="place_traffic_not_loaded">リアルタイムの交通情報なしの所要時間です。</string>
     <string name="place_show_traffic">交通情報を表示</string>
     <string name="place_tab_overview">概要</string>
-    <string name="place_all_reviews_short">すべてのクチコミ</string>
-    <string name="place_tab_photos">写真</string>
-    <string name="place_photos_all">すべて</string>
-    <string name="settings_photos_on_tap">タップしたときだけ写真を読み込む</string>
-    <string name="settings_photos_on_tap_hint">写真を読み込む代わりに「写真を表示」ボタンを出します。場所ごとにGoogleへのリクエストが1回減ります。</string>
     <string name="settings_details_retry">混雑する時間帯を待つ</string>
     <string name="settings_details_retry_hint">Googleは最初の応答で混雑する時間帯を省くことが多いため、Velaは最大2回まで再度問い合わせます。オフにすると場所ごとに1回だけになり、混雑する時間帯が表示されないことがあります。</string>
-    <string name="place_show_photos">写真を表示</string>
-    <string name="place_no_photos">写真はまだありません</string>
     <string name="place_all_n_reviews_open">クチコミ %1$d 件をすべて表示</string>
     <!-- format -->
     <string name="place_updates">最新情報</string>
@@ -1124,7 +1100,6 @@
     <string name="google_usage_kind_search">検索と場所の照会</string>
     <string name="google_usage_kind_nearby">地図周辺の場所</string>
     <string name="google_usage_kind_details">場所の詳細</string>
-    <string name="google_usage_kind_photos">写真</string>
     <string name="google_usage_kind_reviews">クチコミ</string>
     <string name="google_usage_kind_images">画像</string>
     <string name="google_usage_kind_directions">経路と交通状況</string>
@@ -1290,7 +1265,6 @@
     <string name="settings_other_locations_auto">ほかの店舗を自動で探す</string>
     <string name="settings_other_locations_auto_hint">名前で検索して 1 件の場所に絞られたとき、ほかの店舗も Google に問い合わせます。該当する検索のたびに Google へのリクエストが数回増えます。オフにすると、「ほかの店舗を表示」ボタンをタップしたときだけ問い合わせます。</string>
     <string name="mapscreen_view_map">地図を表示</string>
-    <string name="whatsnew_show_after_updates">アップデート後に新機能を表示</string>
     <string name="replay_play">再生</string>
     <string name="replay_pause">一時停止</string>
     <string name="transit_min_late">%1$d 分遅れ</string>

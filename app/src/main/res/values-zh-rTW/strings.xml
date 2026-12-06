@@ -84,14 +84,10 @@
     <string name="settings_live_traffic_hint">瀏覽地圖時依壅塞程度為道路上色。導航時路線本來就會依交通狀況顯示顏色。</string>
     <string name="settings_transit_layer">突顯大眾運輸路線</string>
     <string name="settings_transit_layer_hint">在地圖上繪出火車和捷運路線。若開放式大眾運輸資料中已標示顏色，則每條路線將以對應的顏色呈現。</string>
-    <string name="settings_read_all_reviews">「閱讀所有評論」按鈕</string>
-    <string name="settings_read_all_reviews_hint">新增「閱讀所有評論」按鈕，在應用程式內開啟 Google 的完整評論頁面，包含每一篇評論。關閉時只顯示 Vela 自己的評論清單。</string>
     <string name="settings_buildings_3d">3D 建築物</string>
     <string name="settings_buildings_3d_hint">地圖傾斜並拉近時顯示立體建築物。關閉後，舊手機平移地圖時會更順暢。</string>
     <string name="settings_show_reviews">顯示評論</string>
     <string name="settings_show_reviews_hint">關閉時，地點頁面不顯示評論，Vela 也完全不會抓取評論。</string>
-    <string name="settings_load_photos">載入相片</string>
-    <string name="settings_load_photos_hint">關閉時，地點頁面不顯示相片，也不會為此下載任何內容，可節省數據用量。</string>
     <string name="settings_hide_adult">隱藏成人類別</string>
     <string name="settings_hide_adult_hint">開啟時，搜尋結果和地圖上會隱藏酒吧、夜店、賭場、菸酒專賣店等成人或夜生活場所。</string>
     <string name="settings_hide_external_links">隱藏網站與外部連結</string>
@@ -194,9 +190,7 @@
     <!-- format -->
 
     <!-- place: PlaceSheet.kt -->
-    <string name="place_photo_number">相片 %1$d</string>
     <!-- format -->
-    <string name="place_photo_category_all">全部</string>
     <string name="place_saved">已儲存</string>
     <string name="place_save">儲存</string>
     <string name="place_more_options">更多選項</string>
@@ -214,7 +208,6 @@
     <string name="place_also_at_location">同一地點的其他商家</string>
     <string name="place_open">開啟</string>
     <string name="place_people_also_search">其他人也搜尋</string>
-    <string name="place_photo_caption">相片 · %1$s</string>
     <!-- format -->
     <string name="place_change_start">變更起點</string>
     <string name="place_move_stop_up">將停靠站上移</string>
@@ -264,7 +257,6 @@
     <string name="place_hide_steps">隱藏步驟</string>
     <string name="place_show_steps">顯示步驟</string>
     <string name="place_walk">步行</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <!-- format -->
     <string name="place_search_reviews">搜尋評論</string>
     <string name="place_sort_reviews">排序評論</string>
@@ -844,7 +836,6 @@
     <string name="trip_name_prompt_save">儲存名稱</string>
     <string name="trip_name_prompt_skip">暫時不要</string>
     <string name="donate_no_browser">沒有安裝瀏覽器，無法開啟贊助頁面</string>
-    <string name="place_tab_menu">菜單</string>
     <string name="place_sort_relevant">最相關</string>
     <string name="place_sort_newest">最新</string>
     <string name="place_sort_highest">評分最高</string>
@@ -864,11 +855,6 @@
     <string name="mapscreen_menu_rename">重新命名</string>
     <string name="saved_rename_title">重新命名已儲存的地點</string>
     <string name="saved_rename_action">重新命名</string>
-    <string name="whatsnew_title">%1$s 的新功能</string>
-    <string name="whatsnew_got_it">知道了</string>
-    <string name="whatsnew_full_notes">完整說明</string>
-    <string name="settings_whatsnew">這個版本的新功能</string>
-    <string name="settings_whatsnew_hint">你目前使用版本的發行說明。每次更新後也會自動顯示一次。</string>
     <string name="mapvm_export_trips_subject">Vela 行程：%1$d 趟（%2$d 個定位點）</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela 行程：%1$d 個定位點，頭尾已修剪</string>
     <string name="mapvm_area_uses_pack">這個區域的地點和地址包含在%1$s下載中</string>
@@ -992,8 +978,6 @@
     <string name="nav_stops_remove_action">移除</string>
     <string name="nav_stop_offer_remove">移除途經點</string>
     <string name="settings_google_session">Google 工作階段</string>
-    <string name="settings_block_google_telemetry">封鎖 Google 網頁遙測</string>
-    <string name="settings_block_google_telemetry_hint">Google 的網頁會回報自身狀況：記錄用的 ping，以及帳戶列的背景呼叫。Vela 顯示的任何內容都用不到它們。預設會照常送出，因為從不送出這些請求的瀏覽器，在 Google 看來比較不像真人，而這正是決定你的工作階段是否會拿到受限檢視的因素之一。開啟後，這些請求會直接在手機上回應，不會送出。</string>
     <string name="settings_google_session_limited">Google 目前給這支手機的是受限檢視：每頁相片較少，部分地點沒有熱門時段，「更多評論」也載入不了任何內容。通常過一陣子就會自行解除。全新的工作階段一開始也是受限的，所以重新開始一個通常沒什麼幫助。</string>
     <string name="place_limited_view">Google 目前提供的是受限檢視，因此這裡可能缺少熱門時段和更多評論。</string>
     <string name="settings_google_session_hint">Google 會用 Cookie 記住這支手機，所以在它有效期間，Vela 查詢過的內容都可能被串在一起，不過不會牽涉任何姓名或帳戶。開始新的工作階段就能限制這種關聯。新的工作階段在一段時間內從 Google 拿到的內容會比較少（評論較少，部分地點沒有熱門時段）。</string>
@@ -1022,7 +1006,6 @@
     <string name="place_origin_checking">來自 %1$s · 正在向 Google 查詢</string>
     <string name="place_origin_unlinked">來自 %1$s · Google 上找不到對應地點</string>
     <string name="place_origin_plain">來自 %1$s</string>
-    <string name="place_more_photos">更多相片</string>
     <string name="place_more_reviews">更多評論</string>
     <string name="place_reviews_limited">Google 目前只提供較短的評論清單。</string>
     <string name="nav_pause">暫停導航</string>
@@ -1080,15 +1063,8 @@
     <string name="place_traffic_not_loaded">時間不含即時路況。</string>
     <string name="place_show_traffic">顯示路況</string>
     <string name="place_tab_overview">總覽</string>
-    <string name="place_all_reviews_short">所有評論</string>
-    <string name="place_tab_photos">相片</string>
-    <string name="place_photos_all">全部</string>
-    <string name="settings_photos_on_tap">僅在點按時載入相片</string>
-    <string name="settings_photos_on_tap_hint">地點頁會顯示「顯示相片」按鈕，而不是直接載入相片。每個地點少發一次 Google 請求。</string>
     <string name="settings_details_retry">等待熱門時段</string>
     <string name="settings_details_retry_hint">Google 常在第一次回覆中省略熱門時段，因此 Vela 最多再詢問兩次。關閉後每個地點只請求一次，可能缺少熱門時段。</string>
-    <string name="place_show_photos">顯示相片</string>
-    <string name="place_no_photos">尚無相片</string>
     <string name="place_all_n_reviews_open">全部 %1$d 則評論</string>
     <!-- format -->
     <string name="place_updates">最新動態</string>
@@ -1124,7 +1100,6 @@
     <string name="google_usage_kind_search">搜尋和地點查詢</string>
     <string name="google_usage_kind_nearby">地圖周邊的地點</string>
     <string name="google_usage_kind_details">地點詳細資料</string>
-    <string name="google_usage_kind_photos">相片</string>
     <string name="google_usage_kind_reviews">評論</string>
     <string name="google_usage_kind_images">圖片</string>
     <string name="google_usage_kind_directions">路線和路況</string>
@@ -1290,7 +1265,6 @@
     <string name="settings_other_locations_auto">自動尋找其他分店</string>
     <string name="settings_other_locations_auto_hint">當名稱搜尋只找到一個地點時，也會向 Google 查詢它的其他分店。每次這類搜尋都會多向 Google 發出幾次請求。關閉時，改由「顯示其他分店」按鈕在你點按時查詢。</string>
     <string name="mapscreen_view_map">查看地圖</string>
-    <string name="whatsnew_show_after_updates">更新後顯示新功能</string>
     <string name="replay_play">播放</string>
     <string name="replay_pause">暫停</string>
     <string name="transit_min_late">晚 %1$d 分鐘</string>

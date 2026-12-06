@@ -14,12 +14,6 @@ import java.io.IOException
  * that throws an IOException before answering, means plain OkHttp, so a Cronet failure degrades to
  * the old behavior instead of failing the request.
  */
-/** Request tag (2026-09-23): send this Google request with the WebView's Google session, not the
- *  app's. The app's session is new every launch and Google gives new sessions a limited view (5
- *  reviews, and popular times missing on busy places like a big-box store); the WebView's has aged.
- *  The Cronet transport honors it; without Cronet the request keeps the app's session. */
-object AgedSession
-
 object GoogleTransport {
     @Volatile var interceptor: Interceptor? = null
 
@@ -27,10 +21,9 @@ object GoogleTransport {
     fun carries(host: String): Boolean = GoogleUsage.isGoogle(host)
 
     /**
-     * Chrome's image-load headers on a Google image host (photos on googleusercontent.com, ggpht.com,
-     * gstatic.com), for the image loader's requests (2026-09-25). Coil used a default OkHttp client
-     * of its own: every place photo went out as `okhttp/4.12.0` with no browser headers at all, the
-     * most frequent Google request a place sheet makes. Installed ahead of [hook], so the request
+     * Chrome's image-load headers on a Google image host (googleusercontent.com, ggpht.com,
+     * gstatic.com), for the image loader's requests (2026-09-25): in the kosher build that is only
+     * custom-map pin icons; place photos are gone. Installed ahead of [hook], so the request
      * carries the headers before the transport sends it.
      */
     val imageHeaders = Interceptor { chain ->

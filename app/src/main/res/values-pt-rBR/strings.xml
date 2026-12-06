@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Sombreia as ruas conforme o trânsito ao explorar. A navegação já colore a sua rota pelo trânsito.</string>
     <string name="settings_transit_layer">Destacar linhas de transporte</string>
     <string name="settings_transit_layer_hint">Desenha as linhas de trem e metrô no mapa.</string>
-    <string name="settings_read_all_reviews">Botão “Ler todas as avaliações”</string>
-    <string name="settings_read_all_reviews_hint">Adiciona um botão que abre no app a página completa de avaliações do Google, com todas as avaliações. Desativado = apenas a lista do Vela.</string>
     <string name="settings_buildings_3d">Edifícios em 3D</string>
     <string name="settings_buildings_3d_hint">Edifícios em relevo com zoom próximo quando o mapa está inclinado. Desativar pode deixar o arrastar mais suave em celulares antigos.</string>
     <string name="settings_show_reviews">Mostrar avaliações</string>
     <string name="settings_show_reviews_hint">Desativado = as páginas de locais não mostram avaliações e o Vela nunca as baixa.</string>
-    <string name="settings_load_photos">Carregar fotos</string>
-    <string name="settings_load_photos_hint">Desativado = as páginas de locais não mostram fotos e nada é baixado. Economiza dados.</string>
     <string name="settings_hide_adult">Ocultar categorias adultas</string>
     <string name="settings_hide_adult_hint">Ativado = oculta bares, casas noturnas, cassinos, lojas de bebidas e outros locais adultos / noturnos da pesquisa e do mapa.</string>
     <string name="settings_hide_external_links">Ocultar site e links externos</string>
@@ -176,8 +172,6 @@
     <string name="settings_voice_row_downloaded">Baixada · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Usar</string>
     <string name="settings_voice_row_remove">Remover %1$s</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Todas</string>
     <string name="place_saved">Salvo</string>
     <string name="place_save">Salvar</string>
     <string name="place_more_options">Mais opções</string>
@@ -219,7 +213,6 @@
     <string name="place_also_at_location">Também neste local</string>
     <string name="place_open">Aberto</string>
     <string name="place_people_also_search">As pessoas também pesquisam</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Alterar ponto de partida</string>
     <string name="place_move_stop_up">Mover parada para cima</string>
     <string name="place_move_stop_down">Mover parada para baixo</string>
@@ -262,7 +255,6 @@
     <string name="place_hide_steps">Ocultar etapas</string>
     <string name="place_show_steps">Mostrar etapas</string>
     <string name="place_walk">A pé</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Pesquisar avaliações</string>
     <string name="place_sort_reviews">Ordenar avaliações</string>
     <plurals name="place_review_count">
@@ -270,7 +262,6 @@
         <item quantity="one">%1$d avaliação</item>
         <item quantity="other">%1$d avaliações</item>
     </plurals>
-    <string name="place_more_photos">Mais fotos</string>
     <string name="place_more_reviews">Mais avaliações</string>
     <string name="place_reviews_limited">O Google está mostrando uma lista mais curta de avaliações neste momento.</string>
     <string name="place_reviews_so_far">Avaliações · %1$d até agora</string>
@@ -841,8 +832,6 @@
     <string name="nav_stops_remove_action">Remover</string>
     <string name="nav_stop_offer_remove">Remover parada</string>
     <string name="settings_google_session">Sessão do Google</string>
-    <string name="settings_block_google_telemetry">Bloquear a telemetria das páginas do Google</string>
-    <string name="settings_block_google_telemetry_hint">As páginas do Google reportam sobre si mesmas: pings de registro e solicitações em segundo plano da barra da conta. Nada do que o Vela mostra precisa deles. São enviados por padrão porque, para o Google, um navegador que nunca os envia parece menos com uma pessoa, e isso conta para decidir se a sua sessão recebe a visão limitada. Ative isto para respondê-los no próprio celular.</string>
     <string name="settings_google_session_limited">Neste momento o Google está dando a este celular uma visão limitada: menos fotos por página, sem horários de pico em alguns locais, e Mais avaliações não carrega nada. Normalmente passa sozinho depois de algum tempo. Uma sessão nova também começa limitada, por isso iniciar uma raramente ajuda.</string>
     <string name="place_limited_view">O Google está mostrando uma visão limitada neste momento, por isso podem faltar aqui os horários de pico e mais avaliações.</string>
     <string name="settings_google_session_hint">O Google reconhece este celular por um cookie, por isso o que o Vela pesquisa enquanto ele durar pode ser ligado entre si, sem nenhum nome nem conta. Iniciar uma nova sessão limita isso. Uma sessão nova recebe do Google uma visão mais curta durante algum tempo (menos avaliações, sem horários de pico em alguns locais).</string>
@@ -889,7 +878,6 @@
     <string name="trip_name_prompt_save">Salvar nome</string>
     <string name="trip_name_prompt_skip">Agora não</string>
     <string name="donate_no_browser">Não há nenhum navegador instalado para abrir a página de doações</string>
-    <string name="place_tab_menu">Cardápio</string>
     <string name="place_sort_relevant">Mais relevantes</string>
     <string name="place_sort_newest">Mais recentes</string>
     <string name="place_sort_highest">Melhor avaliação</string>
@@ -909,11 +897,6 @@
     <string name="mapscreen_menu_rename">Renomear</string>
     <string name="saved_rename_title">Renomear o local salvo</string>
     <string name="saved_rename_action">Renomear</string>
-    <string name="whatsnew_title">Novidades da versão %1$s</string>
-    <string name="whatsnew_got_it">Entendi</string>
-    <string name="whatsnew_full_notes">Notas completas</string>
-    <string name="settings_whatsnew">Novidades desta versão</string>
-    <string name="settings_whatsnew_hint">As notas de lançamento da versão que você tem instalada. Aparecem também uma vez após cada atualização.</string>
     <string name="mapvm_export_trips_subject">Viagens do Vela: %1$d trajetos (%2$d pontos)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Viagem do Vela: %1$d pontos, pontas cortadas</string>
     <string name="mapvm_area_uses_pack">Os locais e os endereços desta área vêm com o download de %1$s</string>
@@ -1025,15 +1008,8 @@
     <string name="place_traffic_not_loaded">Tempos sem trânsito ao vivo.</string>
     <string name="place_show_traffic">Mostrar trânsito</string>
     <string name="place_tab_overview">Visão geral</string>
-    <string name="place_all_reviews_short">Todas as avaliações</string>
-    <string name="place_tab_photos">Fotos</string>
-    <string name="place_photos_all">Todas</string>
-    <string name="settings_photos_on_tap">Carregar fotos só quando eu tocar</string>
-    <string name="settings_photos_on_tap_hint">O local mostra um botão Mostrar fotos em vez de carregá-las. Economiza uma solicitação ao Google por local.</string>
     <string name="settings_details_retry">Esperar pelos horários de pico</string>
     <string name="settings_details_retry_hint">O Google costuma omitir os horários de pico na primeira resposta, então o Vela pergunta de novo até duas vezes. Desativado = uma solicitação por local, e os horários de pico podem faltar.</string>
-    <string name="place_show_photos">Mostrar fotos</string>
-    <string name="place_no_photos">Ainda não há fotos</string>
     <string name="place_all_n_reviews_open">Todas as %1$d avaliações</string>
     <!-- format -->
     <string name="place_updates">Novidades</string>
@@ -1069,7 +1045,6 @@
     <string name="google_usage_kind_search">Pesquisa e consulta de locais</string>
     <string name="google_usage_kind_nearby">Locais ao redor do mapa</string>
     <string name="google_usage_kind_details">Detalhes de locais</string>
-    <string name="google_usage_kind_photos">Fotos</string>
     <string name="google_usage_kind_reviews">Avaliações</string>
     <string name="google_usage_kind_images">Imagens</string>
     <string name="google_usage_kind_directions">Direções e trânsito</string>
@@ -1241,7 +1216,6 @@
     <string name="settings_other_locations_auto">Encontrar outras unidades automaticamente</string>
     <string name="settings_other_locations_auto_hint">Quando uma pesquisa por nome chega a um único local, pergunta também ao Google pelas outras unidades. São algumas solicitações a mais ao Google a cada pesquisa desse tipo. Desativado, um botão \"Mostrar outras unidades\" faz isso quando você toca nele.</string>
     <string name="mapscreen_view_map">Ver mapa</string>
-    <string name="whatsnew_show_after_updates">Mostrar novidades após as atualizações</string>
     <string name="replay_play">Reproduzir</string>
     <string name="replay_pause">Pausar</string>
     <string name="transit_min_late">%1$d min de atraso</string>

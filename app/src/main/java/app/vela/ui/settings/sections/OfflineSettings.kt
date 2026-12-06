@@ -137,7 +137,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         }
         app.vela.ui.RegionUpdates.lastResult.value?.let { Hint(it) }
         }
-        // Viewed places kept on the phone for offline opens (details, reviews, photos).
+        // Viewed places kept on the phone for offline opens (details, reviews).
         SettingsGroup(title = stringResource(R.string.settings_offline_cached_places)) {
         ToggleRow(
             label = stringResource(R.string.settings_offline_cached_places),

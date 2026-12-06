@@ -56,18 +56,8 @@ data class Place(
     /** A custom map marker's own icon image (issue #669), drawn in place of Vela's pin. */
     val pinIconUrl: String? = null,
     val mapLayer: String? = null,
-    val photoUrls: List<String> = emptyList(),
-    // "Posted" label per gallery photo ("May 2026"), index-aligned with [photoUrls].
-    // Empty for the search-response preview; the WebView gallery fills it in (the dates
-    // live in the gallery RPC, not the search response). Read by the full-screen viewer.
-    val photoDates: List<String?> = emptyList(),
-    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known
-     *  (scraped in passing from the place page during the photo walk). */
+    /** Rating distribution as [5-star, 4-star, 3-star, 2-star, 1-star] counts, when known. */
     val ratingHistogram: List<Int>? = null,
-    // Gallery category per photo ("Menu" / "Food & drink" / "Vibe" / "By owner" / null = All),
-    // index-aligned with [photoUrls]. Filled by the WebView gallery scrape; drives the gallery's
-    // category filter chips.
-    val photoCategories: List<String?> = emptyList(),
     val featuredReview: String? = null, // Google's single highlighted review snippet
     // Google's OWN Street View pick for this place, straight from the search response's thumbnail
     // URL (`streetviewpixels-pa…/thumbnail?panoid=…&yaw=…`): the exact pano AND camera yaw the
@@ -99,19 +89,12 @@ data class SimilarPlace(
     val featureId: String? = null,
 )
 
-/** One gallery photo: its FIFE image [url], a human "posted" label ("May 2026") when known,
- *  and the gallery-tab [category] it was scraped under ("Menu" / "Food & drink" / "Vibe" /
- *  "By owner"; null = uncategorized/All). The contributor's *name* isn't in the keyless
- *  gallery (only a date + source), so there's no author field here. */
-@Serializable
-data class Photo(val url: String, val postedText: String? = null, val category: String? = null)
-
 /** Google's "popular times": a typical-busyness histogram per day of the week. */
 @Serializable
 data class PopularTimes(val days: List<DayBusyness>)
 
-/** The rich fields the keyless/list search trims out, fetched lazily through the
- *  hidden WebView (see app `WebPopularTimesFetcher`): popular times plus the
+/** The rich fields the keyless/list search trims out, fetched lazily by the
+ *  place-details request: popular times plus the
  *  editorial one-liner and the owner's "From the owner" blurb. */
 @Serializable
 data class PlaceDetails(
@@ -151,14 +134,13 @@ data class PlaceDetails(
         category == null && !temporarilyClosed
 }
 
-/** One business post: its text, when it was posted, an optional link and photo. */
+/** One business post: its text, when it was posted and an optional link. */
 @Serializable
 data class PlaceUpdate(
     val text: String,
     val postedEpochSec: Long? = null,
     val url: String? = null,
     val linkLabel: String? = null,
-    val imageUrl: String? = null,
 )
 
 /** One in-store department's schedule: [hours] shaped like [Place.hours] (7 day strings
@@ -200,16 +182,13 @@ data class HourBusyness(val hour: Int, val occupancy: Int)
 @Serializable
 data class AboutSection(val title: String, val items: List<String>)
 
-/** A single user review. [rating] is 1..5; [text] is null for rating-only reviews;
- *  [photos] are user-attached photo URLs (thumbnail-sized), empty when none. */
+/** A single user review. [rating] is 1..5; [text] is null for rating-only reviews. */
 @Serializable
 data class Review(
     val author: String,
-    val authorPhoto: String?,
     val rating: Int,
     val relativeTime: String?,
     val text: String?,
-    val photos: List<String> = emptyList(),
 )
 
 data class SearchResult(

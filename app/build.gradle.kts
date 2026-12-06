@@ -173,7 +173,7 @@ android {
     }
 
     // One APK per chip type (2026-09-23, `-PabiSplits`, turned on in CI by the ABI_SPLITS repo
-    // variable). Each output adds its chip's digit to the versionCode (ApkChoice.TAGS order:
+    // variable). Each output adds its chip's digit to the versionCode (order:
     // armv7 1, arm64 2, x86 3, x86_64 4; the all-in-one APK keeps 0), so the F-Droid repo sees
     // distinct codes and moving from the all-in-one APK to a chip APK of the same build is an
     // upgrade. Without the flag the build is the single all-in-one APK, as before.
@@ -255,9 +255,8 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.webkit)
     // Cronet, Chromium's own network stack, for Google-host requests (app/net/CronetTransport,
-    // calibration `useCronet`) and the WebView proxy (`webProxy`). Chromium's OWN prebuilt Release
+    // calibration `useCronet`). Chromium's OWN prebuilt Release
     // build for the Chrome for Android version in gradle.properties `vela.cronetVersion`, packed into
     // one AAR by scripts/build-cronet-aar.sh (gitignored; CI fetches it from the `cronet-runtime`
     // infra release). Chromium license (BSD) plus third-party licenses, LICENSE inside the AAR.

@@ -56,14 +56,10 @@
     <string name="settings_live_traffic_hint">Färbt Straßen beim Stöbern nach Verkehrslage. Die Navigation färbt deine Route ohnehin nach Verkehr.</string>
     <string name="settings_transit_layer">Nahverkehrslinien hervorheben</string>
     <string name="settings_transit_layer_hint">Zeichnet Zug- und U-Bahn-Linien auf der Karte ein, wobei jede Linie eine eigene Farbe erhält, sofern in den offenen Verkehrsdaten eine solche angegeben ist.</string>
-    <string name="settings_read_all_reviews">Schaltfläche „Alle Rezensionen lesen“</string>
-    <string name="settings_read_all_reviews_hint">Fügt einen Button hinzu, der Googles vollständige Bewertungsseite in der App öffnet, mit allen Bewertungen. Aus = nur Velas eigene Liste.</string>
     <string name="settings_buildings_3d">3D-Gebäude</string>
     <string name="settings_buildings_3d_hint">Erhöhte Gebäude bei starkem Zoom, wenn die Karte geneigt ist. Ausschalten kann das Schwenken auf älteren Geräten flüssiger machen.</string>
     <string name="settings_show_reviews">Bewertungen anzeigen</string>
     <string name="settings_show_reviews_hint">Aus = Orte zeigen keine Bewertungen, und Vela ruft sie auch nie ab.</string>
-    <string name="settings_load_photos">Fotos laden</string>
-    <string name="settings_load_photos_hint">Aus = Orte zeigen keine Fotos, und es wird nichts dafür heruntergeladen. Spart Datenvolumen.</string>
     <string name="settings_hide_adult">Erwachsenen-Kategorien ausblenden</string>
     <string name="settings_hide_adult_hint">An = Bars, Clubs, Casinos, Spirituosengeschäfte und andere Erwachsenen- / Nachtleben-Orte werden aus Suche und Karte ausgeblendet.</string>
     <string name="settings_hide_external_links">Website &amp; externe Links ausblenden</string>
@@ -155,8 +151,6 @@
     <string name="settings_voice_row_downloaded">Heruntergeladen · %1$s · %2$s · %3$s MB</string>
     <string name="settings_voice_row_use">Verwenden</string>
     <string name="settings_voice_row_remove">%1$s entfernen</string>
-    <string name="place_photo_number">Foto %1$d</string>
-    <string name="place_photo_category_all">Alle</string>
     <string name="place_saved">Gespeichert</string>
     <string name="place_save">Speichern</string>
     <string name="place_more_options">Weitere Optionen</string>
@@ -188,7 +182,6 @@
     <string name="place_also_at_location">Ebenfalls an diesem Ort</string>
     <string name="place_open">Geöffnet</string>
     <string name="place_people_also_search">Nutzer suchen auch nach</string>
-    <string name="place_photo_caption">Foto · %1$s</string>
     <string name="place_change_start">Startpunkt ändern</string>
     <string name="place_move_stop_up">Halt nach oben verschieben</string>
     <string name="place_move_stop_down">Halt nach unten verschieben</string>
@@ -231,7 +224,6 @@
     <string name="place_hide_steps">Wegbeschreibung ausblenden</string>
     <string name="place_show_steps">Wegbeschreibung anzeigen</string>
     <string name="place_walk">Zu Fuß</string>
-    <string name="place_gallery_counter">%1$d / %2$d</string>
     <string name="place_search_reviews">Rezensionen durchsuchen</string>
     <string name="place_sort_reviews">Rezensionen sortieren</string>
     <plurals name="place_review_count">
@@ -787,7 +779,6 @@
     <string name="trip_name_prompt_save">Namen speichern</string>
     <string name="trip_name_prompt_skip">Jetzt nicht</string>
     <string name="donate_no_browser">Kein Browser installiert, um die Spendenseite zu öffnen</string>
-    <string name="place_tab_menu">Speisekarte</string>
     <string name="place_sort_relevant">Relevanteste</string>
     <string name="place_sort_newest">Neueste</string>
     <string name="place_sort_highest">Beste Bewertung</string>
@@ -807,11 +798,6 @@
     <string name="mapscreen_menu_rename">Umbenennen</string>
     <string name="saved_rename_title">Gespeicherten Ort umbenennen</string>
     <string name="saved_rename_action">Umbenennen</string>
-    <string name="whatsnew_title">Was ist neu in %1$s</string>
-    <string name="whatsnew_got_it">Verstanden</string>
-    <string name="whatsnew_full_notes">Vollständige Notizen</string>
-    <string name="settings_whatsnew">Was ist neu in dieser Version</string>
-    <string name="settings_whatsnew_hint">Die Versionshinweise zu dem Build, den Sie nutzen.</string>
     <string name="mapvm_export_trips_subject">Vela-Fahrten: %1$d Fahrten (%2$d Punkte)</string>
     <string name="mapvm_export_trip_scrubbed_subject">Vela-Fahrt: %1$d Punkte, Enden gekürzt</string>
     <string name="mapvm_area_uses_pack">Orte und Adressen für diesen Bereich sind im Download %1$s enthalten</string>
@@ -935,8 +921,6 @@
     <string name="nav_stops_remove_action">Entfernen</string>
     <string name="nav_stop_offer_remove">Stopp entfernen</string>
     <string name="settings_google_session">Google-Sitzung</string>
-    <string name="settings_block_google_telemetry">Googles Seiten-Telemetrie blockieren</string>
-    <string name="settings_block_google_telemetry_hint">Googles Seiten melden Daten über sich selbst: Protokoll-Pings und Hintergrundaufrufe der Kontoleiste. Nichts, was Vela anzeigt, braucht sie. Standardmäßig werden sie gesendet, weil ein Browser, der sie nie sendet, für Google weniger nach einem Menschen aussieht, und das entscheidet mit darüber, ob Ihre Sitzung die eingeschränkte Ansicht bekommt. Schalten Sie dies ein, um sie stattdessen auf dem Telefon zu beantworten.</string>
     <string name="settings_google_session_limited">Google zeigt diesem Telefon gerade eine eingeschränkte Ansicht: weniger Fotos pro Seite, bei manchen Orten keine Stoßzeiten, und „Weitere Rezensionen“ lädt nichts. Das legt sich meist nach einer Weile von selbst. Auch eine brandneue Sitzung startet eingeschränkt, eine neue zu starten hilft also selten.</string>
     <string name="place_limited_view">Google zeigt gerade eine eingeschränkte Ansicht, daher können Stoßzeiten und weitere Rezensionen hier fehlen.</string>
     <string name="settings_google_session_hint">Google erkennt dieses Telefon an einem Cookie wieder, sodass alles, was Vela in dieser Zeit nachschlägt, verknüpft werden kann, ohne Namen oder Konto. Eine neue Sitzung begrenzt das. Eine neue Sitzung bekommt von Google eine Weile eine kürzere Ansicht (weniger Rezensionen, bei manchen Orten fehlen Stoßzeiten).</string>
@@ -965,7 +949,6 @@
     <string name="place_origin_checking">Quelle: %1$s · Abgleich mit Google</string>
     <string name="place_origin_unlinked">Quelle: %1$s · bei Google nicht gefunden</string>
     <string name="place_origin_plain">Quelle: %1$s</string>
-    <string name="place_more_photos">Weitere Fotos</string>
     <string name="place_more_reviews">Weitere Rezensionen</string>
     <string name="place_reviews_limited">Google zeigt gerade eine kürzere Liste von Rezensionen.</string>
     <string name="nav_pause">Fahrt pausieren</string>
@@ -1024,15 +1007,8 @@
     <string name="place_traffic_not_loaded">Zeiten ohne Live-Verkehr.</string>
     <string name="place_show_traffic">Verkehr anzeigen</string>
     <string name="place_tab_overview">Überblick</string>
-    <string name="place_all_reviews_short">Alle Rezensionen</string>
-    <string name="place_tab_photos">Fotos</string>
-    <string name="place_photos_all">Alle</string>
-    <string name="settings_photos_on_tap">Fotos nur auf Tippen laden</string>
-    <string name="settings_photos_on_tap_hint">Ein Ort zeigt eine Schaltfläche Fotos anzeigen, statt die Fotos zu laden. Spart eine Google-Anfrage pro Ort.</string>
     <string name="settings_details_retry">Auf Stoßzeiten warten</string>
     <string name="settings_details_retry_hint">Google lässt die Stoßzeiten in der ersten Antwort oft weg, daher fragt Vela bis zu zweimal nach. Aus = eine Anfrage pro Ort, und die Stoßzeiten können fehlen.</string>
-    <string name="place_show_photos">Fotos anzeigen</string>
-    <string name="place_no_photos">Noch keine Fotos</string>
     <string name="place_all_n_reviews_open">Alle %1$d Rezensionen</string>
     <!-- format -->
     <string name="place_updates">Neuigkeiten</string>
@@ -1068,7 +1044,6 @@
     <string name="google_usage_kind_search">Suche und Ortsabfragen</string>
     <string name="google_usage_kind_nearby">Orte im Kartenausschnitt</string>
     <string name="google_usage_kind_details">Ortsdetails</string>
-    <string name="google_usage_kind_photos">Fotos</string>
     <string name="google_usage_kind_reviews">Bewertungen</string>
     <string name="google_usage_kind_images">Bilder</string>
     <string name="google_usage_kind_directions">Routen und Verkehr</string>
@@ -1240,7 +1215,6 @@
     <string name="settings_other_locations_auto">Weitere Standorte automatisch finden</string>
     <string name="settings_other_locations_auto_hint">Wenn eine Namenssuche bei einem einzelnen Ort landet, wird Google auch nach dessen weiteren Standorten gefragt. Das sind bei jeder solchen Suche ein paar zusätzliche Anfragen an Google. Wenn aus, erledigt das die Schaltfläche „Weitere Standorte anzeigen“, sobald Sie darauf tippen.</string>
     <string name="mapscreen_view_map">Karte ansehen</string>
-    <string name="whatsnew_show_after_updates">Nach Updates anzeigen, was neu ist</string>
     <string name="replay_play">Abspielen</string>
     <string name="replay_pause">Pause</string>
     <string name="transit_min_late">%1$d Min. verspätet</string>

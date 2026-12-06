@@ -24,8 +24,9 @@ with no network.
 The addresses are compiled into `core/src/main/java/app/vela/core/config/VelaLinks.kt` and point at
 the upstream project: the downloadable regions and data packs and the signed
 `calibration.json` (which can change the Google request recipes and these addresses without an app
-update) all come from `github.com/PimpinPumpkin/Vela` and `velamaps.org`. The in-app donate
-button (`Onboarding.DONATE_URL`, used in the About settings) opens upstream's page.
+update) all come from `github.com/PimpinPumpkin/Vela` and `velamaps.org`. The About screen has no
+buttons that open a browser; the one-time donate prompt (`Onboarding.DONATE_URL`) still opens
+upstream's page.
 
 ## What reaches Google, by default
 

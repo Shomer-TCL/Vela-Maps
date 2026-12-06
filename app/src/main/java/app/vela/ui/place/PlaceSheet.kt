@@ -77,7 +77,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -236,7 +235,6 @@ import app.vela.core.model.TransitMode
 import app.vela.core.model.TransitStep
 import app.vela.core.model.TransitStopTime
 import app.vela.core.model.TravelMode
-import coil.compose.AsyncImage
 import app.vela.ui.RatingStars
 import app.vela.ui.SheetPalette
 import app.vela.ui.formatDistance
@@ -276,14 +274,6 @@ fun PlaceSheet(
     /** Reviews wait for a tap ([app.vela.ui.ReviewsOnTap]). Null = load as usual. */
     onShowReviews: (() -> Unit)? = null,
     reviewsMoreLoading: Boolean = false,
-    photosLoading: Boolean = false,
-    /** The strip holds the first batch only: end it with a "More photos" tile. */
-    morePhotos: Boolean = false,
-    onMorePhotos: () -> Unit = {},
-    /** Walk the gallery for its categories (Menu and the rest). Null hides the chip. */
-    onPhotoCategories: (() -> Unit)? = null,
-    /** Photos wait for a tap ([app.vela.ui.PhotosOnTap]). Null = load as usual. */
-    onShowPhotos: (() -> Unit)? = null,
     detailsLoading: Boolean = false,
     placesHere: List<Place> = emptyList(),
     /** The tapped label is still being looked up on Google: skeletons stand in for the details,
@@ -295,7 +285,7 @@ fun PlaceSheet(
      *  at the tapped placeholder's id when the tap resolves to a listing with another id, so the
      *  resolve updates the open sheet instead of re-mounting it (the "flash", user 2026-09-22). */
     sheetKey: String = place.id,
-    /** Open the sheet on this tab (e.g. "Menu" from the results row button). Null = Overview. */
+    /** Open the sheet on this tab. Null = Overview. */
     initialTab: String? = null,
     stopDepartures: app.vela.core.model.StopDepartures? = null,
     stopDeparturesLoading: Boolean = false,
@@ -356,10 +346,6 @@ fun PlaceSheet(
     // Rename a saved place from its own sheet (discussion #681): a dropped pin saved as a street
     // name or coordinates gets a name of yours without a trip to the search page's pinned row.
     var showSavedRename by remember(sheetKey) { mutableStateOf(false) }
-    // A tapped photo opens the full-screen gallery; resets when the sheet switches place.
-    var galleryStart by remember(sheetKey) { mutableStateOf<Int?>(null) }
-    // Gallery category filter (null = All); resets per place. Chips appear only when Google tagged photos.
-    var photoCat by remember(sheetKey) { mutableStateOf<String?>(null) }
 
     // Three detents, Google-style: EXPANDED (reviews) ↔ PEEK (default, ~half) ↔ MINIMIZED (a small
     // card). A gentle swipe down steps one detent (expanded→peek→minimized); from minimized another
@@ -443,7 +429,7 @@ fun PlaceSheet(
     }
     // NOTE: heightAnim.value is deliberately NOT read here in composition - the height is applied
     // in the layout modifier on the Card below, so an animation frame only re-LAYOUTS the sheet
-    // instead of recomposing the whole thing (photos, reviews, hours) 60x a second. Reading it in
+    // instead of recomposing the whole thing (reviews, hours) 60x a second. Reading it in
     // composition was the dropped-frames report on the tap-to-expand animation (user 2026-07-10).
     val density = LocalDensity.current
     val settleScope = rememberCoroutineScope()
@@ -739,90 +725,6 @@ fun PlaceSheet(
                     .clickable(enabled = minimizedState.value && !singleDetent) { minimizedState.value = false }
                     .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
-            // Photo hero at the top (Google-style); tap one to open the full gallery.
-            // Hidden entirely when "Load photos" is off (the fetch is skipped too, but the
-            // search response can seed a preview photo — don't show it either).
-            app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
-            // Most transit stops have NO photos, so the pulsing placeholder tiles read as a perpetual
-            // loading animation for nothing (user 2026-07-13) - suppress the shimmer for transit places
-            // entirely; if the fetch does land photos, the row simply appears with them.
-            val transitNoShimmer = stopDepartures != null || stopDeparturesLoading ||
-                place.category?.lowercase()?.let { c ->
-                    listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
-                } == true
-            // RESERVE the strip's slot from the FIRST frame for a place that is going to have
-            // photos. The gallery scrape only raises photosLoading once the details land (a place
-            // tapped on the map arrives with no rating, so it does not read as photo-worthy yet),
-            // so the strip used to appear a second or two in and shove the action pills ~122dp
-            // down the screen - right as the user was reaching for Directions (user 2026-09-18).
-            // A named business will almost always have a gallery, so a CATEGORY is the signal: an
-            // address or a dropped pin has none, and reserving there would hold a placeholder for
-            // nothing. Deliberately NOT keyed on the feature id - a place tapped on Vela's own
-            // places layer carries no Google id until the details land, which is exactly the case
-            // the slot is for.
-            val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
-            if (onShowPhotos != null) {
-                FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
-                    Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.place_show_photos))
-                }
-            } else if (app.vela.ui.LoadPhotos.on.value &&
-                (place.photoUrls.isNotEmpty() || ((photosLoading || photosExpected) && !transitNoShimmer))
-            ) {
-                // (The All/Menu category chips that used to sit here are gone — the Menu TAB is
-                // the menu surface now, and the other categories read as noise; user 2026-07-10.)
-                val shown = remember(place.photoUrls) { place.photoUrls.indices.toList() }
-                LazyRow(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(shown, key = { it }) { i ->
-                        AsyncImage(
-                            model = place.photoUrls[i],
-                            contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(width = 152.dp, height = 110.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(dim.copy(alpha = 0.2f))
-                                .dpadHighlight(RoundedCornerShape(12.dp))
-                                .clickable { galleryStart = i },
-                        )
-                    }
-                    // First batch only (a place tap stops the gallery walk at a handful): the rest is
-                    // one tap away, and costs Google contact only when someone wants it.
-                    if (morePhotos && !photosLoading && place.photoUrls.isNotEmpty()) {
-                        item(key = "more") {
-                            Box(
-                                Modifier
-                                    .size(width = 110.dp, height = 110.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(dim.copy(alpha = 0.12f))
-                                    .dpadHighlight(RoundedCornerShape(12.dp))
-                                    .clickable(onClick = onMorePhotos),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Sym.PhotoLibrary, contentDescription = null, tint = dim)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(stringResource(R.string.place_more_photos), style = MaterialTheme.typography.labelLarge, color = ink)
-                                }
-                            }
-                        }
-                    }
-                    // The full gallery scrapes in the background a beat after the sheet opens —
-                    // pulse placeholder tiles so it reads as "more photos loading", not "done".
-                    if ((photosLoading || photosExpected) && !transitNoShimmer) {
-                        item { PhotoShimmerTile(dim) }
-                        if (place.photoUrls.isEmpty()) {
-                            item { PhotoShimmerTile(dim) }
-                            item { PhotoShimmerTile(dim) }
-                        }
-                    }
-                }
-            }
-            }
             // spacedBy keeps the circled header buttons from touching now that they carry
             // visible backgrounds (Google's circles have the same small gaps).
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1160,8 +1062,6 @@ fun PlaceSheet(
                 onMoreReviews = onMoreReviews, reviewsMoreLoading = reviewsMoreLoading, onShowReviews = onShowReviews,
                 resolving = resolving, selectedKey = placeTab, onSelect = { placeTab = it },
                 onTabs = { tabKeys = it }, onTabRowY = { tabRowY = it },
-                photosLoading = photosLoading, morePhotos = morePhotos, onMorePhotos = onMorePhotos, onPhotoCategories = onPhotoCategories,
-                photosHeld = onShowPhotos != null,
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
@@ -1365,7 +1265,7 @@ fun PlaceSheet(
             }
 
             // Popular times sit BELOW the action buttons (Google's order). Lazily
-            // filled by the WebView detail fetch, so it pops in a beat after open.
+            // filled by the details fetch, so it pops in a beat after open.
             place.popularTimes?.let {
                 Spacer(Modifier.height(10.dp)) // clear air between the rows above and the chart
                 PopularTimesSection(it, ink, dim)
@@ -1407,7 +1307,7 @@ fun PlaceSheet(
                 exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
             ) {
                 PlaceTabRow(
-                    tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, menuTabNameOf(place), ink,
+                    tabKeys, tabKeys.indexOf(placeTab).takeIf { it >= 0 } ?: 0, ink,
                     onSelect = { k ->
                         placeTab = k
                         val delta = tabRowY - bodyY
@@ -1418,10 +1318,6 @@ fun PlaceSheet(
             }
             }
         }
-    }
-
-    galleryStart?.let { start ->
-        PhotoGallery(place.photoUrls, place.photoDates.map { d -> d?.let { context.getString(R.string.place_photo_caption, it) } }, start) { galleryStart = null }
     }
 
     if (showListChooser) {
@@ -2420,7 +2316,7 @@ internal fun trafficEtaColor(r: Route): Color? = r.trafficRatio?.let {
 
 /** The transit results board — Google's first transit view: a list of departure
  *  options, each a time window + total duration + the colored line pills you
- *  ride. Fed by the keyless WebView fetch ([app.vela.web.WebDirectionsFetcher]). */
+ *  ride. Fed by the Transitous planner. */
 @Composable
 private fun TransitBoard(
     trips: List<TransitItinerary>,
@@ -3274,7 +3170,6 @@ private fun SheetSkeleton(
     gap: androidx.compose.ui.unit.Dp = 10.dp,
     top: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
-    // Same pulse as the photo tiles, so the whole sheet breathes in step while it loads.
     val transition = rememberInfiniteTransition(label = "sheetSkeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.12f,
@@ -3294,253 +3189,6 @@ private fun SheetSkeleton(
         }
     }
 }
-
-/** A photo-tile-sized placeholder that gently pulses while the full gallery scrapes in —
- *  signals "more photos loading" at the end of the strip (or fills it when there's no preview yet). */
-@Composable
-private fun PhotoShimmerTile(base: Color) {
-    val transition = rememberInfiniteTransition(label = "photoShimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.32f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "photoShimmerAlpha",
-    )
-    Box(
-        Modifier
-            .size(width = 152.dp, height = 110.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(base.copy(alpha = alpha)),
-    )
-}
-
-/** Full-screen, swipeable photo viewer (tap a photo in the strip to open). */
-// ---- Activity-window full-screen overlays -------------------------------------------------------
-// A nested compose Dialog window can NOT reach the screen edges (window-dump-proven: it re-asserts
-// inset-fitted params) AND it re-captures stale display bounds on rotation (the "image floats,
-// background gone" report). The MAIN ACTIVITY window is already edge-to-edge, so these surfaces
-// render there instead — genuinely full-screen, and they re-lay-out on rotation for free. Deep call
-// sites push a request to a holder; [PlaceOverlays] (mounted at VelaRoot's root Box) renders it.
-
-object GalleryOverlay {
-    data class Req(val urls: List<String>, val dates: List<String?>, val start: Int, val onDismiss: () -> Unit)
-    var req by mutableStateOf<Req?>(null)
-        private set
-    fun show(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) { req = Req(urls, dates, start, onDismiss) }
-    fun dismiss() { val r = req; req = null; r?.onDismiss?.invoke() }
-    fun clear() { req = null } // caller unmounted its own state — no callback
-}
-
-object FullReviewsOverlay {
-    data class Req(val featureId: String, val place: Place, val onDismiss: () -> Unit)
-    var req by mutableStateOf<Req?>(null)
-        private set
-    fun show(featureId: String, place: Place, onDismiss: () -> Unit) { req = Req(featureId, place, onDismiss) }
-    fun dismiss() { val r = req; req = null; r?.onDismiss?.invoke() }
-    fun clear() { req = null }
-}
-
-/** Rendered LAST in VelaRoot's root Box, so it sits above the map + sheet in the activity's own
- *  edge-to-edge window. The gallery is drawn after the reviews page so a review-photo tap layers on top. */
-@Composable
-fun PlaceOverlays() {
-    FullReviewsOverlay.req?.let { r ->
-        val dark = isAppInDarkTheme()
-        FullScreenReviewsContent(r.featureId, r.place, if (dark) InkDark else InkLight, if (dark) DimDark else DimLight) { FullReviewsOverlay.dismiss() }
-    }
-    GalleryOverlay.req?.let { r ->
-        PhotoGalleryContent(r.urls, r.dates, r.start) { GalleryOverlay.dismiss() }
-    }
-}
-
-@Composable
-private fun PhotoGallery(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) {
-    // Shim → the activity-window overlay (see GalleryOverlay). The call site keeps its own open/close
-    // state; unmounting clears the overlay without re-firing onDismiss.
-    DisposableEffect(urls, start) {
-        GalleryOverlay.show(urls, dates, start, onDismiss)
-        onDispose { GalleryOverlay.clear() }
-    }
-}
-
-@Composable
-private fun PhotoGalleryContent(urls: List<String>, dates: List<String?>, start: Int, onDismiss: () -> Unit) {
-    if (urls.isEmpty()) return
-    BackHandler(onBack = onDismiss)
-    // The viewer is always black, so force LIGHT status/nav icons while it's up (the map theme
-    // may have set them dark); MainActivity's theme effect restores them when this leaves.
-    val galleryView = LocalView.current
-    DisposableEffect(Unit) {
-        val ctx = galleryView.context
-        val win = (ctx as? android.app.Activity)?.window
-        val prevLight = win?.let { androidx.core.view.WindowCompat.getInsetsController(it, galleryView).isAppearanceLightStatusBars }
-        win?.let { androidx.core.view.WindowCompat.getInsetsController(it, galleryView).isAppearanceLightStatusBars = false }
-        onDispose {
-            if (win != null && prevLight != null) {
-                androidx.core.view.WindowCompat.getInsetsController(win, galleryView).isAppearanceLightStatusBars = prevLight
-            }
-        }
-    }
-        val pager = rememberPagerState(initialPage = start.coerceIn(0, urls.lastIndex)) { urls.size }
-        // D-pad (docs/dpad.md): the viewer grabs focus so LEFT/RIGHT page through the
-        // photos with no touch; BACK already dismisses (Dialog).
-        val galleryFocus = remember { FocusRequester() }
-        val keyScope = rememberCoroutineScope()
-        LaunchedEffect(Unit) { runCatching { galleryFocus.requestFocus() } }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .focusRequester(galleryFocus)
-                .onKeyEvent { ev ->
-                    // Left/Right turn one photo per press (app.vela.dpad tab rules: first down only,
-                    // wrapping from the last photo to the first and back); repeats and ups are eaten.
-                    if (!isSideKey(ev)) return@onKeyEvent false
-                    val step = tabStep(ev)
-                    if (step != 0 && urls.size > 1) {
-                        val from = pager.currentPage
-                        val to = wrapTab(from, step, urls.size)
-                        keyScope.launch {
-                            if (kotlin.math.abs(to - from) == 1) pager.animateScrollToPage(to) else pager.scrollToPage(to)
-                        }
-                    }
-                    true
-                }
-                .focusable(),
-        ) {
-            // Google's diffuse backdrop: the current photo, blurred and dimmed, behind the pager
-            // (Android 12+; older devices keep plain black — Modifier.blur no-ops there and a
-            // sharp copy would read as a glitch, so it's gated).
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                AsyncImage(
-                    model = urls[pager.currentPage].atWidth(240),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(48.dp),
-                )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-            }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                // One gesture loop so pinch-zoom, pan-when-zoomed, swipe-down-to-
-                // dismiss, AND the pager's horizontal swipe between photos all work
-                // together: a pinch or a pan-while-zoomed consumes the pointers (so
-                // the pager stays put), a clearly-downward drag at 1× drives the
-                // dismiss, and a flat horizontal drag is left UNCONSUMED so the
-                // HorizontalPager pages. (Stacking two detectors stole both.)
-                var scale by remember { mutableStateOf(1f) }
-                var offset by remember { mutableStateOf(Offset.Zero) }
-                var dismissY by remember { mutableStateOf(0f) }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        // Double-tap zooms 2.5x at the tap point / back out (user 2026-07-11).
-                        // Coexists with the custom loop below: bare taps are never consumed
-                        // there, so this detector sees the full down-up-down-up.
-                        .pointerInput(Unit) {
-                            detectTapGestures(onDoubleTap = { pos ->
-                                if (scale > 1f) {
-                                    scale = 1f; offset = Offset.Zero
-                                } else {
-                                    scale = 2.5f
-                                    offset = (Offset(size.width / 2f, size.height / 2f) - pos) * (2.5f - 1f)
-                                }
-                            })
-                        }
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                var dx = 0f
-                                var dy = 0f
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val zoom = event.calculateZoom()
-                                    val pan = event.calculatePan()
-                                    dx += pan.x; dy += pan.y
-                                    when {
-                                        zoom != 1f || scale > 1f -> {
-                                            scale = (scale * zoom).coerceIn(1f, 5f)
-                                            offset = if (scale > 1f) offset + pan else Offset.Zero
-                                            dismissY = 0f
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        }
-                                        dy > 0f && dy > kotlin.math.abs(dx) -> {
-                                            dismissY = dy
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        }
-                                    }
-                                } while (event.changes.any { it.pressed })
-                                if (scale <= 1f) {
-                                    if (dismissY > 240f) onDismiss()
-                                    dismissY = 0f
-                                }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = urls[page].atWidth(1280),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(
-                                scaleX = scale,
-                                scaleY = scale,
-                                translationX = offset.x,
-                                translationY = offset.y + dismissY,
-                                alpha = (1f - dismissY / 1000f).coerceIn(0.4f, 1f),
-                            ),
-                    )
-                }
-            }
-            Box(Modifier.fillMaxSize()) {
-                // Gradient fade under the (visible) status bar, Google-style.
-                Box(
-                    Modifier.fillMaxWidth().height(140.dp).align(Alignment.TopCenter)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent)),
-                )
-                Text(
-                    stringResource(R.string.place_gallery_counter, pager.currentPage + 1, urls.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(4.dp),
-                ) {
-                    Icon(Sym.Close, contentDescription = stringResource(R.string.place_close), tint = Color.White)
-                }
-                // Per-photo caption ("Ele Campbell · a year ago" for reviews). On Android 15/16 a Dialog's
-                // window insets read ZERO and the bottom ~nav-bar strip is CLIPPED (undrawable) — proven on a
-                // Pixel 9 — so a normal bottom caption vanished. A FIXED bottom clearance keeps it in the
-                // drawable area regardless (harmlessly a touch higher on phones with no such clip).
-                dates.getOrNull(pager.currentPage)?.let { caption ->
-                    // Bottom-LEFT in every orientation (Google's stamp position). With the system
-                    // bars hidden the window owns the full screen, so a modest fixed clearance
-                    // works in both orientations (the old proportional clearance floated it).
-                    Text(
-                        caption,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart)
-                            .navigationBarsPadding()
-                            .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
-                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
-}
-
-// Google's gallery-tab name for the menu, per app language (the categories arrive localized via
-// hl=). Lowercase contains-match, so "Menu", "Menú", "Speisekarte & Getränke" all hit.
-private val MENU_TAB_WORDS = listOf("menu", "menú", "menù", "speisekarte", "cardápio", "menukaart", "меню", "meny")
-
-/** Whether the place has menu-tagged photos (drives the results' Menu button). */
-internal fun hasMenuPhotos(place: Place): Boolean =
-    place.photoCategories.any { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
 
 /** Canonical share URL for a place: the cid deep link when it has a feature id, else a query. */
 internal fun sharePlaceUrl(place: Place): String {
@@ -3577,55 +3225,6 @@ internal fun shareText(context: Context, text: String) {
 /** A result card's Share. */
 internal fun sharePlace(context: Context, place: Place) = shareText(context, sharePlaceText(place))
 
-/** The Menu tab: the menu-tagged gallery photos as a browsable 2-up grid (tap → full-screen).
- *  Only mounted when the place HAS menu photos, so no empty state is needed. Plain Column of
- *  chunked rows, not a lazy grid — the sheet body already scrolls, and menu sets are tens of
- *  photos at most. Each tile carries the photo's upload date as a corner stamp when the
- *  gallery scrape had one — a menu shot's age says whether the prices still hold
- *  (user 2026-07-11); the full-screen viewer shows the same date in its caption. */
-@Composable
-private fun MenuTab(place: Place, menuIndices: List<Int>, dim: Color, onOpen: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        menuIndices.chunked(2).forEach { rowIdx ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                rowIdx.forEach { i ->
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(150.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(dim.copy(alpha = 0.2f))
-                            .dpadHighlight(RoundedCornerShape(12.dp))
-                            .clickable { onOpen(i) },
-                    ) {
-                        AsyncImage(
-                            model = place.photoUrls.getOrNull(i),
-                            contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        place.photoDates.getOrNull(i)?.let { date ->
-                            Text(
-                                date,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(6.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-                }
-                if (rowIdx.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
 /** A header action: an 18dp icon in a fixed 36dp gray circle. A plain clickable Box, NOT an M3
  *  IconButton — the IconButton's minimum-touch-target machinery kept re-inflating the layout
  *  box past the visible circle, which is why the header circles overlapped through two rounds
@@ -3652,83 +3251,7 @@ internal fun HeaderCircleButton(
     }
 }
 
-/** Re-size a Google FIFE photo URL (…=w500-h350) to a target width for full view. */
-internal fun String.atWidth(w: Int): String = replace(Regex("=w\\d+(-h\\d+)?.*$"), "=w$w")
-
-/** Native search / sort / topic chips for the live reviews panel — Vela's own UI driving the
- *  panel's hidden Google controls (the originals are carved out once the chips arrive). Search
- *  is Google's server-side one (ALL reviews, not just those loaded); chips are Google's
- *  auto-parsed review topics; sort mirrors Google's four orders. */
-@Composable
-private fun PanelControls(
-    chips: List<app.vela.web.PanelChip>?,
-    selected: String,
-    query: String,
-    onQuery: (String) -> Unit,
-    onSearch: () -> Unit,
-    onChip: (String) -> Unit,
-    onSort: (String) -> Unit,
-    ink: Color,
-    dim: Color,
-) {
-    if (chips == null) return // nothing to control yet — the panel is still booting
-    // NOTE: an EMPTY list is meaningful — the business has no auto-parsed topics; search + sort
-    // still render (they exist on every panel), only the chip row is skipped.
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            placeholder = { Text(stringResource(R.string.place_search_reviews), color = dim) },
-            leadingIcon = { Icon(Sym.Search, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp)) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = ink),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            shape = RoundedCornerShape(24.dp),
-            // No fixed height: OutlinedTextField reserves internal padding for a label line, so a
-            // 52dp clamp clipped the text's descenders at the bottom. Natural height doesn't clip.
-            modifier = Modifier.weight(1f).dpadFieldEscape(),
-        )
-        Spacer(Modifier.width(6.dp))
-        var sortOpen by remember { mutableStateOf(false) }
-        Box {
-            IconButton(onClick = { sortOpen = true }) {
-                Icon(Sym.Sort, contentDescription = stringResource(R.string.place_sort_reviews), tint = dim)
-            }
-            // Display label localizes; the SECOND element stays the English LOGIC KEY - onSort
-            // drives the live Google panel (loaded hl=en) by clicking the option with that
-            // exact label, so the key must match Google's English UI (i18n follow-ups,
-            // 2026-07-14: the last dual-purpose literals split from their keys).
-            val sortOptions = listOf(
-                stringResource(R.string.place_sort_relevant) to "Most relevant",
-                stringResource(R.string.place_sort_newest) to "Newest",
-                stringResource(R.string.place_sort_highest) to "Highest rating",
-                stringResource(R.string.place_sort_lowest) to "Lowest rating",
-            )
-            VelaMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
-                sortOptions.forEach { (label, key) ->
-                    item(label) { sortOpen = false; onSort(key) }
-                }
-            }
-        }
-    }
-    if (chips.isNotEmpty()) LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-    ) {
-        items(chips.size) { i ->
-            val c = chips[i]
-            FilterChip(
-                selected = selected == c.label,
-                onClick = { onChip(c.label) },
-                label = { Text(if (c.count != null) "${c.label}  ${c.count}" else c.label) },
-            )
-        }
-    }
-}
-
-/** Native rating distribution (Google-style amber bars), counts ordered [5★,4★,3★,2★,1★] —
- *  scraped off the live reviews panel so the histogram renders in Vela's own UI. */
+/** Native rating distribution (Google-style amber bars), counts ordered [5★,4★,3★,2★,1★]. */
 @Composable
 private fun RatingHistogram(counts: List<Int>, dim: Color, modifier: Modifier = Modifier) {
     val max = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
@@ -3787,11 +3310,6 @@ private fun PlaceTabs(
     onSelect: (String) -> Unit = {},
     onTabs: (List<String>) -> Unit = {},
     onTabRowY: (Float) -> Unit = {},
-    photosLoading: Boolean = false,
-    morePhotos: Boolean = false,
-    onMorePhotos: () -> Unit = {},
-    onPhotoCategories: (() -> Unit)? = null,
-    photosHeld: Boolean = false,
     overviewTail: @Composable () -> Unit = {},
     overview: @Composable () -> Unit = {},
 ) {
@@ -3804,36 +3322,16 @@ private fun PlaceTabs(
         listOf("station", "stop", "transit", "transport", "hub", "bus", "subway", "metro", "tram", "rail", "ferry", "terminal", "platform").any { it in c }
     } == true
     val isBareStop = isTransitCategory && place.rating == null && reviews.isEmpty() && place.featuredReview == null
-    // The LiveReviews clause summons a review tab for ANY Google place (valid feature id) even with
-    // zero reviews - that's the ONLY clause suppressed for a bare stop; real review content still shows.
     val hasReviews = app.vela.ui.ShowReviews.on.value && (place.isListing() || reviews.isNotEmpty()) && (
-        onShowReviews != null || place.rating != null || reviews.isNotEmpty() || reviewsLoading || place.featuredReview != null ||
-            (app.vela.ui.LiveReviews.on.value && place.featureId?.contains(":") == true && !isBareStop)
+        onShowReviews != null || place.rating != null || reviews.isNotEmpty() || reviewsLoading || place.featuredReview != null
         )
     val hasAbout = !isBareStop && (place.about.isNotEmpty() || place.editorialSummary != null || place.ownerDescription != null)
-    // Menu photos get their OWN TAB beside Reviews/About (user 2026-07-10) — the gallery's
-    // category chip buried them. Detection is by Google's own gallery-tab name (it arrives
-    // localized, so match a per-language keyword set; the matched name is reused as the tab
-    // title so it's localized for free). Indices are photoCategories↔photoUrls aligned.
-    val menuIndices = remember(place.photoCategories) {
-        place.photoCategories.withIndex()
-            .filter { (_, cat) -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
-            .map { it.index }
-    }
-    val menuTabName = remember(place.photoCategories) {
-        place.photoCategories.firstOrNull { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
-    }
     // Overview opens first; reviews load only once their tab is opened. Keyed by name, so a tab
     // that arrives late never swaps the open one.
     val tabs = buildList {
         add("Overview")
         if (!resolving && hasReviews) add("Reviews")
-        // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
-        // row never re-spaces itself when the photos land.
-        val photoWorthy = place.photoUrls.isNotEmpty() || place.rating != null || place.reviewCount != null
-        if (!resolving && !photosHeld && app.vela.ui.LoadPhotos.on.value && photoWorthy) add("Photos")
         if (!resolving && place.updates.size > 1) add("Updates")
-        if (!resolving && menuIndices.isNotEmpty() && app.vela.ui.LoadPhotos.on.value) add("Menu")
     }
     androidx.compose.runtime.SideEffect { onTabs(tabs) }
     val selected = tabs.indexOf(selectedKey).takeIf { it >= 0 } ?: 0
@@ -3842,7 +3340,7 @@ private fun PlaceTabs(
         // In engaged reviews mode the panel takes the WHOLE sheet, so no tab bar above it.
         if (!panelEngaged && tabs.size > 1) {
             PlaceTabRow(
-                tabs, selected, menuTabName, ink, onSelect = onSelect,
+                tabs, selected, ink, onSelect = onSelect,
                 modifier = Modifier.onGloballyPositioned { onTabRowY(it.positionInWindow().y) },
             )
         }
@@ -3873,13 +3371,7 @@ private fun PlaceTabs(
                     overviewTail()
                 }
                 "Reviews" -> {
-                    // Inline = the NATIVE scraped list (smooth, no nested WebView, no scroll seam).
-                    // Tapping a review photo opens the shared full-screen gallery; a "Read all
-                    // reviews" button opens the live Google panel FULL-SCREEN (its own screen, so
-                    // no nesting → Google's own infinite scroll + search + native photo/video).
-                    val fid = place.featureId
-                    var reviewPhotos by remember(place.id) { mutableStateOf<Triple<List<String>, List<String?>, Int>?>(null) }
-                    var showFullPanel by remember(place.id) { mutableStateOf(false) }
+                    // The native review list (text only).
                     // The reviews load once this area is actually on screen (MapViewModel.
                     // requestReviews): its CLIPPED window bounds are empty while it sits below the
                     // sheet's fold, and re-measured on every scroll and sheet move.
@@ -3897,138 +3389,15 @@ private fun PlaceTabs(
                     } else
                     ReviewsTab(
                         place, reviews, reviewsLoading, reviewsFound, onRetryReviews, ink, dim,
-                        onPhotoTap = { urls, start, caption ->
-                            reviewPhotos = Triple(urls, urls.map { caption }, start)
-                        },
-                        onReadAll = if (app.vela.ui.LiveReviews.on.value && !app.vela.ui.GoogleFree.on.value && fid != null && fid.contains(":")) {
-                            { showFullPanel = true }
-                        } else null,
                         limited = reviewsLimited,
                         onMoreReviews = onMoreReviews,
                         moreLoading = reviewsMoreLoading,
                     )
                     }
-                    reviewPhotos?.let { (urls, caps, start) ->
-                        PhotoGallery(urls, caps, start) { reviewPhotos = null }
-                    }
-                    if (showFullPanel && fid != null) {
-                        FullScreenReviews(fid, place, ink, dim) { showFullPanel = false }
-                    }
-                }
-                "Photos" -> {
-                    var photoStart by remember(place.id) { mutableStateOf<Int?>(null) }
-                    PhotosTab(place, dim, photosLoading, morePhotos, onMorePhotos, onPhotoCategories) { i -> photoStart = i }
-                    photoStart?.let { start ->
-                        PhotoGallery(
-                            place.photoUrls,
-                            place.photoDates.map { d -> d?.let { stringResource(R.string.place_photo_caption, it) } },
-                            start,
-                        ) { photoStart = null }
-                    }
                 }
                 "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
-                "Menu" -> {
-                    var menuStart by remember(place.id) { mutableStateOf<Int?>(null) }
-                    MenuTab(place, menuIndices, dim) { i -> menuStart = i }
-                    menuStart?.let { start ->
-                        PhotoGallery(
-                            place.photoUrls,
-                            place.photoDates.map { d -> d?.let { stringResource(R.string.place_photo_caption, it) } },
-                            start,
-                        ) { menuStart = null }
-                    }
-                }
-            }
+                            }
         }
-    }
-}
-
-/** The live Google reviews panel, FULL-SCREEN (the "Read all reviews" view). No nesting inside a
- *  scroll → no scroll-sync, no jitter; Google's own infinite scroll, server-side search, and
- *  native photo/video viewers all work. Back / the top-bar arrow closes it back to the sheet. */
-@Composable
-private fun FullScreenReviews(featureId: String, place: Place, ink: Color, dim: Color, onClose: () -> Unit) {
-    // Shim → the activity-window overlay (see FullReviewsOverlay).
-    DisposableEffect(featureId) {
-        FullReviewsOverlay.show(featureId, place, onClose)
-        onDispose { FullReviewsOverlay.clear() }
-    }
-}
-
-@Composable
-private fun FullScreenReviewsContent(featureId: String, place: Place, ink: Color, dim: Color, onClose: () -> Unit) {
-    val dark = isAppInDarkTheme()
-    var reviewPhotos by remember(featureId) { mutableStateOf<Triple<List<String>, List<String?>, Int>?>(null) }
-    BackHandler(onBack = { if (reviewPhotos != null) reviewPhotos = null else onClose() })
-    val reviewsBackFocus = rememberDpadAutoFocus()
-    val density = LocalDensity.current
-    // Swipe DOWN from the top to close (user 2026-07-10): the panel forwards a top-edge overscroll
-    // as `pull`; past the threshold at finger-up it dismisses, like a sheet. A sub-threshold
-    // release SPRINGS back instead of snapping.
-    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
-    val pullScope = rememberCoroutineScope()
-    Surface(
-        Modifier.fillMaxSize().offset { IntOffset(0, pull.value.roundToInt()) },
-        color = if (dark) SheetDark else SheetLight,
-        contentColor = ink,
-    ) {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                ) {
-                    IconButton(onClick = onClose, modifier = Modifier.focusRequester(reviewsBackFocus)) {
-                        Icon(Sym.Close, contentDescription = stringResource(R.string.place_close), tint = ink)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(place.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink, maxLines = 1)
-                        Text(stringResource(R.string.place_reviews_title), style = MaterialTheme.typography.bodySmall, color = dim)
-                    }
-                }
-                // Google's limited view caps this page's feed (More reviews loads nothing) and the
-                // mark is set by that very stall, so the line appears here the moment it happens;
-                // issue #602's reporter was looking at this page, not the sheet.
-                if (app.vela.web.GoogleStanding.limited.value) {
-                    Text(
-                        stringResource(R.string.place_limited_view),
-                        style = MaterialTheme.typography.bodySmall, color = dim,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                val ctxForToast = androidx.compose.ui.platform.LocalContext.current
-                app.vela.web.GoogleReviewsPanel(
-                    featureId = featureId,
-                    dark = dark,
-                    fullScreen = true,
-                    modifier = Modifier.fillMaxSize(),
-                    // Can't carve (throttle / markup drift), or Google withheld the review feed
-                    // so the page never left the Overview: bounce back AND say why, or the close
-                    // reads as a crash (issue #359). The inline native list is still there.
-                    onFailed = {
-                        android.widget.Toast.makeText(ctxForToast, ctxForToast.getString(R.string.place_reviews_throttled), android.widget.Toast.LENGTH_LONG).show()
-                        onClose()
-                    },
-                    // Tapping a review photo opens Vela's own gallery (Google's photo viewer is a
-                    // page-nav the lockdown blocks + the carve can't host).
-                    onPhotos = { urls, caps, start -> reviewPhotos = Triple(urls, caps, start) },
-                    // Top-edge pull-down: move the whole panel with the finger; release past the
-                    // threshold closes it (Google's dismiss). Deltas come from the panel's
-                    // boundary scroll-sync (reviews at their top + dragging down).
-                    onOverscroll = { dy -> pullScope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) } },
-                    onOverscrollEnd = { _ ->
-                        // DISTANCE ONLY, judged at release — the photo viewer's dismiss grammar
-                        // (user 2026-07-11): you have to really drag it; anything less springs
-                        // back up. No velocity escape: the old flick close (vel > 2500 px/s)
-                        // tripped on the release jerk of a medium pull and read as a hair
-                        // trigger next to the photo viewer.
-                        if (pull.value > with(density) { 120.dp.toPx() }) onClose()
-                        else pullScope.launch { pull.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f)) }
-                    },
-                )
-            }
-    }
-    reviewPhotos?.let { (urls, caps, start) ->
-        PhotoGallery(urls, caps, start) { reviewPhotos = null }
     }
 }
 
@@ -4041,17 +3410,14 @@ private fun ReviewsTab(
     onRetry: () -> Unit,
     ink: Color,
     dim: Color,
-    onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> },
-    onReadAll: (() -> Unit)? = null,
     limited: Boolean = false,
     onMoreReviews: (() -> Unit)? = null,
     moreLoading: Boolean = false,
 ) {
     // Search within the loaded reviews (author or text, case-insensitive). Resets per place.
     var reviewQuery by remember(place.id) { mutableStateOf("") }
-    // The local search hides behind a magnifier beside the All-reviews pill — a full text field
-    // stacked right under the pill read as clutter (user 2026-07-10); the panel's server-side
-    // search stays the headline way to get granular.
+    // The local search hides behind a magnifier chip (a full text field read as clutter,
+    // user 2026-07-10).
     var reviewSearchOpen by remember(place.id) { mutableStateOf(false) }
     // 0 = Google's order, 1 = highest first, 2 = lowest first (the loaded reviews only).
     var reviewSort by remember(place.id) { mutableIntStateOf(0) }
@@ -4083,21 +3449,13 @@ private fun ReviewsTab(
                     }
                 }
                 // The per-star distribution fills the block's empty right half, Google's layout
-                // (user 2026-07-11). Counts arrive in passing from the photo walk; absent = no bars.
+                // (user 2026-07-11). Absent = no bars.
                 place.ratingHistogram?.let { counts ->
                     Spacer(Modifier.width(18.dp))
                     RatingHistogram(counts, dim, Modifier.weight(1f))
-                } ?: run {
-                    // Held open while the reviews page may still send the breakdown.
-                    if (loading && (place.reviewCount ?: 0) > 0) {
-                        Spacer(Modifier.width(18.dp))
-                        Box(Modifier.weight(1f).height(92.dp))
-                    }
                 }
             }
         }
-        // Entry to the full-screen live Google reviews — all of them, plus Google's own SORT and
-        // server-side search. The label says so (the button used to just say "Read all").
         // Google's limited view (issue #602): a short list and no more pages for this session or
         // network. Say so, so a short list does not read as a broken sheet.
         if (limited && !loading) {
@@ -4107,18 +3465,6 @@ private fun ReviewsTab(
                 color = dim,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-        }
-        // Sort (on the loaded list), local search, and Google's full page for everything else.
-        // Google's own page has every review with its sort and search: the headline way in.
-        onReadAll?.let { open ->
-            FilledTonalButton(
-                onClick = open, shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).dpadHighlight(CircleShape),
-            ) {
-                Text(place.reviewCount?.let { stringResource(R.string.place_all_n_reviews_open, it) } ?: stringResource(R.string.place_all_reviews_short))
-                Spacer(Modifier.width(8.dp))
-                Icon(Sym.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
         }
         val sortable = (place.reviewCount ?: 0) > 1 || reviews.size >= 3
         if (sortable) {
@@ -4166,12 +3512,10 @@ private fun ReviewsTab(
                 }
             }
         }
-        // The WebView scrape legitimately takes a while (~10-40 s on busy places), so show REAL
-        // progress the whole time it runs: the scraper streams its running count (the "N of ~M"
-        // bar) AND the reviews themselves, which fill the list BELOW this header as they're found
-        // — the wait reads as work arriving, not a hang.
+        // Progress while the review feed loads (the full-load setting follows several pages and
+        // reports its running count).
         if (loading) {
-            // What the scrape can at most deliver: the place's own count, capped like the scraper.
+            // What the load can at most deliver: the place's own count, capped like the loader.
             val target = (place.reviewCount ?: 0).coerceAtMost(50)
             Column(Modifier.padding(vertical = 6.dp)) {
                 if (found > 0 && target > 0) {
@@ -4243,7 +3587,7 @@ private fun ReviewsTab(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 } else {
-                    shown.forEach { ReviewRow(it, ink, dim, onPhotoTap, q) }
+                    shown.forEach { ReviewRow(it, ink, dim, q) }
                     // The feed said there is a next page: one request, appended (no page load).
                     if (onMoreReviews != null && q.isEmpty()) {
                         if (moreLoading) {
@@ -4280,22 +3624,14 @@ private fun emphasize(text: String, query: String): androidx.compose.ui.text.Ann
 private const val REVIEW_COLLAPSED_LINES = 4
 
 @Composable
-private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<String>, Int, String?) -> Unit = { _, _, _ -> }, query: String = "") {
+private fun ReviewRow(review: Review, ink: Color, dim: Color, query: String = "") {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (review.authorPhoto != null) {
-                AsyncImage(
-                    model = review.authorPhoto,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.2f)),
-                )
-            } else {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center,
-                ) { Text(review.author.take(1), style = MaterialTheme.typography.bodyMedium, color = ink) }
-            }
+            // The author's initial in a disc (no profile pictures are loaded).
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(dim.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center,
+            ) { Text(review.author.take(1), style = MaterialTheme.typography.bodyMedium, color = ink) }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(emphasize(review.author, query), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
@@ -4345,31 +3681,6 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
                         .clickable { expanded = !expanded }
                         .padding(vertical = 2.dp, horizontal = 2.dp),
                 )
-            }
-        }
-        // User-attached review photos (Google-style thumbnail strip) — tap to open the shared
-        // full-screen gallery, captioned "Author · date" (the whole review's photo set, opened
-        // at the tapped index).
-        if (review.photos.isNotEmpty()) {
-            val caption = listOfNotNull(review.author.ifBlank { null }, review.relativeTime).joinToString(" · ").ifBlank { null }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                review.photos.forEachIndexed { i, url ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // Subtle fill so the slot isn't a transparent gap while the
-                        // thumbnail loads (or if it fails).
-                        modifier = Modifier.size(104.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(dim.copy(alpha = 0.12f))
-                            .dpadHighlight(RoundedCornerShape(10.dp))
-                            .clickable { onPhotoTap(review.photos, i, caption) },
-                    )
-                }
             }
         }
     }
@@ -4855,15 +4166,10 @@ internal fun TrafficOnTapRow(onClick: () -> Unit, ink: Color, modifier: Modifier
     }
 }
 
-/** Google's own name for the menu photo category, reused as the Menu tab title. */
-private fun menuTabNameOf(place: Place): String? =
-    place.photoCategories.firstOrNull { cat -> cat != null && MENU_TAB_WORDS.any { cat.lowercase().contains(it) } }
-
 @Composable
 private fun PlaceTabRow(
     tabs: List<String>,
     selected: Int,
-    menuTabName: String?,
     ink: Color,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -4874,9 +4180,7 @@ private fun PlaceTabRow(
             val label = when (key) {
                 "Overview" -> stringResource(R.string.place_tab_overview)
                 "Reviews" -> stringResource(R.string.place_tab_reviews)
-                "Photos" -> stringResource(R.string.place_tab_photos)
                 "Updates" -> stringResource(R.string.place_updates)
-                "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
                 else -> key
             }
             Tab(
@@ -4957,71 +4261,6 @@ private fun InfoDivider(dim: Color) {
     HorizontalDivider(Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp), thickness = 0.5.dp, color = dim.copy(alpha = 0.25f))
 }
 
-/** The gallery as a grid, filtered by Google's photo categories. With no categories yet, a food
- *  place offers a Menu chip that walks the gallery for them (one page load, on tap only). */
-@Composable
-private fun PhotosTab(
-    place: Place,
-    dim: Color,
-    loading: Boolean,
-    more: Boolean,
-    onMore: () -> Unit,
-    onCategories: (() -> Unit)?,
-    onOpen: (Int) -> Unit,
-) {
-    val cats = remember(place.photoCategories) { place.photoCategories.filterNotNull().distinct() }
-    var cat by remember(place.id) { mutableStateOf<String?>(null) }
-    val food = remember(place.category) { app.vela.ui.map.PoiIcons.groupForCategory(place.category) == "food" }
-    Column {
-        if (cats.isNotEmpty() || (food && onCategories != null && !loading)) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (cats.isNotEmpty()) {
-                    FilterChip(selected = cat == null, onClick = { cat = null }, label = { Text(stringResource(R.string.place_photos_all)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                    cats.forEach { c ->
-                        FilterChip(selected = cat == c, onClick = { cat = c }, label = { Text(c) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                    }
-                } else if (onCategories != null) {
-                    FilterChip(selected = false, onClick = onCategories, label = { Text(stringResource(R.string.place_tab_menu)) }, shape = CircleShape, modifier = Modifier.dpadHighlight(CircleShape))
-                }
-            }
-        }
-        val idx = place.photoUrls.indices.filter { cat == null || place.photoCategories.getOrNull(it) == cat }
-        if (idx.isEmpty() && !loading) {
-            Text(stringResource(R.string.place_no_photos), style = MaterialTheme.typography.bodyMedium, color = dim, modifier = Modifier.padding(vertical = 8.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            idx.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    row.forEach { i ->
-                        Box(
-                            Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(8.dp))
-                                .background(dim.copy(alpha = 0.2f)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onOpen(i) },
-                        ) {
-                            AsyncImage(
-                                model = place.photoUrls.getOrNull(i)?.atWidth(360),
-                                contentDescription = stringResource(R.string.place_photo_number, i + 1),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-        if (loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
-        } else if (more) {
-            TextButton(onClick = onMore, modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(8.dp))) {
-                Text(stringResource(R.string.place_more_photos))
-            }
-        }
-    }
-}
-
 /** The business's own posts, newest first. With [onShowAll] the heading ends in "Show all
  *  [total] updates". */
 @Composable
@@ -5079,13 +4318,6 @@ private fun UpdatesSection(
                         modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
                     ) { Text(u.linkLabel ?: stringResource(R.string.place_open)) }
                 }
-            }
-            if (u.imageUrl != null && app.vela.ui.LoadPhotos.on.value && !app.vela.ui.PhotosOnTap.on.value) {
-                Spacer(Modifier.width(12.dp))
-                AsyncImage(
-                    model = u.imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(dim.copy(alpha = 0.2f)),
-                )
             }
         }
     }
