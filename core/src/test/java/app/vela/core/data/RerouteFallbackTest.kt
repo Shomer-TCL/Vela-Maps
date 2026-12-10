@@ -16,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -69,6 +70,48 @@ class RerouteFallbackTest {
         val google = CompletableDeferred<List<Route>>(emptyList())
         val out = RerouteFallback.pick(google, onDevice = { listOf(route(RouteSource.OBF)) }, budgetMs = 5_000)
         assertEquals(RerouteFallback.Source.ON_DEVICE, out.source)
+    }
+
+    @Test fun `an online provider lost during reroute does not discard an offline route`() = runBlocking {
+        val google = CompletableDeferred<List<Route>>()
+        val out = RerouteFallback.pick(
+            google,
+            onDevice = {
+                google.completeExceptionally(IOException("Connection lost"))
+                listOf(route(RouteSource.OBF))
+            },
+            budgetMs = 5_000,
+        )
+        assertEquals(RerouteFallback.Source.ON_DEVICE, out.source)
+        assertEquals(RouteSource.OBF, out.routes.single().source)
+    }
+
+    @Test fun `a canceled provider is not a canceled directions request`() = runBlocking {
+        val google = CompletableDeferred<List<Route>>()
+        val out = RerouteFallback.pick(
+            google,
+            onDevice = {
+                google.cancel()
+                listOf(route(RouteSource.OBF))
+            },
+            budgetMs = 5_000,
+        )
+        assertEquals(RerouteFallback.Source.ON_DEVICE, out.source)
+    }
+
+    @Test fun `a failed provider with no offline coverage returns no route`() = runBlocking {
+        val google = CompletableDeferred<List<Route>>()
+        val out = RerouteFallback.pick(
+            google,
+            onDevice = {
+                google.completeExceptionally(IOException("Connection lost"))
+                emptyList()
+            },
+            budgetMs = 5_000,
+        )
+        assertEquals(RerouteFallback.Source.NONE, out.source)
+        assertTrue(out.routes.isEmpty())
+        assertTrue(out.waitedMs < 2_000)
     }
 
     @Test fun `nothing answers inside the budget - fail, do not wait on`() = runBlocking {

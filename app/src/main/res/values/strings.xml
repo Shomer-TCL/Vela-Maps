@@ -188,7 +188,7 @@
     <string name="settings_hide_external_links">Hide website &amp; external links</string>
     <string name="settings_hide_external_links_hint">On = place pages don’t show the Website, Street View, or Book / Reserve / Order buttons (no launching arbitrary external sites).</string>
     <string name="settings_offline">Offline maps</string>
-    <string name="settings_offline_hint">Saving the area around you is usually all you need: the full map, addresses and places nearby, plus routing. Whole states and countries are for long trips with no signal, and they are large.</string>
+    <string name="settings_offline_hint">Save an area for its map. To route or find addresses offline, add the available routing and search data, or download a region under Entire states &amp; countries. Check the download size before leaving Wi-Fi.</string>
     <string name="settings_offline_map_area">This area (full map)</string>
     <string name="settings_offline_download_viewport">Download an area</string>
     <string name="settings_region_updates">Update downloaded regions</string>
@@ -834,6 +834,8 @@
     <string name="mapvm_no_mode_route_found">No %1$s route found</string> <!-- format -->
     <string name="mapvm_directions_need_recalibration">Directions need recalibration: %1$s</string> <!-- format -->
     <string name="mapvm_routing_failed_reason">Routing failed: %1$s</string> <!-- format -->
+    <string name="mapvm_offline_route_missing">No offline route found. Download the trip’s region in Settings → Offline maps, or reconnect.</string>
+    <string name="mapvm_route_provider_failed">Directions are unavailable right now. Check your connection and try again, or use a downloaded region.</string>
     <string name="mapvm_no_transit_routes">No transit routes found</string>
     <string name="mapvm_trip_default_name">Trip</string>
     <string name="mapvm_no_voice_engine">No voice installed for spoken directions</string>
@@ -877,6 +879,9 @@
     <string name="mapvm_pan_to_area_first">Open the map and pan to an area first</string>
     <string name="mapvm_offline_routing_ready">Offline routing ready: %1$s</string> <!-- format -->
     <string name="mapvm_offline_routing_failed">Offline routing download failed</string>
+    <string name="mapvm_routing_download_interrupted">The routing download did not finish. Reconnect and try the region again.</string>
+    <string name="mapvm_routing_download_storage">Couldn’t save the routing file. Free some space or check your SD card, then retry.</string>
+    <string name="mapvm_routing_download_unavailable">The routing file is unavailable from the download server. Try again later.</string>
     <string name="mapvm_offline_routing_removed">Offline routing removed</string>
     <string name="mapvm_graphs_retired">Offline routing moved to a smaller format. Download your regions again in Settings, Offline maps.</string>
     <string name="mapvm_saved_places_offline">Saved %1$d places for offline search</string> <!-- format -->
@@ -1018,7 +1023,7 @@
     <string name="settings_storage">Store downloaded regions on</string>
     <string name="settings_storage_internal">Internal storage</string>
     <string name="settings_storage_sd">SD card</string>
-    <string name="settings_storage_hint">Moves what is already downloaded. An SD card is slower, and while it is out the offline maps on it are unavailable and the map streams instead.</string>
+    <string name="settings_storage_hint">Moves downloaded map and routing data. An SD card may be slower; downloads on it are unavailable while it is removed. Voices and speech models stay internal.</string>
     <string name="settings_storage_missing">The SD card is not there, so downloads go to internal storage until it is back.</string>
     <string name="settings_storage_moving">Moving offline data… %1$d%%</string>
     <string name="settings_storage_busy">Wait for the download or drive to finish, then move the offline data.</string>

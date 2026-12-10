@@ -412,8 +412,8 @@ phone. It says nothing about the gate either.
   it gets no corridor dots and no alert toasts, and it records no trip.
 - The speed limit sign needs a downloaded region. The phone falls back to an online limit overlay
   and the car does not.
-- The speed badge is GPS speed. The manifest asks for `CAR_INFO`, and nothing reads the car's own
-  speed yet.
+- The speed badge uses Android location fixes, not the car's hardware speed. Vela does not
+  request the vehicle-information permission.
 - Approximate location counts as granted on the car, but guidance takes only GPS fixes of 50 m or
   better.
 - Vela sends the cluster the current step and the destination. What a car's cluster or head-up

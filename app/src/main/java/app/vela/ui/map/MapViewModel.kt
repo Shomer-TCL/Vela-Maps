@@ -6478,13 +6478,16 @@ class MapViewModel @Inject constructor(
                 val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
                 if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
+                val routeFailure = if (routes.isNotEmpty()) null else if (offlineNow()) {
+                    appContext.getString(R.string.mapvm_offline_route_missing)
+                } else appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase())
                 _state.update {
                     it.copy(
                         routes = routes,
                         activeRoute = routes.firstOrNull(),
                         flockOnRoute = emptyList(), // recomputed below when the alert's on
                         transit = emptyList(), transitLoading = false,
-                        status = if (routes.isEmpty()) appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase()) else null,
+                        status = routeFailure,
                     )
                 }
                 // A fetch that found nothing must not leave the Start-pill auto-start armed for
@@ -6513,7 +6516,11 @@ class MapViewModel @Inject constructor(
             } catch (e: CalibrationNeededException) {
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message)) }
             } catch (e: Exception) {
-                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_routing_failed_reason, e.message)) }
+                if (stillWanted()) {
+                    autoStartOnRoute = false
+                    val message = if (offlineNow()) R.string.mapvm_offline_route_missing else R.string.mapvm_route_provider_failed
+                    _state.update { it.copy(status = appContext.getString(message)) }
+                }
             }
         }
     }
@@ -10246,15 +10253,15 @@ class MapViewModel @Inject constructor(
         regionCancel.set(false)
         _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
         downloadLaunch(region.name) {
-            val ok = obfStore.download(region, active = { !regionCancel.get() }) { pct ->
+            val outcome = obfStore.download(region, active = { !regionCancel.get() }) { pct ->
                 _state.update { it.copy(routingDownloadPct = pct) }
             }
-            if (ok) obfStore.writeRev(region.id, region.rev)
+            val ok = outcome == app.vela.offline.ObfDownloadResult.SAVED
             _state.update {
                 it.copy(routingDownloadingId = null, routingInstalledIds = obfStore.installedIds())
             }
             // Success is announced once the WHOLE region is in (below); canceled stays quiet.
-            if (!ok && !regionCancel.get()) showStatus(appContext.getString(R.string.mapvm_offline_routing_failed))
+            if (!regionCancel.get()) showRoutingDownloadFailure(outcome)
             // The rest of the region, in ONE flow under one card (2026-09-23): the place pack, the
             // Vela places file (Settings > Offline maps toggle, on by default) and the map itself.
             // They used to run as separate silent jobs after the pack's "ready" line, so the card
@@ -10540,15 +10547,25 @@ class MapViewModel @Inject constructor(
             }
             if ("routing" in kinds && !regionCancel.get()) {
                 _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
-                val ok = obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
-                if (ok) obfStore.writeRev(region.id, region.rev)
+                val outcome = obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
                 _state.update { it.copy(routingDownloadingId = null, routingInstalledIds = obfStore.installedIds()) }
+                if (!regionCancel.get()) showRoutingDownloadFailure(outcome)
             }
           } finally {
             // In an Update all the next region's id follows at once; the run's own end clears it.
             _state.update { it.copy(regionDownloadName = null, regionFileStep = null, regionUpdatingId = if (updatingAll) it.regionUpdatingId else null, updateStage = 0) }
             refreshRegionUpdates()
           }
+    }
+
+    private fun showRoutingDownloadFailure(outcome: app.vela.offline.ObfDownloadResult) {
+        val message = when (outcome) {
+            app.vela.offline.ObfDownloadResult.SAVED, app.vela.offline.ObfDownloadResult.CANCELED -> return
+            app.vela.offline.ObfDownloadResult.INTERRUPTED -> R.string.mapvm_routing_download_interrupted
+            app.vela.offline.ObfDownloadResult.STORAGE -> R.string.mapvm_routing_download_storage
+            app.vela.offline.ObfDownloadResult.UNAVAILABLE -> R.string.mapvm_routing_download_unavailable
+        }
+        showStatus(appContext.getString(message))
     }
 
     /** The newest bake installed for [region], its routing file's or its place pack's, as the

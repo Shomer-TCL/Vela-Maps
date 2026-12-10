@@ -45,9 +45,12 @@ nothing to sign in to. It looks like Google Maps on purpose.
 | Tap a place | **An anonymous lookup of that place**, with no account and no app key, for its hours, reviews and photos. Settings → Places can stop the lookup for places tapped on the map |
 | Everything you save | **Nothing, ever.** No account, no Vela backend, no Vela telemetry; saved places, history and settings stay on the phone |
 
-Download a region and the map, search, routing and turn-by-turn navigation work with no
-network. Offline, or with **Settings → Privacy → Use Vela without Google** on, nothing reaches
-Google at all. The first run asks which you want, before the map loads. A few things Google only serves to a real browser, a place's reviews among them,
+You can run Vela without Google Play Services and still use online Google-powered features. To
+stop those requests, choose **Use Vela without Google** on first run or in **Settings → Privacy**.
+For no Google requests even when opening shared links, also turn off **Open shared Google Maps
+links**. No-Google mode can still use online open-data services; for no-signal travel, download
+the regions you need first. See the [offline setup checklist](docs/FAQ.md#how-do-i-prepare-for-a-trip-with-no-signal).
+A few things Google only serves to a real browser, a place's reviews among them,
 are read from a Google page in an offscreen WebView, anonymously; the list is in
 [PRIVACY.md](PRIVACY.md#the-hidden-pages).
 
@@ -92,9 +95,9 @@ the per-request detail is in [PRIVACY.md](PRIVACY.md).
 
   https://github.com/user-attachments/assets/17f246e4-51c8-4d01-998b-dcd7f29dc15f
 
-- **Offline maps and routing.** Download a state or a country, or just the area
-  on screen, and its map, its places, typed street addresses and turn-by-turn
-  routing work with no signal.
+- **Offline maps and routing.** Download a region for its map, places, addresses
+  and turn-by-turn routing where those files are available. For a smaller trip,
+  save the map area on screen and add its available routing/search data.
 - **Public transit.** Departure boards and the stop list of every run come from
   the open timetables transit agencies publish (served by the community
   Transitous project). Transit directions come from Google, with the open
