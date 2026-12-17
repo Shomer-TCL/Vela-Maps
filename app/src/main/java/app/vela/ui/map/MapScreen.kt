@@ -2362,7 +2362,7 @@ fun MapScreen(
                 ListsSheet(
                     lists = state.lists,
                     onOpenList = { listsSheetOpen = false; vm.openList(it) },
-                    onCreateList = { name -> vm.createList(name) },
+                    onCreateList = { name, icon, color, alert, onMap -> vm.createList(name, icon, color, alert, onMap) },
                     onUpdateList = vm::updateList,
                     onDeleteList = vm::deleteList,
                     onMoveList = vm::moveList,
@@ -5729,8 +5729,8 @@ private fun FasterRouteCard(
 private fun ListsSheet(
     lists: List<app.vela.core.model.PlaceList>,
     onOpenList: (String) -> Unit,
-    onCreateList: (String) -> String,
-    onUpdateList: (app.vela.core.model.PlaceList) -> Unit,
+    onCreateList: (String, String, Long, String?, Boolean) -> Unit,
+    onUpdateList: (app.vela.core.model.PlaceList, app.vela.core.model.PlaceList) -> Unit,
     onDeleteList: (String) -> Unit,
     onMoveList: (String, Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
@@ -5947,8 +5947,7 @@ private fun ListsSheet(
             // The new list takes the icon, the color and the sound picked here: it used to be made
             // with the defaults whatever was chosen.
             onSave = { name, icon, color, alert, onMap ->
-                val id = onCreateList(name)
-                onUpdateList(app.vela.core.model.PlaceList(id, name.trim(), icon, color, alert = alert, onMap = onMap))
+                onCreateList(name, icon, color, alert, onMap)
                 creating = false
             },
             onDelete = null,
@@ -5959,7 +5958,10 @@ private fun ListsSheet(
     editing?.let { list ->
         ListEditorDialog(
             initial = list,
-            onSave = { name, icon, color, alert, onMap -> onUpdateList(list.copy(name = name, icon = icon, color = color, alert = alert, onMap = onMap)); editing = null },
+            onSave = { name, icon, color, alert, onMap ->
+                onUpdateList(list, list.copy(name = name, icon = icon, color = color, alert = alert, onMap = onMap))
+                editing = null
+            },
             onDelete = { onDeleteList(list.id); editing = null },
             onDismiss = { editing = null },
             onPreviewSound = { sound, n -> vm?.playListSound(sound, n) },

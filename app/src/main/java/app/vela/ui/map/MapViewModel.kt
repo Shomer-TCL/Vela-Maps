@@ -5507,14 +5507,32 @@ class MapViewModel @Inject constructor(
     // ---- Place lists (issue #1) -------------------------------------------------------
 
     /** Creates a list and returns its id (so the caller can immediately add a place to it). */
-    fun createList(name: String, icon: String = "bookmark", color: Long = 0xFF1A73E8): String {
-        val id = "list:" + name.hashCode().toString(16) + ":" + _state.value.lists.size
-        _state.update { it.copy(lists = listStore.create(app.vela.core.model.PlaceList(id, name.trim(), icon, color))) }
+    fun createList(
+        name: String,
+        icon: String = "bookmark",
+        color: Long = 0xFF1A73E8,
+        alert: String? = null,
+        onMap: Boolean = true,
+    ): String {
+        val id = "list:" + java.util.UUID.randomUUID()
+        val lists = listStore.create(app.vela.core.model.PlaceList(id, name.trim(), icon, color, alert = alert, onMap = onMap))
+        _state.update { it.copy(lists = lists) }
         return id
     }
 
-    fun updateList(list: app.vela.core.model.PlaceList) {
-        _state.update { it.copy(lists = listStore.update(list)) }
+    /** Save only fields changed in this editor, not the list snapshot from when it opened. */
+    fun updateList(original: app.vela.core.model.PlaceList, edited: app.vela.core.model.PlaceList) {
+        val current = listStore.lists().firstOrNull { it.id == original.id } ?: return
+        val updated = current.copy(
+            name = if (edited.name != original.name) edited.name else current.name,
+            icon = if (edited.icon != original.icon) edited.icon else current.icon,
+            color = if (edited.color != original.color) edited.color else current.color,
+            alert = if (edited.alert != original.alert) edited.alert else current.alert,
+            onMap = if (edited.onMap != original.onMap) edited.onMap else current.onMap,
+        )
+        if (updated == current) return
+        val lists = listStore.update(updated)
+        _state.update { it.copy(lists = lists) }
     }
 
     /** Custom list order (issue #343): nudge a list up or down; the store's order is the display order. */
