@@ -76,7 +76,8 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                         // this screen are gone, and that ended the drive on the phone too: a loose
                         // cable or a wireless dropout stopped guidance. Only a stop while the car is
                         // connected (another navigation app starting) ends it.
-                        if (!app.vela.car.CarBridge.live || lifecycle.currentState == androidx.lifecycle.Lifecycle.State.DESTROYED) {
+                        if (!navDeclared || !app.vela.car.CarBridge.owns(deps.sessionOwner) ||
+                            lifecycle.currentState == androidx.lifecycle.Lifecycle.State.DESTROYED) {
                             android.util.Log.i("VelaCar", "car left during a drive; the drive goes on")
                             return
                         }
@@ -93,8 +94,8 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
 
     private fun endNavDeclaration() {
         if (navDeclared) {
-            runCatching { navManager.navigationEnded() }
             navDeclared = false
+            runCatching { navManager.navigationEnded() }
         }
     }
 

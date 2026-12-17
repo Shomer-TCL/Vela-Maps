@@ -13,7 +13,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object CarBridge {
     /** A car session is up ([VelaCarSession]): the phone's screen stays as the user left it. */
-    @Volatile var live = false
+    @Volatile private var owner: Any? = null
+    val live: Boolean get() = owner != null
+
+    internal fun attach(session: Any) { owner = session }
+    internal fun owns(session: Any): Boolean = owner === session
+
+    internal fun detach(session: Any): Boolean {
+        if (!owns(session)) return false
+        owner = null
+        return true
+    }
 
     /** One-line messages for a [androidx.car.app.CarToast]: the camera, speeding and closing-soon
      *  alerts, which were spoken only (a muted car heard nothing). */
