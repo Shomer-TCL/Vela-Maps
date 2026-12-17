@@ -4221,34 +4221,54 @@ fun VelaMapView(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        mapView.onStart()
-        mapView.onResume()
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                else -> {}
-            }
+    // The observer is owned by the current LifecycleOwner; the native view is owned by the
+    // composition. Rebinding the observer must not destroy a still-mounted, remembered view.
+    val nativeLifecycle = remember(mapView) { booleanArrayOf(false, false) } // started, resumed
+    fun setNativeLifecycle(started: Boolean, resumed: Boolean) {
+        if (nativeLifecycle[1] && !resumed) {
+            nativeLifecycle[1] = false
+            mapView.onPause()
         }
+        if (nativeLifecycle[0] && !started) {
+            nativeLifecycle[0] = false
+            mapView.onStop()
+        }
+        if (started && !nativeLifecycle[0]) {
+            nativeLifecycle[0] = true
+            mapView.onStart()
+        }
+        if (resumed && !nativeLifecycle[1]) {
+            nativeLifecycle[1] = true
+            mapView.onResume()
+        }
+    }
+
+    DisposableEffect(mapView, lifecycleOwner) {
+        fun syncOwner() {
+            if (mapDisposed[0]) return
+            val state = lifecycleOwner.lifecycle.currentState
+            setNativeLifecycle(state.isAtLeast(Lifecycle.State.STARTED), state.isAtLeast(Lifecycle.State.RESUMED))
+        }
+        val observer = LifecycleEventObserver { _, _ -> syncOwner() }
         lifecycleOwner.lifecycle.addObserver(observer)
-        // MapLibre keeps its tile, glyph and sprite caches in NATIVE memory, and the only way to ask
-        // it to shrink them is onLowMemory(). Nothing called it before (ported from vela-dpad,
-        // 2026-07-23), so the map held its full cache through every trim the OS sent. Registered in
-        // the map's own DisposableEffect so the listener can never outlive the MapView it points at.
+        syncOwner()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (!mapDisposed[0]) setNativeLifecycle(started = false, resumed = false)
+        }
+    }
+
+    DisposableEffect(mapView) {
+        // MapLibre keeps its tile, glyph and sprite caches in native memory.
         val trim = app.vela.ui.MemoryPressure.register { level ->
-            if (app.vela.ui.MemoryPressure.isSevere(level)) {
+            if (!mapDisposed[0] && app.vela.ui.MemoryPressure.isSevere(level)) {
                 runCatching { mapView.onLowMemory() }
             }
         }
         onDispose {
             mapDisposed[0] = true
             trim.close()
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onStop()
+            setNativeLifecycle(started = false, resumed = false)
             mapView.onDestroy()
         }
     }
