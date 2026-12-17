@@ -99,6 +99,12 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         }
     }
 
+
+    private fun ownsScreen(): Boolean =
+        app.vela.car.CarBridge.owns(deps.sessionOwner) &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
+
     override fun onStart(owner: LifecycleOwner) {
         // Claim the surface with the SHARED renderer + nav mode (route + puck, follow). Never clear it
         // on stop and never stop the collector here — the shared renderer lives for the session (a stop
@@ -199,7 +205,12 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             strip.addAction(
                 Action.Builder()
                     .setTitle(carContext.getString(app.vela.R.string.car_faster_route, mins))
-                    .setOnClickListener { deps.navSession.acceptFasterRoute(); invalidate() }
+                    .setOnClickListener {
+                        if (ownsScreen() && deps.navSession.state.value.fasterRoute === faster) {
+                            deps.navSession.acceptFasterRoute()
+                            invalidate()
+                        }
+                    }
                     .build(),
             )
         }
@@ -226,7 +237,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
                 // host throws "Background color can only be set for primary actions" building the strip.
                 .setFlags(Action.FLAG_PRIMARY)
                 .setBackgroundColor(CarColor.RED)
-                .setOnClickListener { stopNav() }
+                .setOnClickListener { if (ownsScreen()) stopNav() }
                 .build(),
         )
 
@@ -254,7 +265,7 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         ).build()
 
     private fun carAction(iconRes: Int, onClick: () -> Unit): Action =
-        Action.Builder().setIcon(carIcon(iconRes)).setOnClickListener(onClick).build()
+        Action.Builder().setIcon(carIcon(iconRes)).setOnClickListener { if (ownsScreen()) onClick() }.build()
 
     private fun stopNav() {
         // Only stop — the state collector observes navigating=false and pops once (no double-pop).

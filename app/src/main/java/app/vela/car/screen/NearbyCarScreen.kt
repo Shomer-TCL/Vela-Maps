@@ -22,6 +22,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Place
 import app.vela.core.model.distanceTo
 import app.vela.ui.QuickCategories
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -44,6 +45,12 @@ class NearbyCarScreen(
         lifecycle.addObserver(this)
         chip?.let { search(it) }
     }
+
+
+    private fun ownsScreen(): Boolean =
+        app.vela.car.CarBridge.owns(deps.sessionOwner) &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
 
     override fun onStart(owner: LifecycleOwner) {
         // The results sit over the shared live map, centered on the car.
@@ -77,7 +84,7 @@ class NearbyCarScreen(
         val list = ItemList.Builder()
         QuickCategories.all().forEach { c ->
             // Its own screen, so Back from the results comes back to this list.
-            list.addItem(categoryRow(carContext, c) { screenManager.push(NearbyCarScreen(carContext, deps, c)) })
+            list.addItem(categoryRow(carContext, c) { if (ownsScreen()) screenManager.push(NearbyCarScreen(carContext, deps, c)) })
         }
         return ListTemplate.Builder()
             .setTitle(carContext.getString(app.vela.R.string.car_nearby))
@@ -106,7 +113,9 @@ class NearbyCarScreen(
         p.fuelPrice?.let { row.addText(it) }
         return row
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location)) }
+            .setOnClickListener {
+                if (ownsScreen()) screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location))
+            }
             .build()
     }
 
@@ -131,9 +140,10 @@ class NearbyCarScreen(
             } catch (e: Exception) {
                 emptyList()
             }
+            kotlin.coroutines.coroutineContext.ensureActive()
             val sorted = here?.let { h -> found.sortedBy { it.location.distanceTo(h) } } ?: found
             results = sorted
-            deps.mapRenderer(carContext).showResults(sorted.take(MAX_ROWS).map { it.location })
+            if (ownsScreen()) deps.mapRenderer(carContext).showResults(sorted.take(MAX_ROWS).map { it.location })
             invalidate()
             // UK gas stations get their price once the Fuel Finder file is ready (SPEC 5.8).
             val filled = app.vela.ui.map.UkFuelPrices.fill(carContext, deps.http, sorted)
