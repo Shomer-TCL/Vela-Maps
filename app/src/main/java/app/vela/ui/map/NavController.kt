@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
@@ -1067,7 +1068,9 @@ internal class NavController(
      *  (a fresh route handles however far you drove while the app was gone, and any traffic since). */
     fun resumeNav() {
         val dest = resumeDest ?: return
-        val label = _state.value.resumeNavLabel.orEmpty()
+        // The visible prompt owns the tap; duplicate callbacks must not start another lookup.
+        val label = _state.value.resumeNavLabel ?: return
+        if (navStartJob?.isActive == true || _state.value.navigating) return
         val mode = resumeMode
         if (_state.value.myLocation == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps)); return }
         _state.update { it.copy(resumeNavLabel = null) }
@@ -1083,16 +1086,27 @@ internal class NavController(
             val fresh = kotlinx.coroutines.withTimeoutOrNull(RESUME_FRESH_FIX_WAIT_MS) {
                 _state.first { it.myFixRaw != null && it.myFixRaw != seedFix }
             }
+            // Don't let a delayed failure clear the recovery record for a newer live drive.
+            fun superseded(): Boolean = resumeDest != dest || navStartJob?.isActive == true || _state.value.navigating
+            fun movedOn(): Boolean = ResumeYield.movedOn(atTap, _state.value)
+            if (superseded()) return@launch
+            if (movedOn()) { clearPersistedNav(); return@launch }
             val origin = fresh?.myLocation ?: _state.value.myLocation
-            if (origin == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps)); return@launch }
+            if (origin == null) {
+                _state.update { it.copy(resumeNavLabel = label) }
+                host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps))
+                return@launch
+            }
             val routes = runCatching { dataSource.directions(origin, dest, mode, emptyList()) }.getOrDefault(emptyList())
+            ensureActive()
+            if (superseded()) return@launch
+            if (movedOn()) { clearPersistedNav(); return@launch }
             var route = routes.firstOrNull()
             if (route?.provisional == true) route = host.nameIfNeeded(route)
+            ensureActive()
+            if (superseded()) return@launch
+            if (movedOn()) { clearPersistedNav(); return@launch }
             if (route == null) { host.showStatus(appContext.getString(R.string.mapvm_resume_failed)); clearPersistedNav(); return@launch }
-            // The wait for a fix and the route take seconds. A driver who has gone on to plan
-            // something else in them (a search, a place, directions, another drive) has moved on:
-            // the resumed drive started under that and left the route sheet over it.
-            if (ResumeYield.movedOn(atTap, _state.value)) { clearPersistedNav(); return@launch }
             host.destination = dest
             _state.update { it.copy(activeRoute = route, routes = routes) }
             // No address survives a process kill (only the label was persisted); destinationDisplay
