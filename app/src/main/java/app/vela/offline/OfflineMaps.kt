@@ -99,13 +99,22 @@ object OfflineMaps {
 
     /** The areas the user saved; the map along the route ([saveRouteStrip]) is not one. */
     fun list(context: Context, onResult: (List<OfflineRegion>) -> Unit) =
-        all(context) { regions -> onResult(regions.filterNot(::isRouteStrip)) }
+        listResult(context) { onResult(it.getOrDefault(emptyList())) }
 
-    private fun all(context: Context, onResult: (List<OfflineRegion>) -> Unit) {
+    /** Keeps a failed database read distinct from a successful empty list. */
+    fun listResult(context: Context, onResult: (Result<List<OfflineRegion>>) -> Unit) =
+        allResult(context) { result -> onResult(result.map { it.filterNot(::isRouteStrip) }) }
+
+    private fun all(context: Context, onResult: (List<OfflineRegion>) -> Unit) =
+        allResult(context) { onResult(it.getOrDefault(emptyList())) }
+
+    private fun allResult(context: Context, onResult: (Result<List<OfflineRegion>>) -> Unit) {
         OfflineManager.getInstance(context).listOfflineRegions(
             object : OfflineManager.ListOfflineRegionsCallback {
-                override fun onList(regions: Array<OfflineRegion>?) = onResult(regions?.toList().orEmpty())
-                override fun onError(error: String) = onResult(emptyList())
+                override fun onList(regions: Array<OfflineRegion>?) =
+                    onResult(Result.success(regions?.toList().orEmpty()))
+
+                override fun onError(error: String) = onResult(Result.failure(IllegalStateException(error)))
             },
         )
     }

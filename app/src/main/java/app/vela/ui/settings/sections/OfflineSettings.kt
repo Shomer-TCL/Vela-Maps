@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -74,7 +76,18 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         Spacer(Modifier.height(4.dp))
         PageIntro(stringResource(R.string.settings_offline_hint))
         var regions by remember { mutableStateOf<List<OfflineRegion>>(emptyList()) }
-        LaunchedEffect(Unit) { OfflineMaps.list(context) { regions = it } }
+        var regionsTick by remember { mutableStateOf(0) }
+        var regionsLoaded by remember { mutableStateOf(false) }
+        var regionsFailed by remember { mutableStateOf(false) }
+        LaunchedEffect(context, regionsTick) {
+            regionsLoaded = false
+            regionsFailed = false
+            val result = suspendCancellableCoroutine<Result<List<OfflineRegion>>> { pending ->
+                OfflineMaps.listResult(context) { pending.resume(it) }
+            }
+            result.onSuccess { regions = it; regionsLoaded = true }
+                .onFailure { regionsFailed = true }
+        }
         // -1 = not loaded yet; used only to decide the "saved areas predate offline addresses" nudge below.
         var offlineAddrCount by remember { mutableStateOf(-1) }
         LaunchedEffect(Unit) { vm.offlineAddressCount { offlineAddrCount = it } }
@@ -230,7 +243,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                     title = stringResource(R.string.settings_delete_offline_all_title),
                     text = { Text(stringResource(R.string.settings_delete_offline_all_body, fmtMb(storage?.let { it.mapsMb + it.routingMb + it.placesMb } ?: 0))) },
                     confirmText = stringResource(R.string.settings_delete_offline_all),
-                    onConfirm = { confirmDeleteAll = false; vm.deleteAllOfflineData(); storageScope.launch { kotlinx.coroutines.delay(1500); storageTick++; OfflineMaps.list(context) { regions = it } } },
+                    onConfirm = { confirmDeleteAll = false; vm.deleteAllOfflineData(); storageScope.launch { kotlinx.coroutines.delay(1500); storageTick++; regionsTick++ } },
                     dismissText = stringResource(R.string.settings_cancel),
                     onDismiss = { confirmDeleteAll = false },
                 )
@@ -288,7 +301,15 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             .minByOrNull { (it.n - it.s) * (it.e - it.w) }
         SettingsGroup {
             val cellGroups = state.cellsInstalled.groupBy { it.regionId }.values.sortedBy { it.first().regionName }
-            if (regions.isEmpty() && installedRegions.isEmpty() && cellGroups.isEmpty()) {
+            if (regionsFailed) {
+                Hint(stringResource(R.string.settings_downloaded_areas_unavailable))
+                FilledTonalButton(
+                    onClick = { regionsTick++ },
+                    modifier = Modifier.padding(horizontal = 16.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
+                ) { Text(stringResource(R.string.settings_downloaded_areas_retry)) }
+            } else if (!regionsLoaded) {
+                Hint(stringResource(R.string.settings_downloaded_areas_loading))
+            } else if (regions.isEmpty() && installedRegions.isEmpty() && cellGroups.isEmpty()) {
                 Hint(stringResource(R.string.settings_downloaded_none))
             }
             regions.forEachIndexed { ri, r ->
@@ -301,7 +322,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                         Text(OfflineMaps.nameOf(r), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         Text(stringResource(R.string.settings_downloaded_area), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = { OfflineMaps.delete(r) { OfflineMaps.packDatabase(context) { OfflineMaps.list(context) { regions = it } } } }) {
+                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = { OfflineMaps.delete(r) { OfflineMaps.packDatabase(context) { regionsTick++ } } }) {
                         Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_offline_delete_area))
                     }
                 }

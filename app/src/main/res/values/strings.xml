@@ -307,6 +307,9 @@
     <string name="settings_download">Download</string>
     <string name="settings_region_whole_or_pieces">One file, or %1$d pieces below</string> <!-- format -->
     <string name="settings_downloaded_title">Downloaded</string>
+    <string name="settings_downloaded_areas_loading">Checking saved map areas…</string>
+    <string name="settings_downloaded_areas_unavailable">Could not check saved map areas.</string>
+    <string name="settings_downloaded_areas_retry">Try again</string>
     <string name="settings_downloaded_none">Nothing downloaded yet. Save the area you are looking at above, or pick a state or country below.</string>
     <string name="settings_downloaded_area">Saved area</string>
     <string name="settings_region_group_title">All of %1$s</string> <!-- format -->
