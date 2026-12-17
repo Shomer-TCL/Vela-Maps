@@ -8,6 +8,7 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.SearchTemplate
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.vela.core.model.Place
@@ -45,11 +46,35 @@ class SearchCarScreen(
     private var contacts: List<ContactAddresses.Entry> = emptyList()
     private var searching = false
     private var searchJob: Job? = null
+    private var openingContact = false
+    private var refreshOnStart = false
+
+    private fun ownsSearch(): Boolean =
+        app.vela.car.CarBridge.owns(deps.sessionOwner) &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
     /** What is in the box now; blank shows the destinations. */
     private var typed = ""
 
 
     init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                if (!openingContact) return
+                searchJob?.cancel()
+                searchJob = null
+                openingContact = false
+                searching = false
+                refreshOnStart = true
+            }
+
+            override fun onStart(owner: LifecycleOwner) {
+                if (refreshOnStart) {
+                    refreshOnStart = false
+                    invalidate()
+                }
+            }
+        })
         // Searched once the screen exists, so the first invalidate reaches the host.
         initialQuery?.let { query ->
             searching = true
@@ -61,8 +86,12 @@ class SearchCarScreen(
 
     override fun onGetTemplate(): Template {
         val callback = object : SearchTemplate.SearchCallback {
-            override fun onSearchTextChanged(searchText: String) = runSearch(searchText, submit = false)
-            override fun onSearchSubmitted(searchText: String) = runSearch(searchText, submit = true)
+            override fun onSearchTextChanged(searchText: String) {
+                if (ownsSearch()) runSearch(searchText, submit = false)
+            }
+            override fun onSearchSubmitted(searchText: String) {
+                if (ownsSearch()) runSearch(searchText, submit = true)
+            }
         }
         // With nothing typed the list is the destinations, as Google's car search opens on its
         // Recent tab: the keyboard waits for a tap on the box so they can be seen.
@@ -79,14 +108,18 @@ class SearchCarScreen(
                 landing.take(LANDING_ROWS - 1).forEach { d ->
                     list.addItem(
                         MainCarScreen.destinationRow(carContext, d, browsable = false) {
-                            screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                            if (ownsSearch() && typed.isBlank()) {
+                                screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                            }
                         },
                     )
                 }
                 list.addItem(
                     Row.Builder()
                         .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
-                        .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
+                        .setOnClickListener {
+                            if (ownsSearch() && typed.isBlank()) screenManager.push(NearbyCarScreen(carContext, deps))
+                        }
                         .build(),
                 )
             } else if (results.isEmpty() && contacts.isEmpty() && queries.isEmpty()) {
@@ -112,7 +145,9 @@ class SearchCarScreen(
                             // NOT browsable — SearchTemplate rows are plain clickable results (browsable
                             // implies a drill-in sublist and isn't valid here). onClick pushes preview.
                             .setOnClickListener {
-                                screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location))
+                                if (ownsSearch() && results.any { it.id == p.id && it.location == p.location }) {
+                                    screenManager.push(RoutePreviewCarScreen(carContext, deps, p.name, p.location))
+                                }
                             }
                             .build(),
                     )
@@ -122,7 +157,7 @@ class SearchCarScreen(
                         Row.Builder()
                             .setTitle(q)
                             .addText(carContext.getString(app.vela.R.string.car_search))
-                            .setOnClickListener { runSearch(q, submit = true) }
+                            .setOnClickListener { if (ownsSearch() && q in queries) runSearch(q, submit = true) }
                             .build(),
                     )
                 }
@@ -134,6 +169,7 @@ class SearchCarScreen(
 
     private fun runSearch(text: String, submit: Boolean) {
         searchJob?.cancel()
+        openingContact = false
         typed = text
         if (text.isBlank()) {
             results = emptyList(); queries = emptyList(); contacts = emptyList(); searching = false; invalidate(); return
@@ -168,11 +204,12 @@ class SearchCarScreen(
             // No signal, or the online answer came back empty: the downloaded packs, the way the
             // phone's offline search reads them (a typed address leads, then places). The data
             // source never reads the packs itself, so without this the car found nothing offline.
+            ensureActive()
             if (found.isEmpty() && foundQueries.isEmpty()) {
                 found = withContext(Dispatchers.IO) { offlineSearch(text, near) }
             }
             ensureActive()
-            contacts = foundContacts
+            contacts = if (app.vela.ui.ContactsSearch.enabled.value) foundContacts else emptyList()
             results = found
             queries = foundQueries
             searching = false
@@ -192,7 +229,9 @@ class SearchCarScreen(
 
     /** Geocode the contact's address (the one string that leaves the phone) and preview a route. */
     private fun openContact(e: ContactAddresses.Entry) {
+        if (!ownsSearch() || !app.vela.ui.ContactsSearch.enabled.value || e !in contacts) return
         searchJob?.cancel()
+        openingContact = true
         searching = true
         invalidate()
         searchJob = lifecycleScope.launch {
@@ -206,8 +245,9 @@ class SearchCarScreen(
             }
             // The provider may finish even after a new search has canceled this request.
             ensureActive()
+            openingContact = false
             searching = false
-            if (hit != null) {
+            if (hit != null && ownsSearch() && app.vela.ui.ContactsSearch.enabled.value) {
                 screenManager.push(RoutePreviewCarScreen(carContext, deps, e.name, hit.location))
             } else {
                 invalidate()
@@ -215,9 +255,11 @@ class SearchCarScreen(
         }
     }
 
-    private fun offlineSearch(text: String, near: app.vela.core.model.LatLng?): List<Place> {
+    private suspend fun offlineSearch(text: String, near: app.vela.core.model.LatLng?): List<Place> {
+        kotlin.coroutines.coroutineContext.ensureActive()
         val addrs = if (app.vela.core.data.OfflineAddressStore.looksLikeAddress(text))
             runCatching { deps.offlineAddresses.geocode(text, near, limit = 4) }.getOrDefault(emptyList()) else emptyList()
+        kotlin.coroutines.coroutineContext.ensureActive()
         val pois = runCatching { deps.offlinePois.search(text, near, limit = 12) }.getOrDefault(emptyList())
         return (addrs + pois).distinctBy { it.id }
     }
