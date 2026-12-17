@@ -9193,11 +9193,15 @@ class MapViewModel @Inject constructor(
      * Cancel is the card's; a canceled or failed cell leaves the ones before it installed.
      */
     private fun downloadCells(cells: List<app.vela.offline.CellStore.Cell>) {
-        if (_state.value.routingDownloadingId != null) return
+        val state = _state.value
+        if (cells.isEmpty() || state.routingDownloadingId != null || state.poiPackDownloadingId != null ||
+            state.regionUpdatingId != null || state.regionDownloadName != null || state.storageMovePct != null
+        ) return
         val name = cells.first().regionName
         regionCancel.set(false)
         _state.update { it.copy(routingDownloadingId = CELLS_DOWNLOAD_ID, routingDownloadPct = 0, regionDownloadName = name) }
         downloadLaunch(name) {
+            val completedRevs = mutableMapOf<Pair<String, String>, Int>()
             var got = 0
             try {
                 for ((i, cell) in cells.withIndex()) {
@@ -9206,7 +9210,11 @@ class MapViewModel @Inject constructor(
                         it.copy(routingDownloadPct = 0, regionDownloadName = appContext.getString(R.string.mapvm_cells_progress, name, i + 1, cells.size))
                     }
                     val ok = cellStore.download(cell, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
-                    if (ok) got++ else if (!regionCancel.get()) break
+                    if (ok) {
+                        got++
+                        val key = cell.regionId to cell.id
+                        completedRevs[key] = maxOf(completedRevs[key] ?: cell.rev, cell.rev)
+                    } else if (!regionCancel.get()) break
                 }
             } finally {
                 poiPackStore.registerPacks()
@@ -9216,7 +9224,11 @@ class MapViewModel @Inject constructor(
                         routingDownloadingId = null, regionDownloadName = null,
                         routingInstalledIds = obfStore.installedIds(), poiPackInstalledIds = poiPackStore.installedIds(),
                         cellsInstalled = cellStore.installed(),
-                        cellUpdates = it.cellUpdates.mapValues { (_, cs) -> cs.filter { c -> cells.none { d -> d.id == c.id } } }.filterValues { cs -> cs.isNotEmpty() },
+                        // Failed/canceled cells remain available to retry. Keep any newer update
+                        // that appeared while an older revision was being downloaded, too.
+                        cellUpdates = it.cellUpdates.mapValues { (_, cs) ->
+                            cs.filter { c -> completedRevs[c.regionId to c.id]?.let { rev -> c.rev > rev } ?: true }
+                        }.filterValues { cs -> cs.isNotEmpty() },
                     )
                 }
                 refreshPlacesOverlays()
