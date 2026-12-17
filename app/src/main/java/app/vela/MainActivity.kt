@@ -174,6 +174,11 @@ class MainActivity : ComponentActivity() {
         return typing && app.vela.ui.MapKeys.handle(event)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) app.vela.ui.MapKeys.cancelSelect()
+    }
+
     override fun onUserLeaveHint() {
         @Suppress("DEPRECATION")
         super.onUserLeaveHint()

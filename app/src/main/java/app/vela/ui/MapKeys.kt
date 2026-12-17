@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import app.vela.ui.map.MapCover
 import app.vela.ui.map.MapDpadController
 
+/** Identifies one physical down/up sequence, not merely the assigned key code. */
+internal data class MapKeyPress(val code: Int, val deviceId: Int, val downTime: Long) {
+    constructor(event: KeyEvent) : this(event.keyCode, event.deviceId, event.downTime)
+}
+
 /**
  * Hardware keys that move the map from anywhere on it, without engaging the map target first
  * (issue #694): zoom, pan, rotate, and a select key that taps the middle of the visible map, held
@@ -32,9 +37,17 @@ object MapKeys {
 
     /** The map's key seam, wired by the map view while it is on screen. */
     @Volatile var controller: MapDpadController? = null
+        set(value) {
+            if (field !== value) cancelSelect()
+            field = value
+        }
 
     /** False while a Settings page covers the map. */
     @Volatile var mapShowing = true
+        set(value) {
+            if (!value) cancelSelect()
+            field = value
+        }
 
     /** "Show the crosshair" (Settings > Navigation, with the map keys), on by default: the select
      *  key's crosshair shows while the keys are in use and fades [CROSSHAIR_SHOW_MS] after the last.
@@ -79,17 +92,27 @@ object MapKeys {
     private var selectHeld = false
     /** The select key's down was seen here. A key that typed into a field was taken on its down,
      *  and its up alone must not tap the map. */
-    private var selectDown = false
+    private var selectDown: MapKeyPress? = null
+
+    internal fun cancelSelect() {
+        selectHeld = false
+        selectDown = null
+    }
 
     fun init(context: Context) {
         val p = prefs(context)
-        for (a in Action.entries) codes.getValue(a).intValue = p.getInt(a.pref, 0)
-        crosshair.value = p.getBoolean(CROSSHAIR_PREF, true)
+        val used = mutableSetOf<Int>()
+        for (a in Action.entries) {
+            val code = try { p.getInt(a.pref, 0) } catch (_: ClassCastException) { 0 }
+            codes.getValue(a).intValue = if (assignable(code) && used.add(code)) code else 0
+        }
+        crosshair.value = try { p.getBoolean(CROSSHAIR_PREF, true) } catch (_: ClassCastException) { true }
     }
 
     /** Gives [keyCode] to [action]. One key does one thing: giving it here takes it from any
      *  other action. 0 clears the action. */
     fun set(context: Context, action: Action, keyCode: Int) {
+        cancelSelect()
         if (keyCode != 0) for ((a, s) in codes) if (a != action && s.intValue == keyCode) s.intValue = 0
         codes.getValue(action).intValue = keyCode
         save(context)
@@ -97,6 +120,7 @@ object MapKeys {
 
     /** Sets every action to [KEYPAD]. */
     fun useKeypadLayout(context: Context) {
+        cancelSelect()
         for ((a, s) in codes) s.intValue = KEYPAD[a] ?: 0
         save(context)
     }
@@ -141,20 +165,27 @@ object MapKeys {
 
     private fun select(event: KeyEvent, c: MapDpadController) {
         if (!MapCover.selectLive) {
-            selectHeld = false
-            selectDown = false
+            cancelSelect()
+            return
+        }
+        val press = MapKeyPress(event)
+        if (event.isCanceled) {
+            if (selectDown == press) cancelSelect()
             return
         }
         when {
-            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> { selectHeld = false; selectDown = true }
-            event.action == KeyEvent.ACTION_DOWN -> if (selectDown && !selectHeld && event.eventTime - event.downTime >= LONG_PRESS_MS) {
+            event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> {
+                selectHeld = false
+                selectDown = press
+            }
+            event.action == KeyEvent.ACTION_DOWN -> if (selectDown == press && !selectHeld && event.eventTime - event.downTime >= LONG_PRESS_MS) {
                 selectHeld = true
                 MapCover.center()?.let { (x, y) -> c.longPressAt(x, y) }
             }
-            event.action == KeyEvent.ACTION_UP -> {
-                if (selectDown && !selectHeld) MapCover.center()?.let { (x, y) -> c.tapAt(x, y) }
-                selectHeld = false
-                selectDown = false
+            event.action == KeyEvent.ACTION_UP && selectDown == press -> {
+                val tap = !selectHeld
+                cancelSelect()
+                if (tap) MapCover.center()?.let { (x, y) -> c.tapAt(x, y) }
             }
         }
     }

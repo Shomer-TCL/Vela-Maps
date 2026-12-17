@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.vela.R
+import app.vela.ui.MapKeyPress
 import app.vela.ui.MapKeys
 import app.vela.ui.dpadClickable
 import app.vela.ui.dpadHighlight
@@ -120,9 +122,10 @@ private fun KeyRow(label: String, keyCode: Int, onClick: () -> Unit) {
 @Composable
 private fun KeyCaptureDialog(title: String, onKey: (Int) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
+    var candidate by remember { mutableStateOf<MapKeyPress?>(null) }
     LaunchedEffect(Unit) {
         repeat(30) {
-            if (runCatching { focus.requestFocus() }.isSuccess) return@LaunchedEffect
+            if (runCatching { focus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             kotlinx.coroutines.delay(50)
         }
     }
@@ -137,11 +140,23 @@ private fun KeyCaptureDialog(title: String, onKey: (Int) -> Unit, onClear: () ->
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
+                        .onFocusChanged { if (!it.isFocused) candidate = null }
                         .dpadHighlight(RoundedCornerShape(12.dp))
                         .onPreviewKeyEvent { ev ->
-                            val code = ev.nativeKeyEvent.keyCode
-                            if (!MapKeys.assignable(code)) return@onPreviewKeyEvent false
-                            if (ev.type == KeyEventType.KeyDown) onKey(code)
+                            val event = ev.nativeKeyEvent
+                            if (!MapKeys.assignable(event.keyCode)) {
+                                if (ev.type == KeyEventType.KeyDown) candidate = null
+                                return@onPreviewKeyEvent false
+                            }
+                            val press = MapKeyPress(event)
+                            when {
+                                ev.type == KeyEventType.KeyDown && event.repeatCount == 0 ->
+                                    candidate = press.takeUnless { event.isCanceled }
+                                ev.type == KeyEventType.KeyUp && candidate == press -> {
+                                    candidate = null
+                                    if (!event.isCanceled) onKey(event.keyCode)
+                                }
+                            }
                             true
                         }
                         .focusable()
