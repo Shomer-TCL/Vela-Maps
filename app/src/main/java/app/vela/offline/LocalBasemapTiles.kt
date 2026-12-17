@@ -61,16 +61,22 @@ object LocalBasemapTiles : Interceptor {
      *  and one header read per file). The world file and shallow bakes are left out. */
     private var signature = ""
 
+    @Synchronized
     fun refresh(installed: Map<String, File>, worldId: String, fullZoom: Int) {
-        val sig = installed.entries.sortedBy { it.key }.joinToString("|") { (id, f) -> "$id:${f.length()}:${f.lastModified()}" }
+        val sig = installed.entries.sortedBy { it.key }.joinToString("|", prefix = "$worldId/$fullZoom|") { (id, f) ->
+            "$id:${f.absolutePath}:${f.length()}:${f.lastModified()}"
+        }
         if (sig == signature) return
-        signature = sig
-        archives = installed.filter { (id, f) -> id != worldId && f.exists() }
+        val next = installed.filter { (id, f) -> id != worldId && f.exists() }
             .mapNotNull { (id, f) ->
                 val h = PmtilesReader.header(f) ?: return@mapNotNull null
                 if (h.maxZoom < fullZoom) null else Archive(id, f, h.maxZoom)
             }
-        synchronized(coveredCache) { coveredCache.clear() }
+        synchronized(coveredCache) {
+            archives = next
+            coveredCache.clear()
+        }
+        signature = sig
         android.util.Log.i("VelaLocalTiles", "downloaded basemaps usable online: ${archives.joinToString { it.id }.ifEmpty { "none" }} (of ${installed.size} installed)")
     }
 
@@ -79,8 +85,12 @@ object LocalBasemapTiles : Interceptor {
         val list = archives
         if (list.isEmpty()) return chain.proceed(req)
         val m = TILE_URL.find(req.url.toString()) ?: return chain.proceed(req)
-        val z = m.groupValues[1].toInt(); val x = m.groupValues[2].toInt(); val y = m.groupValues[3].toInt()
+        val z = m.groupValues[1].toIntOrNull() ?: return chain.proceed(req)
+        val x = m.groupValues[2].toIntOrNull() ?: return chain.proceed(req)
+        val y = m.groupValues[3].toIntOrNull() ?: return chain.proceed(req)
+        if (z !in 0..30 || x !in 0 until (1 shl z) || y !in 0 until (1 shl z)) return chain.proceed(req)
         val bytes = tile(list, z, x, y) ?: return chain.proceed(req)
+        if (archives !== list) return chain.proceed(req)
         served++
         if (served == 1L || served % 50 == 0L) android.util.Log.i("VelaLocalTiles", "basemap tiles from downloaded files: $served")
         return Response.Builder()
@@ -96,6 +106,9 @@ object LocalBasemapTiles : Interceptor {
     private fun tile(list: List<Archive>, z: Int, x: Int, y: Int): ByteArray? {
         val key = "$z/$x/$y"
         val id = synchronized(coveredCache) {
+            // A request may have captured its archive list just before a move or refresh.
+            // It must not seed the new list's coverage cache (including cached nulls).
+            if (archives !== list) return null
             if (coveredCache.containsKey(key)) coveredCache[key]
             else coveringId(list, z, x, y).also { coveredCache[key] = it }
         } ?: return null
