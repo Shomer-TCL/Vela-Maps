@@ -19,6 +19,7 @@ import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.vela.car.CarMapRenderer
@@ -26,6 +27,8 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
 import app.vela.service.NavigationService
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Route preview for a chosen destination: fetches routes via [app.vela.core.data.MapDataSource],
@@ -43,6 +46,7 @@ class RoutePreviewCarScreen(
     private var loading = true
     private var fetched = false
     private var origin: LatLng? = null
+    private var startJob: Job? = null
 
     init { lifecycle.addObserver(this) }
 
@@ -52,6 +56,11 @@ class RoutePreviewCarScreen(
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         showSelected(renderer)
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        startJob?.cancel()
+        startJob = null
     }
 
     /** The selected route framed in blue, the other listed routes in gray under it. */
@@ -153,8 +162,7 @@ class RoutePreviewCarScreen(
                 from = deps.locationProvider.lastKnown()
                 tries++
             }
-            origin = from
-            routes = if (from == null) emptyList()
+            val loadedRoutes = if (from == null) emptyList()
             else runCatching {
                 // The avoid settings (car Settings or the phone's chooser); without them a car
                 // preview offered toll roads to a driver who had turned tolls off.
@@ -165,19 +173,28 @@ class RoutePreviewCarScreen(
                     avoidFerries = app.vela.core.data.RoutingPrefs.avoidFerries,
                 )
             }.getOrDefault(emptyList())
+            ensureActive()
+            origin = from
+            routes = loadedRoutes
             loading = false
             invalidate()
-            showSelected(deps.mapRenderer(carContext)) // frame the route once fetched
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                showSelected(deps.mapRenderer(carContext))
+            }
         }
     }
 
     private fun startNav() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || startJob?.isActive == true) return
         val from = origin ?: deps.locationProvider.lastKnown() ?: return
         val picked = routes.getOrNull(selected) ?: routes.firstOrNull() ?: return
-        lifecycleScope.launch {
+        startJob = lifecycleScope.launch {
             val named = if (picked.provisional) {
                 runCatching { deps.mapDataSource.nameRoute(picked, from, dest, TravelMode.DRIVE) }.getOrDefault(picked)
             } else picked
+            // A provider may return after cancellation, or runCatching may consume it.
+            ensureActive()
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             // Speak through the user's chosen engine, the same mapping as the phone's init path:
             // no pick or a vela.* pick means the in-process Piper voice when it is installed (the
             // service attaches the synth), else the system TTS. Until 2026-09-21 the car always
