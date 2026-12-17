@@ -140,7 +140,9 @@ class SearchCarScreen(
         }
         // Only a submit shows the spinner: while typing the previous rows stay up and are
         // replaced when the next answer lands, the way the Google app's list behaves.
-        if (submit) { searching = true; invalidate() }
+        // A keystroke can supersede a submitted search or contact lookup that was loading.
+        // Show the previous rows during the new debounce, not the canceled operation's spinner.
+        if (searching != submit) { searching = submit; invalidate() }
         searchJob = lifecycleScope.launch {
             if (!submit) delay(300) // debounce
             val near = deps.locationProvider.lastKnown()
@@ -195,7 +197,15 @@ class SearchCarScreen(
         invalidate()
         searchJob = lifecycleScope.launch {
             val near = deps.locationProvider.lastKnown()
-            val hit = runCatching { deps.mapDataSource.search(e.address, near).places.firstOrNull() }.getOrNull()
+            val hit = try {
+                deps.mapDataSource.search(e.address, near).places.firstOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            // The provider may finish even after a new search has canceled this request.
+            ensureActive()
             searching = false
             if (hit != null) {
                 screenManager.push(RoutePreviewCarScreen(carContext, deps, e.name, hit.location))
