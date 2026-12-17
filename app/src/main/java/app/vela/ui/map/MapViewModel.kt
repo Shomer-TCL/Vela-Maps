@@ -1530,6 +1530,8 @@ class MapViewModel @Inject constructor(
                     // Looking far away and nothing here starts with the typed name: the place you
                     // mean is probably near you (user 2026-09-22), so its rows lead.
                     val home = homeSuggestions(term, near, autoPlaces)
+                    ensureActive()
+                    if (_state.value.query.trim() != term) return@launch
                     val deduped = (addrLead + home + autoPlaces.filterNot { a -> home.any { h -> h.featureId != null && h.featureId == a.featureId } }).filterNot {
                         nameLocKey(it) in localNameLoc || (it.featureId != null && it.featureId in localFids)
                     }
@@ -1540,6 +1542,7 @@ class MapViewModel @Inject constructor(
             val res = runCatching { dataSource.search(term, near, spanM0, rankFrom = rankBias(near)).places }.getOrDefault(emptyList())
             val photon = photonDeferred?.await().orEmpty()
             val localAddrs = localDeferred?.await().orEmpty()
+            ensureActive()
             if (_state.value.query.trim() == term) { // ignore if the query changed meanwhile
                 // Google gets the viewport bias, but keyless ranking for a PARTIAL address is
                 // weak - "123 main st" happily led with matches states away while the one in
@@ -1681,7 +1684,7 @@ class MapViewModel @Inject constructor(
      */
     fun openContactAddress(name: String, address: String) {
         val near = plausibleBias(_state.value.myLocation) ?: plausibleBias(mapCenter)
-        searchJob?.cancel()
+        cancelSearchWork()
         suggestJob?.cancel()
         _state.update { it.copy(searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
         searchJob = viewModelScope.launch {
@@ -1694,6 +1697,7 @@ class MapViewModel @Inject constructor(
             val hit = online ?: withContext(Dispatchers.IO) {
                 runCatching { addressStore.geocode(address, near, 1).firstOrNull() }.getOrNull()
             } ?: runCatching { if (!isOnline()) pickAddressHit(dataSource.search(address, near).places) else null }.getOrNull()
+            ensureActive()
             _state.update { it.copy(searching = false) }
             if (hit == null) { searchRecent(address); return@launch }
             // A bare place on purpose: whatever else the geocoder knew about that spot is not
@@ -1751,6 +1755,8 @@ class MapViewModel @Inject constructor(
         openDirectionsOnResult = false
         linkMode = null
         suggestJob?.cancel()
+        cancelSearchWork()
+        narrowToView = null
         val backToTrip = _state.value.alongRouteDest
         if (backToTrip != null) {
             _state.update {
@@ -2338,6 +2344,20 @@ class MapViewModel @Inject constructor(
     private var moreJob: Job? = null
     private var branchFocus: Place? = null
     private var branchStripped = false
+
+    private fun cancelSearchWork() {
+        searchJob?.cancel()
+        searchJob = null
+        moreJob?.cancel()
+        moreJob = null
+        moreSearch = null
+        branchFocus = null
+        _state.update {
+            it.copy(searching = false, resultsLoadingMore = false, resultsMoreQuery = null,
+                resultsBranches = false, resultsBranchesLoaded = false)
+        }
+    }
+
     fun loadMoreResults() {
         val (q, near, spanM) = moreSearch ?: return
         val s = _state.value
@@ -2348,6 +2368,7 @@ class MapViewModel @Inject constructor(
             moreJob?.cancel()
             moreJob = viewModelScope.launch {
                 val merged = runCatching { dataSource.searchBranches(q, focus, _state.value.results, near, spanM, rankBias(near), stripped = branchStripped) }.getOrNull()
+                ensureActive()
                 branchFocus = null
                 _state.update {
                     if (it.query != q) it.copy(resultsLoadingMore = false)
@@ -2361,6 +2382,7 @@ class MapViewModel @Inject constructor(
         moreJob?.cancel()
         moreJob = viewModelScope.launch {
             val got = runCatching { dataSource.searchMore(q, near, spanM, rankBias(near), moreFromPage) }.getOrDefault(emptyList())
+            ensureActive()
             val have = _state.value.results
             val key = { p: Place -> p.featureId ?: "${p.name.lowercase()}|${(p.location.lat * 2000).toInt()}|${(p.location.lng * 2000).toInt()}" }
             val seen = have.map(key).toHashSet()
@@ -2641,6 +2663,8 @@ class MapViewModel @Inject constructor(
 
     private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true) {
         if (q.isEmpty()) return
+        cancelSearchWork()
+        suggestJob?.cancel()
         // Pasted coordinates ("37.77, -122.42" or a geo: string) drop a reverse-geocoded pin
         // there instead of going to the search endpoint as text - same handling a bare external
         // geo: link gets. Strict whole-string match, so addresses with numbers still search.
@@ -2671,13 +2695,11 @@ class MapViewModel @Inject constructor(
             offlineLatchJob?.cancel()
             _state.update { if (it.offline) it.copy(offline = false) else it }
         }
-        suggestJob?.cancel()
         if (remember) {
             openNowBase = null // a search of the user's own: the chip's reworded one is over
             recentStore.add(q)
             _state.update { it.copy(recents = recentStore.recent()) }
         }
-        searchJob?.cancel()
         searchJob = viewModelScope.launch {
             // A fresh typed search leaves any along-route browse: picks open places normally again.
             _state.update { it.copy(openListId = null, searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), showSearchThisArea = false, resultsCollapsed = if (expand) false else it.resultsCollapsed, alongRouteDest = null) }
@@ -2785,6 +2807,7 @@ class MapViewModel @Inject constructor(
                         runCatching { offlinePoiStore.count() > 0 || addressStore.count() > 0 || addressStore.streetCount() > 0 }.getOrDefault(false)
                     merged to have
                 }
+                ensureActive()
                 _state.update {
                     when {
                         // No "Offline results" banner — the quiet offline indicator (globe-slash + the
@@ -2870,6 +2893,7 @@ class MapViewModel @Inject constructor(
                 val geocoded = if (isAddress && res.places.none { carries(it) && (near == null || it.location.distanceTo(near) < ADDRESS_SEARCH_SPAN_M) }) {
                     runCatching { dataSource.suggest(q, near, spanM).places.filter(::carries).take(3) }.getOrDefault(emptyList())
                 } else emptyList()
+                ensureActive()
                 if (isAddress) android.util.Log.i("VelaSearch", "address query: ${res.places.count(::carries)} of ${res.places.size} result(s) are it, geocoder added ${geocoded.size}")
                 // A NAME TYPED WHILE LOOKING FAR AWAY (user 2026-09-22: a local restaurant's name
                 // typed with the map over another country opened a fuzzy match over there). When
@@ -2965,6 +2989,7 @@ class MapViewModel @Inject constructor(
                     // isn't showing up" report): try the on-device OSM index (it may hold a small local
                     // place Google misses), and if that's empty too, say "No results" plainly.
                     val offline = offlineSearch(q, near)
+                    ensureActive()
                     _state.update {
                         if (offline.isNotEmpty())
                             it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false, offline = false)
@@ -2975,11 +3000,14 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
             } catch (e: CalibrationNeededException) {
+                ensureActive()
                 _state.update { it.copy(status = appContext.getString(R.string.mapvm_search_needs_recalibration, e.message), searching = false) }
             } catch (e: Exception) {
+                ensureActive()
                 // Network/Google failure → fall back to the offline OSM index (POIs + address geocode, same
                 // as the straight-offline branch so an address still resolves when the scrape times out).
                 val offline = offlineSearch(q, near)
+                ensureActive()
                 if (offline.isNotEmpty()) {
                     _state.update { it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false) }
                 } else if (isConnectivityError(e)) {
@@ -3047,7 +3075,7 @@ class MapViewModel @Inject constructor(
         val route = if (_state.value.navigating) RouteCorridor.ahead(full, _state.value.nav.traveledM) else full
         suggestJob?.cancel()
         recentStore.add(query)
-        searchJob?.cancel()
+        cancelSearchWork()
         searchJob = viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -3082,6 +3110,7 @@ class MapViewModel @Inject constructor(
                     val d = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { dataSource.detourAlongRoute(route, along) }
                     withTimeoutOrNull(DETOUR_WAIT_MS) { d.await() } ?: run { d.cancel(); null }
                 }
+                ensureActive()
                 val shown = priced ?: along
                 _state.update {
                     it.copy(
@@ -3094,6 +3123,7 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded — don't run the error update on a dead job
             } catch (e: Exception) {
+                ensureActive()
                 _state.update { it.copy(searching = false, status = appContext.getString(R.string.mapvm_search_failed)) }
             }
         }
@@ -3393,7 +3423,7 @@ class MapViewModel @Inject constructor(
         // A drive is under way: the trip's chooser would open under the nav bar and its card over
         // the turn banner. It says so instead.
         if (_state.value.navigating) { flashStatus(appContext.getString(R.string.link_trip_while_navigating)); return }
-        linkTripJob?.cancel(); cancelRouteRequest(); searchJob?.cancel(); suggestJob?.cancel()
+        linkTripJob?.cancel(); cancelRouteRequest(); cancelSearchWork(); suggestJob?.cancel()
         openDirectionsOnResult = false
         linkPlan = null
         val mids = all.filter { !it.via }
