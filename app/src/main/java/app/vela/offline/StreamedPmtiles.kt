@@ -54,7 +54,7 @@ object StreamedPmtiles : Interceptor {
     fun tileSet(uri: String): org.maplibre.android.style.sources.TileSet? {
         val url = uri.removePrefix(PREFIX)
         val key = keyOf(url)
-        val e = entries[key] ?: (open(url) ?: return null).also { entries[key] = it }
+        val e = getOrOpen(url, key) ?: return null
         return org.maplibre.android.style.sources.TileSet("2.2.0", "https://$HOST/$key/{z}/{x}/{y}.pbf").apply {
             minZoom = e.header.minZoom.toFloat()
             maxZoom = e.header.maxZoom.toFloat()
@@ -78,13 +78,21 @@ object StreamedPmtiles : Interceptor {
     /** Opens the archive at [url] if it is not open yet, and returns its tile key (tests). */
     internal fun register(url: String): String? {
         val key = keyOf(url)
-        if (entries[key] == null) entries[key] = open(url) ?: return null
-        return key
+        return if (getOrOpen(url, key) != null) key else null
+    }
+
+    private fun getOrOpen(url: String, key: String): Entry? {
+        entries[key]?.let { return it }
+        val opened = open(url) ?: return entries[key]
+        val winner = entries.putIfAbsent(key, opened)
+        if (winner != null) opened.archive.close()
+        return winner ?: opened
     }
 
     /** The tile at z/x/y of the archive under [key], read again from a fresh open when the file
      *  behind its address was replaced. Null when the archive does not hold it. */
     internal fun tileBytes(key: String, z: Int, x: Int, y: Int): ByteArray? {
+        if (z !in 0..30 || x !in 0 until (1 shl z) || y !in 0 until (1 shl z)) return null
         val e = entries[key] ?: return null
         e.archive.tile(z, x, y)?.let { return it }
         if (!e.archive.replaced) return null
@@ -111,7 +119,12 @@ object StreamedPmtiles : Interceptor {
         val m = TILE.find(req.url.encodedPath)
         // The HTTP reader has no shared state between reads, so tiles are read as MapLibre asks
         // for them, in parallel.
-        val bytes = m?.let { tileBytes(it.groupValues[1], it.groupValues[2].toInt(), it.groupValues[3].toInt(), it.groupValues[4].toInt()) }
+        val bytes = m?.let {
+            val z = it.groupValues[2].toIntOrNull() ?: return@let null
+            val x = it.groupValues[3].toIntOrNull() ?: return@let null
+            val y = it.groupValues[4].toIntOrNull() ?: return@let null
+            tileBytes(it.groupValues[1], z, x, y)
+        }
         val type = "application/x-protobuf"
         return Response.Builder()
             .request(req)

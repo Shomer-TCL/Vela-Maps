@@ -18,6 +18,7 @@ class StreamedPmtilesTest {
     /** The file the fake host serves right now; a test swaps it to play a rebake. */
     @Volatile private var served = archive("first bake")
     private var requests = 0
+    private var wrongRange = false
 
     private val host = OkHttpClient.Builder().addInterceptor { chain ->
         requests++
@@ -26,7 +27,7 @@ class StreamedPmtilesTest {
         val (from, to) = req.header("Range")!!.removePrefix("bytes=").split('-').map { it.toInt() }
         val part = file.copyOfRange(from, minOf(to + 1, file.size))
         Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(206).message("Partial Content")
-            .header("Content-Range", "bytes $from-$to/${file.size}")
+            .header("Content-Range", if (wrongRange) "bytes ${from + 1}-${to + 1}/${file.size}" else "bytes $from-$to/${file.size}")
             .body(part.toResponseBody("application/octet-stream".toMediaType()))
             .build()
     }.build()
@@ -52,6 +53,13 @@ class StreamedPmtilesTest {
         assertEquals("the second bake, longer", String(StreamedPmtiles.tileBytes(key, 12, 100, 200)!!))
         assertEquals("one range read a tile once the new file is open", before + 1, requests)
         assertNull(StreamedPmtiles.tileBytes(key, 12, 101, 200))
+    }
+
+    @Test fun `a same-sized body for the wrong range is not an archive header`() {
+        wrongRange = true
+        val a = PmtilesReader.Archive.http(host, "https://example.invalid/misaligned.pmtiles")
+        assertNull(a.header)
+        assertFalse(a.replaced)
     }
 
     @Test fun `the same length is the same file, and the ETag decides only without one`() {
