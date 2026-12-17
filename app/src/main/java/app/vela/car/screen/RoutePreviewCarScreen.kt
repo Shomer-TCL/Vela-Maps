@@ -3,6 +3,7 @@ package app.vela.car.screen
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import android.text.SpannableString
 import android.text.Spanned
 import androidx.car.app.model.Action
@@ -22,6 +23,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import app.vela.car.CarBridge
 import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
@@ -48,6 +50,13 @@ class RoutePreviewCarScreen(
     private var fetched = false
     private var origin: LatLng? = null
     private var startJob: Job? = null
+    private var fetchJob: Job? = null
+
+    private fun ownsPreview(): Boolean {
+        if (!CarBridge.owns(deps.sessionOwner) || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
+        val screens = carContext.getCarService(ScreenManager::class.java)
+        return screens.stackSize > 0 && screens.top === this
+    }
 
     init { lifecycle.addObserver(this) }
 
@@ -57,11 +66,17 @@ class RoutePreviewCarScreen(
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         renderer.start()
         showSelected(renderer)
+        if (!fetched) invalidate()
     }
 
     override fun onStop(owner: LifecycleOwner) {
         startJob?.cancel()
         startJob = null
+        if (loading) {
+            fetchJob?.cancel()
+            fetchJob = null
+            fetched = false
+        }
     }
 
     /** The selected route framed in blue, the other listed routes in gray under it. */
@@ -94,7 +109,14 @@ class RoutePreviewCarScreen(
         val shown = routes.take(3)
         val list = ItemList.Builder()
         shown.forEach { r -> list.addItem(routeRow(r)) }
-        list.setOnSelectedListener { idx -> selected = idx; showSelected(deps.mapRenderer(carContext)) }
+        list.setOnSelectedListener { idx ->
+            if (ownsPreview() && idx in shown.indices && selected != idx) {
+                startJob?.cancel()
+                startJob = null
+                selected = idx
+                showSelected(deps.mapRenderer(carContext))
+            }
+        }
         list.setSelectedIndex(selected.coerceIn(0, shown.lastIndex))
         builder.setItemList(list.build())
         builder.setNavigateAction(
@@ -119,7 +141,7 @@ class RoutePreviewCarScreen(
     private fun mapAction(iconRes: Int, onClick: () -> Unit): Action =
         Action.Builder()
             .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, iconRes)).build())
-            .setOnClickListener(onClick)
+            .setOnClickListener { if (ownsPreview()) onClick() }
             .build()
 
     private fun routeRow(r: Route): Row {
@@ -153,7 +175,7 @@ class RoutePreviewCarScreen(
         // Don't invalidate() here — this runs during onGetTemplate (which already returns the loading
         // template); invalidate mid-build is a no-op the host discourages. Only invalidate on completion.
         loading = true
-        lifecycleScope.launch {
+        fetchJob = lifecycleScope.launch {
             // The GPS fix may still be locking when this screen opens — poll up to ~15 s for a location
             // instead of giving up immediately (which left the screen stuck on "loading" forever).
             var from = deps.locationProvider.lastKnown()
@@ -175,11 +197,12 @@ class RoutePreviewCarScreen(
                 )
             }.getOrDefault(emptyList())
             ensureActive()
+            if (!CarBridge.owns(deps.sessionOwner)) return@launch
             origin = from
             routes = loadedRoutes
             loading = false
             invalidate()
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            if (ownsPreview()) {
                 showSelected(deps.mapRenderer(carContext))
             }
         }
@@ -194,7 +217,7 @@ class RoutePreviewCarScreen(
     }
 
     private fun startNav() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || startJob?.isActive == true) return
+        if (!ownsPreview() || startJob?.isActive == true) return
         if (!canStartWithLocation()) return
         val from = origin ?: deps.locationProvider.lastKnown() ?: return
         val picked = routes.getOrNull(selected) ?: routes.firstOrNull() ?: return
@@ -204,7 +227,7 @@ class RoutePreviewCarScreen(
             } else picked
             // A provider may return after cancellation, or runCatching may consume it.
             ensureActive()
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !canStartWithLocation()) return@launch
+            if (!ownsPreview() || routes.getOrNull(selected) !== picked || !canStartWithLocation()) return@launch
             // Speak through the user's chosen engine, the same mapping as the phone's init path:
             // no pick or a vela.* pick means the in-process Piper voice when it is installed (the
             // service attaches the synth), else the system TTS. Until 2026-09-21 the car always
