@@ -22,6 +22,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
 import app.vela.core.model.Route
@@ -184,8 +185,17 @@ class RoutePreviewCarScreen(
         }
     }
 
+    private fun canStartWithLocation(): Boolean {
+        if (CarLocationAccess.check(carContext)) return true
+        androidx.car.app.CarToast.makeText(
+            carContext, app.vela.R.string.car_location_denied, androidx.car.app.CarToast.LENGTH_LONG,
+        ).show()
+        return false
+    }
+
     private fun startNav() {
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || startJob?.isActive == true) return
+        if (!canStartWithLocation()) return
         val from = origin ?: deps.locationProvider.lastKnown() ?: return
         val picked = routes.getOrNull(selected) ?: routes.firstOrNull() ?: return
         startJob = lifecycleScope.launch {
@@ -194,7 +204,7 @@ class RoutePreviewCarScreen(
             } else picked
             // A provider may return after cancellation, or runCatching may consume it.
             ensureActive()
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !canStartWithLocation()) return@launch
             // Speak through the user's chosen engine, the same mapping as the phone's init path:
             // no pick or a vela.* pick means the in-process Piper voice when it is installed (the
             // service attaches the synth), else the system TTS. Until 2026-09-21 the car always

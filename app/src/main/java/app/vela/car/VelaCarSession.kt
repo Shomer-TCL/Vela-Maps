@@ -22,7 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -75,13 +75,15 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         feedJob = scope.launch {
             // Wait for the permission: the landing screen asks for it when the car connected
             // before Vela was set up on the phone.
-            CarLocationAccess.granted.first { it }
-            deps.locationProvider.updates().collect { loc ->
-                // The simulated position counts as a fix. A demo drive's fixes do not: the phone
-                // feeds those to the session itself.
-                val gps = loc.provider == android.location.LocationManager.GPS_PROVIDER ||
-                    loc.provider == app.vela.core.location.SIM_PROVIDER
-                if (gps && (!loc.hasAccuracy() || loc.accuracy <= 50f)) carFix(loc)
+            CarLocationAccess.granted.collectLatest { granted ->
+                if (!granted) return@collectLatest
+                deps.locationProvider.updates().collect { loc ->
+                    // The simulated position counts as a fix. A demo drive's fixes do not: the phone
+                    // feeds those to the session itself.
+                    val gps = loc.provider == android.location.LocationManager.GPS_PROVIDER ||
+                        loc.provider == app.vela.core.location.SIM_PROVIDER
+                    if (gps && (!loc.hasAccuracy() || loc.accuracy <= 50f) && CarLocationAccess.check(carContext)) carFix(loc)
+                }
             }
         }
     }
@@ -120,6 +122,11 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
             take.out.position, app.vela.ui.Units.imperial.value, speed,
             accuracyM = acc, bearingDeg = course, fromFix = take.out.accepted,
         )
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        // A host or system permission panel may have changed the grant while this session was covered.
+        CarLocationAccess.check(carContext)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
