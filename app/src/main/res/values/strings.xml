@@ -324,6 +324,7 @@
     <string name="settings_saved_places_hint">Back up your starred places to a file, or restore them on another device. Import merges into what you already have. It never overwrites or removes anything, and it also reads GPX, KML and GeoJSON files exported from other map apps.</string>
     <string name="settings_import_nothing_new">Everything in that file is already saved.</string>
     <string name="settings_import_unreadable">That file could not be opened.</string>
+    <string name="settings_takeout_destination_changed">Import stopped because the destination list changed. Your changes were kept.</string>
     <string name="settings_import_wrong_format">No places found in that file. Vela reads its own exports, and GPX, KML or GeoJSON files saved from other map apps.</string>
     <string name="settings_import_wrong_format_named">No places found in that %1$s file.</string> <!-- format -->
     <string name="settings_lists_import_is_places">That file holds saved places, not lists. Import it from Settings &gt; Saved places &gt; Import.</string>

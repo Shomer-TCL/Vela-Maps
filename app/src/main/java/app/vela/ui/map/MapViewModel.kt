@@ -7657,6 +7657,7 @@ class MapViewModel @Inject constructor(
         val json = runCatching {
             appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
         }.getOrNull() ?: return app.vela.core.data.ImportResult.Unreadable
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (app.vela.core.data.TakeoutCsv.isTakeoutCsv(json)) return importTakeoutCsv(json, listNameFor(uri))
         val res = listStore.importMerge(json)
         if (res is app.vela.core.data.ImportResult.Added) _state.update { it.copy(lists = listStore.lists()) }
@@ -7669,6 +7670,7 @@ class MapViewModel @Inject constructor(
         val json = runCatching {
             appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
         }.getOrNull() ?: return app.vela.core.data.ImportResult.Unreadable
+        kotlin.coroutines.coroutineContext.ensureActive()
         // A Takeout list CSV picked here goes where it belongs, a list (issue #761).
         if (app.vela.core.data.TakeoutCsv.isTakeoutCsv(json)) return importTakeoutCsv(json, listNameFor(uri))
         val res = savedStore.importMerge(json)
@@ -7704,6 +7706,7 @@ class MapViewModel @Inject constructor(
      */
     private suspend fun importTakeoutCsv(text: String, name: String): app.vela.core.data.ImportResult {
         val rows = app.vela.core.data.TakeoutCsv.parse(text)
+        kotlin.coroutines.coroutineContext.ensureActive()
         // A Takeout list with no rows is one, and it makes no list.
         if (rows.isEmpty()) return app.vela.core.data.ImportResult.ListAdded(name, 0, 0, 0)
         val job = synchronized(takeoutLock) {
@@ -7727,12 +7730,34 @@ class MapViewModel @Inject constructor(
         val (existing, listId) = app.vela.core.data.importTarget(listStore.lists(), name, "takeout:$name")
         val previous = existing?.places.orEmpty()
         val known = app.vela.core.data.TakeoutCsv.keyed(previous)
-        // Read again at every save, so a rename or a new icon made while it runs is kept.
-        fun save(all: List<app.vela.core.model.ListPlace>) {
+        // Keep metadata-only edits, but never recreate a deleted destination or replace
+        // places someone changed while this long-running import was looking up rows.
+        var expectedPlaces = existing?.places
+        suspend fun save(all: List<app.vela.core.model.ListPlace>) = withContext(Dispatchers.Main) {
+            ensureActive()
             val current = listStore.lists().firstOrNull { it.id == listId }
-            val list = current?.copy(places = all) ?: app.vela.core.model.PlaceList(id = listId, name = name, icon = "bookmark", places = all)
+            if (current?.places != expectedPlaces) {
+                flashStatus(appContext.getString(R.string.settings_takeout_destination_changed), 6_000L)
+                throw kotlinx.coroutines.CancellationException("Takeout destination changed")
+            }
+            val snapshot = all.toList()
+            val list = current?.copy(places = snapshot)
+                ?: app.vela.core.model.PlaceList(id = listId, name = name, icon = "bookmark", places = snapshot)
             val lists = if (current != null) listStore.update(list) else listStore.create(list)
+            expectedPlaces = snapshot
             _state.update { it.copy(lists = lists) }
+        }
+        // Some providers swallow cancellation internally; a cancelled lookup still must not save.
+        suspend fun lookup(title: String, bias: app.vela.core.model.LatLng?): List<app.vela.core.model.Place> {
+            val result = try {
+                dataSource.search(title, near = bias).places
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            kotlin.coroutines.coroutineContext.ensureActive()
+            return result
         }
         var nextSave = TAKEOUT_SAVE_EVERY
         rows.forEachIndexed { i, row ->
@@ -7758,13 +7783,13 @@ class MapViewModel @Inject constructor(
                     // A feature id's first half is an S2 cell, so a listing row says roughly
                     // where its place is: the search is biased there, which is what finds one
                     // branch of a chain in a list made on a trip.
-                    val hits = runCatching { dataSource.search(title, near = link?.cellCenter() ?: near) }.getOrNull()?.places.orEmpty()
+                    val hits = lookup(title, link?.cellCenter() ?: near)
                     // A list made on a trip is far from here: a keyed row the biased search missed
                     // gets one unbiased search, matched on the key alone.
                     val wide = if (key != null && app.vela.core.data.TakeoutCsv.byKey(hits, key) == null) {
                         lookups++
                         delay(TAKEOUT_LOOKUP_GAP_MS)
-                        runCatching { dataSource.search(title, near = null) }.getOrNull()?.places.orEmpty()
+                        lookup(title, null)
                     } else emptyList()
                     val hit = app.vela.core.data.TakeoutCsv.pick(hits, wide, key, title)
                     if (hit != null) places += app.vela.core.model.ListPlace.of(hit).copy(note = note) else missed++
@@ -7775,6 +7800,7 @@ class MapViewModel @Inject constructor(
                 nextSave = lookups + TAKEOUT_SAVE_EVERY
             }
         }
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (places.isNotEmpty()) save(places)
         val result = app.vela.core.data.ImportResult.ListAdded(name, places.size, missed, needGoogle)
         withContext(Dispatchers.Main) { flashStatus(takeoutOutcome(result), 6_000L) }
