@@ -36,6 +36,7 @@ class CellStore @Inject constructor(
         val id: String, val regionId: String, val regionName: String, val url: String,
         val sizeMb: Double, val installedMb: Double, val rev: Int,
         val s: Double, val w: Double, val n: Double, val e: Double, val parts: List<String>,
+        val partsDeclared: Boolean = true,
     ) {
         fun intersects(bs: Double, bw: Double, bn: Double, be: Double) = s < bn && n > bs && w < be && e > bw
     }
@@ -78,14 +79,16 @@ class CellStore @Inject constructor(
 
     /**
      * Download one cell's zip and install each part into its store under the cell's id. 0..100
-     * progress over the zip's bytes; [active] false mid-stream aborts. True when at least one
-     * part installed; the cell is then listed even if another part failed, so it can be deleted.
+     * progress over the zip's bytes; [active] false mid-stream aborts. True when every declared
+     * part installed. Partial cells are still listed for removal, without recording the new revision.
      */
     suspend fun download(cell: Cell, active: () -> Boolean = { true }, onProgress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
         root.mkdirs()
         val staging = File(root, "${cell.id}.tmp").apply { deleteRecursively(); mkdirs() }
         val box = doubleArrayOf(cell.s, cell.w, cell.n, cell.e)
-        var partsInstalled = 0
+        val partsSeen = mutableSetOf<String>()
+        val partsInstalled = mutableSetOf<String>()
+        var hadInstalledPart = false
         val ok = runCatching {
             downloadHttp.newCall(Request.Builder().url(cell.url).build()).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
@@ -93,7 +96,7 @@ class CellStore @Inject constructor(
                 var lastPct = -1
                 val counting = CountingInputStream(resp.body!!.byteStream()) { read ->
                     if (!active()) error("canceled")
-                    if (total > 0) (100 * read / total).toInt().let { p -> if (p != lastPct) { lastPct = p; onProgress(p) } }
+                    if (total > 0) (100 * read / total).toInt().coerceAtMost(99).let { p -> if (p != lastPct) { lastPct = p; onProgress(p) } }
                 }
                 ZipInputStream(counting).use { zis ->
                     var e = zis.nextEntry
@@ -102,13 +105,26 @@ class CellStore @Inject constructor(
                             val name = e.name.substringAfterLast('/')
                             val tmp = File(staging, name)
                             tmp.outputStream().use { zis.copyTo(it) }
-                            val installed = when {
-                                name == "${cell.id}.obf" -> obfStore.installFile(cell.id, tmp, box, cell.rev)
-                                name == "${cell.id}.db" -> poiPackStore.installFile(cell.id, tmp, cell.rev)
-                                name == "places-${cell.id}.pmtiles" -> placesStore.installFile(cell.id, tmp, box, cell.rev)
+                            val part = when (name) {
+                                "${cell.id}.obf" -> "obf"
+                                "${cell.id}.db" -> "pack"
+                                "places-${cell.id}.pmtiles" -> "places"
+                                else -> null
+                            }
+                            if (part != null) partsSeen += part
+                            val installed = when (part) {
+                                "obf" -> obfStore.installFile(cell.id, tmp, box, cell.rev)
+                                "pack" -> poiPackStore.installFile(cell.id, tmp, cell.rev)
+                                "places" -> placesStore.installFile(cell.id, tmp, box, cell.rev)
                                 else -> false
                             }
-                            if (installed) partsInstalled++ else tmp.delete()
+                            if (part != null && installed) {
+                                partsInstalled += part
+                                hadInstalledPart = true
+                            } else {
+                                if (part != null) partsInstalled -= part
+                                tmp.delete()
+                            }
                         }
                         e = zis.nextEntry
                     }
@@ -117,13 +133,20 @@ class CellStore @Inject constructor(
             true
         }.getOrDefault(false)
         staging.deleteRecursively()
-        if (partsInstalled > 0) {
+        // Older manifest rows can omit parts even when the archive intentionally has just one.
+        val expected = if (cell.partsDeclared) cell.parts else partsSeen
+        val complete = downloadComplete(ok && active(), expected, partsInstalled)
+        if (hadInstalledPart) {
             synchronized(indexLock) {
-                writeIndex(readIndex().filter { it.id != cell.id } + Installed(cell.id, cell.regionId, cell.regionName, cell.s, cell.w, cell.n, cell.e, cell.rev, cell.installedMb))
+                val before = readIndex()
+                val previousRev = before.firstOrNull { it.id == cell.id }?.rev
+                val listed = Installed(cell.id, cell.regionId, cell.regionName, cell.s, cell.w, cell.n, cell.e,
+                    listedRevision(complete, cell.rev, previousRev), cell.installedMb)
+                writeIndex(before.filter { it.id != cell.id } + listed)
             }
-            onProgress(100)
         }
-        ok && partsInstalled > 0
+        if (complete) onProgress(100)
+        complete
     }
 
     /** Remove one cell's parts from every store and forget it. */
@@ -165,6 +188,13 @@ class CellStore @Inject constructor(
         private const val MANIFEST_TTL_MS = 10 * 60_000L
         private const val MISS_MEMO_MS = 10 * 60_000L
 
+        internal fun downloadComplete(responseFinished: Boolean, expected: Collection<String>, installed: Set<String>): Boolean =
+            responseFinished && expected.isNotEmpty() && installed.containsAll(expected)
+
+        // Catalogs can legitimately have revision 0. A first partial still needs to compare older.
+        internal fun listedRevision(complete: Boolean, rev: Int, previousRev: Int?): Int =
+            if (complete) rev else previousRev ?: -1
+
         /** `{regions:[{id,name,rev,cells:[{id,bbox,url,sizeMb,installedMb,rev,parts?}]}]}` flattened to cells. */
         internal fun parseManifest(json: String): List<Cell> {
             val regions = JSONObject(json).optJSONArray("regions") ?: return emptyList()
@@ -175,11 +205,12 @@ class CellStore @Inject constructor(
                 for (k in 0 until cells.length()) {
                     val c = cells.getJSONObject(k)
                     val b = c.getJSONArray("bbox")
-                    val parts = c.optJSONArray("parts")?.let { p -> (0 until p.length()).map { p.getString(it) } } ?: listOf("obf", "pack", "places")
+                    val declaredParts = c.optJSONArray("parts")
+                    val parts = declaredParts?.let { p -> (0 until p.length()).map { p.getString(it) } } ?: listOf("obf", "pack", "places")
                     out += Cell(
                         c.getString("id"), r.getString("id"), r.optString("name", r.getString("id")), c.getString("url"),
                         c.optDouble("sizeMb", 0.0), c.optDouble("installedMb", c.optDouble("sizeMb", 0.0)), c.optInt("rev", r.optInt("rev")),
-                        b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), parts,
+                        b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3), parts, partsDeclared = declaredParts != null,
                     )
                 }
             }
