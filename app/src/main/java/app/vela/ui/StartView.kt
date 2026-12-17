@@ -12,7 +12,7 @@ data class StartCamera(val center: LatLng, val zoom: Double) {
         /** A view from raw numbers, or null when they are not a place on the map. The longitude
          *  is wrapped: a world view panned past the date line reports one beyond 180. */
         fun of(lat: Double, lng: Double, zoom: Double): StartCamera? {
-            if (lat.isNaN() || lng.isNaN() || zoom.isNaN() || lat < -90.0 || lat > 90.0 || lng.isInfinite()) return null
+            if (!lat.isFinite() || !lng.isFinite() || !zoom.isFinite() || lat !in -90.0..90.0) return null
             return StartCamera(LatLng(lat, ((lng + 180.0).mod(360.0)) - 180.0), zoom.coerceIn(0.0, 22.0))
         }
 
@@ -74,8 +74,8 @@ object StartView {
 
     fun init(context: Context) {
         val p = settings(context)
-        mode.value = p.getString(KEY_MODE, HERE) ?: HERE
-        place.value = StartCamera.parse(p.getString(KEY_PLACE, null))
+        mode.value = p.startViewString(KEY_MODE) ?: HERE
+        place.value = StartCamera.parse(p.startViewString(KEY_PLACE))
     }
 
     fun set(context: Context, value: String) {
@@ -94,14 +94,19 @@ object StartView {
     }
 
     /** The view the map was left on, from an earlier run. */
-    fun last(context: Context): StartCamera? = StartCamera.parse(location(context).getString(KEY_LAST, null))
+    fun last(context: Context): StartCamera? = StartCamera.parse(location(context).startViewString(KEY_LAST))
 
     /** Keeps [live] for the next launch. Called when the app leaves the screen, not per pan. */
     fun saveLast(context: Context) {
         val text = live?.encode() ?: return
         val p = location(context)
-        if (p.getString(KEY_LAST, null) != text) p.edit().putString(KEY_LAST, text).apply()
+        if (p.startViewString(KEY_LAST) != text) p.edit().putString(KEY_LAST, text).apply()
     }
+
+    /** Restored preferences from another version may have the wrong type. Read as absent,
+     *  without rewriting the setting or touching any other key. */
+    private fun android.content.SharedPreferences.startViewString(key: String): String? =
+        try { getString(key, null) } catch (_: ClassCastException) { null }
 
     private fun settings(c: Context) = c.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
     private fun location(c: Context) = c.getSharedPreferences("vela_location", Context.MODE_PRIVATE)

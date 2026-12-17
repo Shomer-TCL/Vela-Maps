@@ -104,7 +104,9 @@ class MainActivity : ComponentActivity() {
             this, screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        handleIntent(intent)
+        // The same launch intent can be returned again on configuration change. Keep the
+        // surviving map/search/route rather than replaying that initial request.
+        if (vm.claimInitialActivityIntent()) handleIntent(intent)
         // After the intent, before the map exists: a link keeps the camera, anything else opens
         // on the view chosen in Settings > Map.
         vm.openStartView()

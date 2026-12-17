@@ -1401,6 +1401,15 @@ class MapViewModel @Inject constructor(
 
     // --- where the map opens (app.vela.ui.StartView) -------------------------------------------
     private var startDecided = false
+    private var initialActivityIntentHandled = false
+
+    /** Once per ViewModel, not once per Activity instance. Newly delivered intents bypass this. */
+    fun claimInitialActivityIntent(): Boolean {
+        if (initialActivityIntentHandled) return false
+        initialActivityIntentHandled = true
+        return true
+    }
+
     // An intent opened a place, a search or a route before the start view was decided.
     @Volatile private var launchLink = false
     // The start view stands in for the phone's position: the first fix takes the camera.
