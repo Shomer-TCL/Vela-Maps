@@ -3170,8 +3170,15 @@ class MapViewModel @Inject constructor(
      *  pasted one, a geo:/maps URL opens like a deep link, and anything else - an address, a
      *  place name - just searches. Share payloads are usually "Check out X! https://..." so the
      *  link is fished out of the prose first. */
+    // Async coordinate lookups and post-search selections belong to their exact external open.
+    private var externalOpenOwner = Any()
+
     fun openSharedText(raw: String) {
-        if (raw.isNotBlank()) launchLink = true // read once, by openStartView
+        if (raw.isBlank()) return
+        externalOpenOwner = Any()
+        linkTripJob?.cancel()
+        clearLinkTrip()
+        launchLink = true // read once, by openStartView
         val token = raw.trim().split(Regex("\\s+")).firstOrNull {
             MapLinkParser.isShareLink(it) || it.startsWith("http", ignoreCase = true) || it.startsWith("geo:", ignoreCase = true)
         }
@@ -3193,6 +3200,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun openDeepLink(link: MapLink) {
+        externalOpenOwner = Any()
         launchLink = true
         linkMode = null
         // A trip still being looked up from an earlier link gives way to this one.
@@ -3264,8 +3272,10 @@ class MapViewModel @Inject constructor(
      *  results as they are. */
     private fun pickLinkHit(label: String, key: String) {
         val job = searchJob ?: return
+        val owner = externalOpenOwner
         viewModelScope.launch {
             job.join()
+            if (externalOpenOwner !== owner || searchJob !== job) return@launch
             val s = _state.value
             if (s.query != label || s.navigating || s.directionsOpen) return@launch
             val hit = app.vela.core.data.TakeoutCsv.byKey(s.results, key) ?: return@launch
@@ -3283,8 +3293,10 @@ class MapViewModel @Inject constructor(
      */
     private fun anchorLinkSearch(label: String, at: LatLng) {
         val job = searchJob ?: return
+        val owner = externalOpenOwner
         viewModelScope.launch {
             job.join()
+            if (externalOpenOwner !== owner || searchJob !== job) return@launch
             val s = _state.value
             if (s.query != label || s.navigating || s.directionsOpen || s.results.any { it.location.distanceTo(at) <= LINK_ANCHOR_MAX_M }) return@launch
             // The search may have opened its far top hit already: only that, or nothing, is replaced.
@@ -3328,12 +3340,15 @@ class MapViewModel @Inject constructor(
         if (la != null && ln != null) {
             val pt = LatLng(la, ln)
             _state.update { it.copy(center = pt, centerZoom = link.zoom) }
+            val owner = externalOpenOwner
             viewModelScope.launch {
                 // Only a directions link pairs a name with that place's own coordinate. A place
                 // or geo: link's point can be the sharer's map center or a "near here" hint.
                 val place = (if (link.directions) linkPin(link) else null)
                     ?: runCatching { dataSource.reverseGeocode(pt) }.getOrNull()?.copy(location = pt)
                     ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
+                ensureActive()
+                if (externalOpenOwner !== owner) return@launch
                 selectPlace(place)
                 routeToSelected()
             }
@@ -3385,7 +3400,11 @@ class MapViewModel @Inject constructor(
      *  only interrupts at a suspension point and a blocked request would outlive it. */
     private suspend fun linkPlaceWithin(o: MapLink, near: LatLng?): Place? {
         val lookup = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { runCatching { linkPlace(o, near) }.getOrNull() }
-        return kotlinx.coroutines.withTimeoutOrNull(LINK_PLACE_TIMEOUT_MS) { lookup.await() }.also { if (it == null) lookup.cancel() }
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(LINK_PLACE_TIMEOUT_MS) { lookup.await() }
+        } finally {
+            lookup.cancel() // supersession must also stop the detached lookup, not just a timeout
+        }
     }
 
     /** Where each of the trip's stops sat among the link's stops, while the trip is still the
@@ -3457,11 +3476,16 @@ class MapViewModel @Inject constructor(
         syncRoutingAvoid()
         syncRouteTraffic()
         voice.neural?.warmUp() // the drive's opener should not wait on the voice loading
-        fun mark(update: (LinkTrip.View) -> LinkTrip.View) { LinkTrip.view.value = LinkTrip.view.value?.let(update) }
+        val owner = externalOpenOwner
+        fun mark(update: (LinkTrip.View) -> LinkTrip.View) {
+            if (externalOpenOwner === owner) LinkTrip.view.value = LinkTrip.view.value?.let(update)
+        }
         fun found(p: Place?) = if (p != null) LinkTrip.Lookup.FOUND else LinkTrip.Lookup.NOT_FOUND
         linkTripJob = viewModelScope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val dest = linkPlaceWithin(link, _state.value.myLocation ?: _state.value.center)
+            ensureActive()
+            if (externalOpenOwner !== owner) return@launch
             mark { it.copy(destination = it.destination.copy(lookup = found(dest))) }
             if (dest == null) {
                 clearLinkTrip()
@@ -3481,7 +3505,8 @@ class MapViewModel @Inject constructor(
             val startPlace = startJob?.await()
             val midPlaces = midJobs.map { it.await() }
             // Backed out while it looked: nothing to open.
-            if (!_state.value.directionsOpen || LinkTrip.view.value == null) return@launch
+            ensureActive()
+            if (externalOpenOwner !== owner || !_state.value.directionsOpen || LinkTrip.view.value == null) return@launch
             val stops = midPlaces.filterNotNull()
             android.util.Log.i("VelaLink", "trip link: ${stops.size} of ${mids.size} stop(s) found, start ${if (start == null) "here" else if (startPlace != null) "found" else "not found"}, in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
             val chosenMode = _state.value.travelMode // the mode tabs work while the places load
@@ -6247,12 +6272,23 @@ class MapViewModel @Inject constructor(
             val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
                     appContext.contentResolver.openInputStream(uri)?.use { input ->
-                        // A long ride's track is a few MB; a bigger file is not a track to ride.
-                        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024)
-                        while (out.size() <= GPX_MAX_BYTES) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                        // The extra byte distinguishes the exact limit from a truncated prefix.
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(64 * 1024)
+                        while (out.size() <= GPX_MAX_BYTES) {
+                            ensureActive()
+                            val allowed = minOf(buf.size, GPX_MAX_BYTES - out.size() + 1)
+                            val n = input.read(buf, 0, allowed)
+                            if (n < 0) break
+                            if (n == 0) return@use null // provider made no progress on a nonempty read
+                            out.write(buf, 0, n)
+                        }
                         if (out.size() > GPX_MAX_BYTES) null else out.toString("UTF-8")
                     }
-                }.getOrNull()
+                }.getOrElse { failure ->
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    null
+                }
             }
             if (text == null || !app.vela.core.data.GpxTrack.looksLikeGpx(text)) { flashStatus(appContext.getString(R.string.mapvm_gpx_unreadable)); return@launch }
             // Parsed off the main thread: a long track is megabytes of XML.
@@ -6275,6 +6311,9 @@ class MapViewModel @Inject constructor(
     fun openTripShortcut(points: List<Place?>, mode: TravelMode?) {
         // A round trip has "your location" at both ends: it opens on its first stop.
         val anchor = points.last() ?: points.first() ?: points.firstNotNullOfOrNull { it } ?: return
+        externalOpenOwner = Any()
+        linkTripJob?.cancel()
+        clearLinkTrip()
         launchLink = true
         linkMode = mode
         selectPlace(anchor)
