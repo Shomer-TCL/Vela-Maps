@@ -54,13 +54,40 @@ class ObfDownloadFileTest {
 
     @Test fun `complete checked retry replaces the region but does not report installed early`() {
         val dest = folder.newFile("region.obf").apply { writeBytes(old) }
-        File(dest.parentFile, "region.obf.tmp").writeBytes(old)
         val progress = mutableListOf<Int>()
         val result = ObfDownloadFile.install(dest, replacement.inputStream(), replacement.size.toLong(), { true }, progress::add)
         assertEquals(ObfDownloadResult.SAVED, result)
         assertArrayEquals(replacement, dest.readBytes())
         assertTrue(progress.isNotEmpty() && progress.all { it < 100 })
         assertFalse(File(dest.parentFile, "region.obf.tmp").exists())
+    }
+
+    @Test fun `a failed overlapping retry cannot remove the first attempts staging file`() {
+        val dest = folder.newFile("region.obf").apply { writeBytes(old) }
+        var retried = false
+        val result = ObfDownloadFile.install(dest, replacement.inputStream(), replacement.size.toLong(), { true }) {
+            if (!retried) {
+                retried = true
+                val overlap = ObfDownloadFile.install(dest, byteArrayOf(1).inputStream(), 4096, { true }) {}
+                assertEquals(ObfDownloadResult.INTERRUPTED, overlap)
+                assertArrayEquals(old, dest.readBytes())
+            }
+        }
+        assertTrue(retried)
+        assertEquals(ObfDownloadResult.SAVED, result)
+        assertArrayEquals(replacement, dest.readBytes())
+        assertEquals(listOf("region.obf"), folder.root.list()?.sorted())
+    }
+
+    @Test fun `a nonprogressing response preserves the installed region`() {
+        val dest = folder.newFile("region.obf").apply { writeBytes(old) }
+        val stream = object : InputStream() {
+            override fun read(): Int = error("Expected a buffered read")
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int = 0
+        }
+        assertEquals(ObfDownloadResult.INTERRUPTED, ObfDownloadFile.install(dest, stream, -1, { true }) {})
+        assertArrayEquals(old, dest.readBytes())
+        assertEquals(listOf("region.obf"), folder.root.list()?.sorted())
     }
 
     @Test fun `storage that cannot create the region directory is a storage failure`() {

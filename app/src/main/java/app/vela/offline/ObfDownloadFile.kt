@@ -21,15 +21,15 @@ internal object ObfDownloadFile {
         active: () -> Boolean,
         onProgress: (Int) -> Unit,
     ): ObfDownloadResult {
-        val tmp = File(dest.parentFile, dest.name + ".tmp")
+        var staging: File? = null
         return try {
             if (!active()) return ObfDownloadResult.CANCELED
             val folder = dest.parentFile ?: return ObfDownloadResult.STORAGE
             if (!folder.isDirectory && !folder.mkdirs()) return ObfDownloadResult.STORAGE
-            // An earlier process may have died before its cleanup ran.
-            tmp.delete()
             val available = folder.usableSpace
             if (available > 0 && expectedBytes > available) return ObfDownloadResult.STORAGE
+            // Only this attempt owns this file; another retry may be staging the same region.
+            val tmp = File.createTempFile("obf-", ".tmp", folder).also { staging = it }
             FileOutputStream(tmp).use { output ->
                 val buf = ByteArray(1 shl 16)
                 var read = 0L
@@ -42,6 +42,7 @@ internal object ObfDownloadFile {
                         return if (active()) ObfDownloadResult.INTERRUPTED else ObfDownloadResult.CANCELED
                     }
                     if (count < 0) break
+                    if (count == 0) return if (active()) ObfDownloadResult.INTERRUPTED else ObfDownloadResult.CANCELED
                     read += count
                     if (expectedBytes > 0 && read > expectedBytes) return ObfDownloadResult.INTERRUPTED
                     output.write(buf, 0, count)
@@ -63,7 +64,7 @@ internal object ObfDownloadFile {
         } catch (_: SecurityException) {
             ObfDownloadResult.STORAGE
         } finally {
-            runCatching { tmp.delete() }
+            staging?.let { runCatching { it.delete() } }
         }
     }
 }
