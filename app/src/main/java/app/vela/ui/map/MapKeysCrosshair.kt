@@ -44,14 +44,13 @@ internal fun BoxScope.MapKeysCrosshair(state: MapUiState) {
     DisposableEffect(Unit) {
         onDispose {
             MapKeys.cancelSelect()
-            MapCover.map.value = null
+            MapCover.setMapBounds(null)
             MapCover.selectLive = true
         }
     }
     Box(
         Modifier.matchParentSize().onGloballyPositioned {
-            val b = MapCover.bounds(it)
-            if (!b.contentEquals(MapCover.map.value)) MapCover.map.value = b
+            MapCover.setMapBounds(MapCover.bounds(it))
         },
     )
     // During a drive the crosshair shows only once the camera has left the car (a key pan detaches
@@ -78,7 +77,7 @@ internal fun BoxScope.MapKeysCrosshair(state: MapUiState) {
     if (alpha == 0f) return
     // Read here, not in the placement below: the bounds arrive after the first placement, and a
     // placement read alone was not run again when they did, which left the mark in the corner.
-    val m = MapCover.map.value
+    val m = MapCover.mapBounds
     val crossColor = MaterialTheme.colorScheme.primary
     Canvas(
         Modifier

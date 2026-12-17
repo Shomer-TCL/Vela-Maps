@@ -99,6 +99,11 @@ object MapKeys {
         selectDown = null
     }
 
+    /** A cover may open and close entirely between hardware events. Break ownership at the cover. */
+    internal fun onMapCoverageChanged() {
+        if (selectDown != null && MapCover.center() == null) cancelSelect()
+    }
+
     fun init(context: Context) {
         val p = prefs(context)
         val used = mutableSetOf<Int>()
@@ -154,7 +159,7 @@ object MapKeys {
             Action.PAN_RIGHT -> if (down) c.panBy(PAN, 0f)
             Action.ROTATE_LEFT -> if (down) c.rotateBy(-ROTATE_DEG, at?.first, at?.second)
             Action.ROTATE_RIGHT -> if (down) c.rotateBy(ROTATE_DEG, at?.first, at?.second)
-            Action.SELECT -> select(event, c)
+            Action.SELECT -> select(event, c, at)
         }
         return true
     }
@@ -163,8 +168,8 @@ object MapKeys {
         if (at == null) c.zoomBy(delta) else c.zoomAt(delta, at.first, at.second)
     }
 
-    private fun select(event: KeyEvent, c: MapDpadController) {
-        if (!MapCover.selectLive) {
+    private fun select(event: KeyEvent, c: MapDpadController, at: Pair<Float, Float>?) {
+        if (!MapCover.selectLive || at == null) {
             cancelSelect()
             return
         }
@@ -180,12 +185,12 @@ object MapKeys {
             }
             event.action == KeyEvent.ACTION_DOWN -> if (selectDown == press && !selectHeld && event.eventTime - event.downTime >= LONG_PRESS_MS) {
                 selectHeld = true
-                MapCover.center()?.let { (x, y) -> c.longPressAt(x, y) }
+                c.longPressAt(at.first, at.second)
             }
             event.action == KeyEvent.ACTION_UP && selectDown == press -> {
                 val tap = !selectHeld
                 cancelSelect()
-                if (tap) MapCover.center()?.let { (x, y) -> c.tapAt(x, y) }
+                if (tap) c.tapAt(at.first, at.second)
             }
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import app.vela.core.util.VisibleArea
+import app.vela.ui.MapKeys
 
 /**
  * What covers the map, for the map keys' select key and its crosshair (docs/dpad.md, Map keys).
@@ -27,7 +28,14 @@ internal object MapCover {
     private val onlyWithOthers = mutableStateMapOf<Any, Boolean>()
 
     /** The map's own bounds in window pixels, set by the crosshair's layer ([MapKeysCrosshair]). */
-    val map = mutableStateOf<FloatArray?>(null)
+    private val map = mutableStateOf<FloatArray?>(null)
+    val mapBounds: FloatArray? get() = map.value
+
+    internal fun setMapBounds(bounds: FloatArray?) {
+        if (map.value.contentEquals(bounds)) return
+        map.value = bounds
+        MapKeys.onMapCoverageChanged()
+    }
 
     /** False while a drive's camera follows the car: no crosshair, and the select key does nothing.
      *  Set by [MapKeysCrosshair]. */
@@ -46,12 +54,16 @@ internal object MapCover {
 
     internal fun set(owner: Any, bounds: FloatArray?, withOthersOnly: Boolean = false) {
         if (bounds == null) {
-            covers.remove(owner)
+            val removed = covers.remove(owner) != null
             onlyWithOthers.remove(owner)
+            if (removed) MapKeys.onMapCoverageChanged()
             return
         }
-        if (withOthersOnly && onlyWithOthers[owner] != true) onlyWithOthers[owner] = true
-        if (!bounds.contentEquals(covers[owner])) covers[owner] = bounds
+        val changed = !bounds.contentEquals(covers[owner]) || withOthersOnly != (onlyWithOthers[owner] == true)
+        if (!changed) return
+        if (withOthersOnly) onlyWithOthers[owner] = true else onlyWithOthers.remove(owner)
+        covers[owner] = bounds
+        MapKeys.onMapCoverageChanged()
     }
 
     internal fun bounds(c: LayoutCoordinates): FloatArray {
