@@ -1991,8 +1991,10 @@ class MapViewModel @Inject constructor(
 
     /** Remove a place from the saved list (toggle removes an existing entry). */
     fun removeSaved(sp: SavedPlace) {
-        savedStore.toggle(sp)
-        _state.update { it.copy(saved = savedStore.saved()) }
+        // This is an explicit Remove action, not the star toggle: a repeated or stale
+        // callback must not restore the place after another action removed it.
+        val saved = savedStore.removeAll(setOf(sp.id))
+        _state.update { it.copy(saved = saved) }
     }
 
     /** Rename a place from its sheet (issues #434 and 736): the saved record when it is saved, and

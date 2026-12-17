@@ -5890,6 +5890,7 @@ private fun ListsSheet(
                                 all = st.saved.map { it.id }.toSet(),
                                 bulk = remember(lists) {
                                     ListBulk(
+                                        sourceKey = "saved-places",
                                         targets = lists.map { it.id to it.name },
                                         onRemove = { ids -> vm.removeSavedPlaces(ids) },
                                         onMove = { ids, to -> vm.moveSavedPlacesToList(ids, to) },
@@ -7033,6 +7034,7 @@ private fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
     return remember(listId, state.lists) {
         val list = state.lists.firstOrNull { it.id == listId }
         ListBulk(
+            sourceKey = "list:$listId",
             targets = state.lists.filter { it.id != listId }.map { it.id to it.name },
             onRemove = { ids -> vm.removePlacesFromList(listId, ids) },
             onMove = { ids, to -> vm.movePlacesToList(listId, ids, to) },

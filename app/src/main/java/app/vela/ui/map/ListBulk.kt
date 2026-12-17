@@ -12,9 +12,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,8 @@ class ListBulk(
     val nameOf: ((String) -> String?)? = null,
     /** Renames one picked place (issue #736: the selection bar is where people look for it). */
     val onRename: ((id: String, name: String) -> Unit)? = null,
+    /** Stable identity of the source collection, even when its rows are replaced. */
+    val sourceKey: String? = null,
 )
 
 /**
@@ -66,10 +70,20 @@ internal fun BulkBar(
     modifier: Modifier = Modifier,
 ) {
     val picked = remember(selection, all) { selection intersect all }
-    var moving by remember { mutableStateOf(false) }
-    var naming by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
+    // A menu/dialog is confirmation for these visible IDs in this collection only.
+    val owner = bulk.sourceKey to picked
+    val currentOwner by rememberUpdatedState(owner)
+    val currentTargets by rememberUpdatedState(bulk.targets)
+    val mounted = remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        mounted.value = true
+        onDispose { mounted.value = false }
+    }
+    fun stillOwned() = mounted.value && picked.isNotEmpty() && currentOwner == owner
+    var moving by remember(owner) { mutableStateOf(false) }
+    var naming by remember(owner) { mutableStateOf(false) }
+    var removing by remember(owner) { mutableStateOf(false) }
+    var renaming by remember(owner) { mutableStateOf(false) }
     val renameOne = bulk.onRename != null && picked.size == 1
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -90,9 +104,15 @@ internal fun BulkBar(
             }
             VelaMenu(expanded = moving, onDismissRequest = { moving = false }) {
                 bulk.targets.forEach { (id, name) ->
-                    item(name, Sym.Bookmark) { moving = false; bulk.onMove(picked, id); onChange(null) }
+                    item(name, Sym.Bookmark) {
+                        moving = false
+                        if (stillOwned() && currentTargets.any { it.first == id }) {
+                            bulk.onMove(picked, id)
+                            onChange(null)
+                        }
+                    }
                 }
-                item(stringResource(R.string.bulk_new_list), Sym.Add) { moving = false; naming = true }
+                item(stringResource(R.string.bulk_new_list), Sym.Add) { moving = false; if (stillOwned()) naming = true }
             }
         }
         // Rename, for exactly one picked place: the bar is where people look for it (issue #736).
@@ -117,7 +137,7 @@ internal fun BulkBar(
             confirmText = stringResource(R.string.saved_rename_action),
             onConfirm = {
                 val n = draft.trim()
-                if (n.isNotEmpty()) { bulk.onRename?.invoke(id, n); onChange(null) }
+                if (n.isNotEmpty() && stillOwned()) { bulk.onRename?.invoke(id, n); onChange(null) }
                 renaming = false
             },
             dismissText = stringResource(R.string.list_cancel),
@@ -136,7 +156,7 @@ internal fun BulkBar(
             onDismissRequest = { removing = false },
             title = pluralStringResource(R.plurals.bulk_remove_title, picked.size, picked.size),
             confirmText = stringResource(R.string.bulk_remove),
-            onConfirm = { removing = false; bulk.onRemove(picked); onChange(null) },
+            onConfirm = { removing = false; if (stillOwned()) { bulk.onRemove(picked); onChange(null) } },
             dismissText = stringResource(R.string.list_cancel),
             onDismiss = { removing = false },
         ) {}
@@ -149,7 +169,7 @@ internal fun BulkBar(
             confirmText = stringResource(R.string.bulk_move),
             onConfirm = {
                 val n = name.trim()
-                if (n.isNotEmpty()) { bulk.onMove(picked, bulk.onCreateList(n)); onChange(null) }
+                if (n.isNotEmpty() && stillOwned()) { bulk.onMove(picked, bulk.onCreateList(n)); onChange(null) }
                 naming = false
             },
             dismissText = stringResource(R.string.list_cancel),
