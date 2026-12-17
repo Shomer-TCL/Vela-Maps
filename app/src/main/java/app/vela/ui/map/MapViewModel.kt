@@ -1370,6 +1370,16 @@ class MapViewModel @Inject constructor(
     // backed out of. Each route() supersedes the previous; a directionsOpen/mode guard is the belt-and-
     // suspenders for the back-out (audit 2026-07-06). Canceled by clearRoute/clearSelection.
     private var routeJob: Job? = null
+    private var routeRequestOwner: Any? = null
+
+    private fun cancelRouteRequest() {
+        // Invalidate publishers even if a provider catches a cancellation and returns anyway.
+        routeRequestOwner = null
+        routeJob?.cancel()
+        savedRoutesJob?.cancel()
+        noTollJob?.cancel()
+    }
+
     private var modeEtaJob: Job? = null
     private var modeEtaKey: String? = null // the trip the chips currently describe
     private val modeEtaCache = HashMap<String, MutableMap<TravelMode, String>>()
@@ -1702,7 +1712,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.pickingDest) { setDirectionsDestination(base); return }
         if (_state.value.pickingOrigin) { setDirectionsOrigin(base); return }
         if (_state.value.navigating) { addStopDuringNav(base); return }
-        routeJob?.cancel()
+        cancelRouteRequest()
         _state.update {
             it.copy(
                 selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
@@ -2063,7 +2073,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.pickingStop) { addStop(base); return }
         if (_state.value.pickingDest) { setDirectionsDestination(base); return }
         if (_state.value.pickingOrigin) { setDirectionsOrigin(base); return }
-        routeJob?.cancel()
+        cancelRouteRequest()
         _state.update {
             it.copy(
                 selected = base, center = base.location, placesHere = emptyList(), reviews = emptyList(),
@@ -3383,7 +3393,7 @@ class MapViewModel @Inject constructor(
         // A drive is under way: the trip's chooser would open under the nav bar and its card over
         // the turn banner. It says so instead.
         if (_state.value.navigating) { flashStatus(appContext.getString(R.string.link_trip_while_navigating)); return }
-        linkTripJob?.cancel(); routeJob?.cancel(); searchJob?.cancel(); suggestJob?.cancel()
+        linkTripJob?.cancel(); cancelRouteRequest(); searchJob?.cancel(); suggestJob?.cancel()
         openDirectionsOnResult = false
         linkPlan = null
         val mids = all.filter { !it.via }
@@ -3504,7 +3514,7 @@ class MapViewModel @Inject constructor(
         if (_state.value.pickingDest) { setDirectionsDestination(p); return }
         if (_state.value.pickingOrigin) { setDirectionsOrigin(p); return }
         suggestJob?.cancel()
-        routeJob?.cancel() // a directions fetch in flight must not resurrect the stale panel
+        cancelRouteRequest() // an in-flight reply must not resurrect the stale panel
         _state.update {
             it.copy(
                 // The sheet's distance is from the user while the fix is live (ShownDistance): a map
@@ -4384,7 +4394,7 @@ class MapViewModel @Inject constructor(
 
     fun clearSelection() {
         reviewsJob?.cancel() // nothing is reading its result now
-        routeJob?.cancel() // a directions fetch in flight must not resurrect routes after we clear them
+        cancelRouteRequest() // an in-flight reply must not resurrect cleared routes
         // Remember what the user just had open: the close-triggered ambient repaint re-cuts the
         // pool to the zoom-tiered cap, and a modest place could lose its slot to ranking jitter -
         // the icon you were JUST looking at vanished on back-out (user 2026-07-17). The pin below
@@ -4458,7 +4468,7 @@ class MapViewModel @Inject constructor(
         clearLinkTrip()
         autoStartOnRoute = false // backing out of directions cancels a pending auto-start (issue #272)
         destination = null
-        routeJob?.cancel() // an in-flight directions fetch must not repopulate the route we're backing out of
+        cancelRouteRequest() // an in-flight reply must not repopulate the route we're leaving
         modeEtaJob?.cancel(); modeEtaKey = null
         _state.update {
             it.copy(
@@ -5878,7 +5888,7 @@ class MapViewModel @Inject constructor(
         // scrape (and its reviews/shimmer flags) would otherwise bleed onto the parking sheet
         // ("loading reviews on the parked car" bug). Cancel + clear them, like the pin/POI paths.
         reviewsJob?.cancel()
-        routeJob?.cancel()
+        cancelRouteRequest()
         // Frame the spot too — opened from the P button while browsing another city, the
         // sheet alone doesn't tell you WHERE the car is.
         _state.update {
@@ -5982,7 +5992,7 @@ class MapViewModel @Inject constructor(
      *  The per-place content (reviews/photos/boards) resets like a fresh selection so closing
      *  the chooser later shows [p]'s own sheet, not the old destination's leftovers. */
     fun setDirectionsDestination(p: Place) {
-        routeJob?.cancel()
+        cancelRouteRequest()
         _state.update {
             it.copy(
                 selected = withListNote(p), pickingDest = false, pickOnMap = null,
@@ -6467,17 +6477,21 @@ class MapViewModel @Inject constructor(
         if (plan == null) linkPlan = null
         val etaKey = modeEtaKeyOf(origin, dest, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries, s.directionsTimeMode, s.directionsTimeEpochSec)
         beginModeEtas(etaKey)
-        if (mode == TravelMode.TRANSIT) { routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey); return }
-        // Guard: this reply is only applied if directions is still open for the SAME mode (the user hasn't
-        // backed out or switched away while it was fetching). Mirrors routeTransit's stale-load guard.
-        fun stillWanted() = _state.value.directionsOpen && _state.value.travelMode == mode
-        routeJob?.cancel()
-        savedRoutesJob?.cancel()
+        cancelRouteRequest()
+        val owner = Any()
+        routeRequestOwner = owner
+        // Endpoint, avoid, or schedule changes can supersede a route without changing travel mode.
+        fun stillWanted() = routeRequestOwner === owner && _state.value.directionsOpen && _state.value.travelMode == mode
+        if (mode == TravelMode.TRANSIT) {
+            routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey, ::stillWanted)
+            return
+        }
         routeJob = viewModelScope.launch {
             try {
                 val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
                     else dataSource.directions(origin, dest, mode, plan, s.avoidTolls, s.avoidHighways, s.avoidFerries).map { it.copy(detourPlan = plan) }
-                if (!stillWanted()) return@launch // backed out / switched mode mid-fetch — don't resurrect it
+                ensureActive()
+                if (!stillWanted()) return@launch
                 val routeFailure = if (routes.isNotEmpty()) null else if (offlineNow()) {
                     appContext.getString(R.string.mapvm_offline_route_missing)
                 } else appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase())
@@ -6514,8 +6528,10 @@ class MapViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer route()/cleared — don't touch state on a dead job
             } catch (e: CalibrationNeededException) {
+                ensureActive()
                 if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message)) }
             } catch (e: Exception) {
+                ensureActive()
                 if (stillWanted()) {
                     autoStartOnRoute = false
                     val message = if (offlineNow()) R.string.mapvm_offline_route_missing else R.string.mapvm_route_provider_failed
@@ -6560,14 +6576,16 @@ class MapViewModel @Inject constructor(
                 }
                 if (same >= 0) {
                     // Already on offer: name it and lift it to the top, selected.
+                    val matched = current[same]
                     _state.update { st ->
-                        if (st.routes.size <= same) st
+                        val at = st.routes.indexOfFirst { it === matched || it.polyline === matched.polyline }
+                        if (at < 0 || !stillWanted()) st
                         else {
-                            val named = st.routes[same].copy(savedName = saved.name)
-                            st.copy(routes = listOf(named) + st.routes.filterIndexed { i, _ -> i != same }, activeRoute = named)
+                            val named = st.routes[at].copy(savedName = saved.name)
+                            liftedSaved = true
+                            st.copy(routes = listOf(named) + st.routes.filterIndexed { i, _ -> i != at }, activeRoute = named)
                         }
                     }
-                    liftedSaved = true
                     continue
                 }
                 val vias = withContext(Dispatchers.Default) { app.vela.core.nav.SavedRoutes.viasAgainst(line, current.first().polyline) }
@@ -6999,25 +7017,24 @@ class MapViewModel @Inject constructor(
         return app.vela.core.data.transit.TransitOrder.byPreference(planned, routePref)
     }
 
-    private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int = 0, timeEpochSec: Long? = null, etaKey: String? = null) {
+    private fun routeTransit(origin: LatLng, dest: LatLng, timeMode: Int, timeEpochSec: Long?, etaKey: String, stillWanted: () -> Boolean) {
         _state.update { it.copy(routes = emptyList(), activeRoute = null, transit = emptyList(), transitLoading = true, transitPreview = null, status = null) }
         val prefer = _state.value.transitPrefer
         val routePref = _state.value.transitRoutePref
-        viewModelScope.launch {
+        routeJob = viewModelScope.launch {
             val trips = transitTrips(origin, dest, timeMode, timeEpochSec, prefer, routePref)
+            ensureActive()
+            if (!stillWanted()) return@launch
             _state.update {
-                if (it.travelMode != TravelMode.TRANSIT) it // user switched away mid-load
-                else it.copy(
+                it.copy(
                     transit = trips,
                     transitLoading = false,
                     status = if (trips.isEmpty()) appContext.getString(R.string.mapvm_no_transit_routes) else null,
                 )
             }
-            if (etaKey != null) {
-                trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
-                val s = _state.value
-                prefetchModeEtas(etaKey, origin, dest, s.directionsWaypoints.map { it.location }, s.avoidTolls, s.avoidHighways, s.avoidFerries, timeMode, timeEpochSec, except = TravelMode.TRANSIT)
-            }
+            trips.firstOrNull()?.durationText?.let { publishModeEta(etaKey, TravelMode.TRANSIT, transitChipText(it)) }
+            val s = _state.value
+            prefetchModeEtas(etaKey, origin, dest, s.directionsWaypoints.map { it.location }, s.avoidTolls, s.avoidHighways, s.avoidFerries, timeMode, timeEpochSec, except = TravelMode.TRANSIT)
         }
     }
 
