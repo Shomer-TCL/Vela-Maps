@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -61,6 +62,19 @@ class OkPress {
     }
 }
 
+/** The physical key event stream, not just one of the three aliases of OK. */
+private data class OkKeyId(val keyCode: Int, val deviceId: Int, val downTime: Long)
+
+private class OwnedOkPress {
+    var id: OkKeyId? = null
+    val press = OkPress()
+
+    fun clear() {
+        id = null
+        press.up(canceled = true)
+    }
+}
+
 /**
  * OK on the focused element: [onClick] on release, or [onHold] once when OK is held (the
  * release after a hold does nothing). Every OK event is consumed, so a parent or the platform
@@ -69,22 +83,35 @@ class OkPress {
 fun Modifier.okKeys(onClick: () -> Unit, onHold: (() -> Unit)? = null): Modifier = composed {
     val click = rememberUpdatedState(onClick)
     val hold = rememberUpdatedState(onHold)
-    val press = remember { OkPress() }
-    onPreviewKeyEvent { ev ->
-        if (!isOk(ev.key)) return@onPreviewKeyEvent false
-        val native = ev.nativeKeyEvent
-        when (ev.type) {
-            KeyEventType.KeyDown -> {
-                if (press.down(native.repeatCount, hold.value != null)) hold.value?.invoke()
-                true
+    val owned = remember { OwnedOkPress() }
+    this
+        .onFocusChanged { if (!it.hasFocus) owned.clear() }
+        .onPreviewKeyEvent { ev ->
+            if (!isOk(ev.key)) return@onPreviewKeyEvent false
+            val native = ev.nativeKeyEvent
+            val id = OkKeyId(native.keyCode, native.deviceId, native.downTime)
+            when (ev.type) {
+                KeyEventType.KeyDown -> {
+                    if (native.isCanceled) {
+                        if (owned.id == id) owned.clear()
+                        return@onPreviewKeyEvent true
+                    }
+                    if (native.repeatCount == 0) owned.id = id
+                    if (owned.id == id && owned.press.down(native.repeatCount, hold.value != null)) {
+                        hold.value?.invoke()
+                    }
+                    true
+                }
+                KeyEventType.KeyUp -> {
+                    if (owned.id == id) {
+                        owned.id = null
+                        if (owned.press.up(native.isCanceled)) click.value()
+                    }
+                    true
+                }
+                else -> false
             }
-            KeyEventType.KeyUp -> {
-                if (press.up(native.isCanceled)) click.value()
-                true
-            }
-            else -> false
         }
-    }
 }
 
 /** Left/Right as a tab step: -1, +1, or 0. Only the first down of a press counts, so a held key never races through tabs. */
