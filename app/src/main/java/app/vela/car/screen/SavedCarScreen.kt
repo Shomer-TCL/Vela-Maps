@@ -8,6 +8,8 @@ import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.lifecycle.Lifecycle
+import app.vela.car.CarBridge
 import app.vela.core.model.LatLng
 import app.vela.core.model.ShortcutKind
 
@@ -17,17 +19,22 @@ import app.vela.core.model.ShortcutKind
  */
 class SavedCarScreen(carContext: CarContext, private val deps: CarDeps) : Screen(carContext) {
 
-    override fun onGetTemplate(): Template {
-        val places = buildList {
-            deps.shortcuts.get(ShortcutKind.HOME)?.let {
-                add(Triple(carContext.getString(app.vela.R.string.car_home), it.address, it.location))
-            }
-            deps.shortcuts.get(ShortcutKind.WORK)?.let {
-                add(Triple(carContext.getString(app.vela.R.string.car_work), it.address, it.location))
-            }
-            deps.savedPlaces.saved().forEach { add(Triple(it.name, it.address, it.location)) }
-        }.distinctBy { it.third.lat to it.third.lng }
+    private fun ownsScreen(): Boolean =
+        CarBridge.owns(deps.sessionOwner) && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
 
+    private fun destinations(): List<Triple<String, String?, LatLng>> = buildList {
+        deps.shortcuts.get(ShortcutKind.HOME)?.let {
+            add(Triple(carContext.getString(app.vela.R.string.car_home), it.address, it.location))
+        }
+        deps.shortcuts.get(ShortcutKind.WORK)?.let {
+            add(Triple(carContext.getString(app.vela.R.string.car_work), it.address, it.location))
+        }
+        deps.savedPlaces.saved().forEach { add(Triple(it.name, it.address, it.location)) }
+    }.distinctBy { it.third.lat to it.third.lng }
+
+    override fun onGetTemplate(): Template {
+        val places = destinations()
         // The host says how many rows a list may hold; rows past it are not shown.
         val limit = runCatching {
             carContext.getCarService(ConstraintManager::class.java)
@@ -50,7 +57,15 @@ class SavedCarScreen(carContext: CarContext, private val deps: CarDeps) : Screen
             .setTitle(name)
             .apply { address?.takeIf { it.isNotBlank() }?.let { addText(it) } }
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(RoutePreviewCarScreen(carContext, deps, name, dest)) }
+            .setOnClickListener {
+                if (ownsScreen()) {
+                    if (Triple(name, address, dest) in destinations()) {
+                        screenManager.push(RoutePreviewCarScreen(carContext, deps, name, dest))
+                    } else {
+                        invalidate()
+                    }
+                }
+            }
             .build()
 
     private companion object {

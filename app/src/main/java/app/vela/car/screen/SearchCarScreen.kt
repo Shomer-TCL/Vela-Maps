@@ -109,7 +109,11 @@ class SearchCarScreen(
                     list.addItem(
                         MainCarScreen.destinationRow(carContext, d, browsable = false) {
                             if (ownsSearch() && typed.isBlank()) {
-                                screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                                if (MainCarScreen.destinationStillCurrent(deps, d)) {
+                                    screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                                } else {
+                                    invalidate()
+                                }
                             }
                         },
                     )
