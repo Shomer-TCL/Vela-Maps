@@ -34,6 +34,7 @@ class FuelGbStore(
     private val http: OkHttpClient,
     private val baseUrl: String = BASE_URL,
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val beginWriteObservation: (File) -> (() -> Unit) = { {} },
 ) {
     companion object {
         val BASE_URL: String get() = app.vela.core.config.VelaLinks.fuelGb()
@@ -85,7 +86,7 @@ class FuelGbStore(
         val local = runCatching { Json.parseToJsonElement(localManifest.readText()).jsonObject }.getOrNull()
         val remoteSha = remote.str("fileSha256")
         if (file.exists() && data != null && remoteSha != null && remoteSha == local?.str("fileSha256")) {
-            checked.writeText(now.toString())
+            observeWrite(d) { checked.writeText(now.toString()) }
             return changed
         }
         val name = remote.str("file")?.takeIf { it.matches(FILE_NAME) } ?: DATA_FILE
@@ -97,17 +98,29 @@ class FuelGbStore(
         if (parsed == null || parsed.size == 0) { failedAtMs = now; return changed }
 
         // Stage beside the target, move the old copy aside, swap, then drop the old copy.
-        val tmp = File(d, "$DATA_FILE.tmp").apply { writeBytes(bytes) }
-        val old = File(d, "$DATA_FILE.old").apply { delete() }
-        if (file.exists() && !file.renameTo(old)) { tmp.delete(); failedAtMs = now; return changed }
-        if (!tmp.renameTo(file)) {
-            old.renameTo(file); tmp.delete(); failedAtMs = now; return changed
+        return observeWrite(d) {
+            val tmp = File(d, "$DATA_FILE.tmp").apply { writeBytes(bytes) }
+            val old = File(d, "$DATA_FILE.old").apply { delete() }
+            if (file.exists() && !file.renameTo(old)) { tmp.delete(); failedAtMs = now; return@observeWrite changed }
+            if (!tmp.renameTo(file)) {
+                old.renameTo(file); tmp.delete(); failedAtMs = now; return@observeWrite changed
+            }
+            old.delete()
+            localManifest.writeText(remoteText)
+            checked.writeText(now.toString())
+            data = parsed
+            true
         }
-        old.delete()
-        localManifest.writeText(remoteText)
-        checked.writeText(now.toString())
-        data = parsed
-        return true
+    }
+
+    /** Report only admitted filesystem writes, not cache reads or remote manifest/payload checks. */
+    private inline fun <T> observeWrite(directory: File, write: () -> T): T {
+        val finish = beginWriteObservation(directory)
+        try {
+            return write()
+        } finally {
+            finish()
+        }
     }
 
     private fun get(url: String): ByteArray? = runCatching {

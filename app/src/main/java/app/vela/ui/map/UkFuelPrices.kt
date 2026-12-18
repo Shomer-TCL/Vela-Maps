@@ -82,9 +82,25 @@ internal class UkFuelPrices(
         // One store per process, so a recreated view model and the car share the parsed file.
         @Volatile private var shared: FuelGbStore? = null
 
+        private class FuelWrite(val directory: String)
+        private val activeWrite = java.util.concurrent.atomic.AtomicReference<FuelWrite?>()
+
+        private fun observeWrite(directory: File): () -> Unit {
+            val write = FuelWrite(directory.absolutePath)
+            // FuelGbStore serializes both write paths under the existing ensure mutex.
+            activeWrite.set(write)
+            return { activeWrite.compareAndSet(write, null) }
+        }
+
+        internal fun hasActiveOfflineWrite(context: Context): Boolean {
+            val write = activeWrite.get() ?: return false
+            return write.directory == File(StorageLocation.root(context), FuelGbStore.FOLDER).absolutePath
+        }
+
         private fun storeFor(context: Context, http: okhttp3.OkHttpClient): FuelGbStore = shared ?: synchronized(this) {
             shared ?: FuelGbStore(
                 dir = { File(StorageLocation.root(context), FuelGbStore.FOLDER) },
+                beginWriteObservation = ::observeWrite,
                 // A download client per CLAUDE.md: the shared client's call timeout cuts a body short.
                 http = http.newBuilder()
                     .callTimeout(java.time.Duration.ZERO)
