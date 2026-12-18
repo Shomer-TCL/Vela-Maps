@@ -7554,23 +7554,74 @@ class MapViewModel @Inject constructor(
             settingsPrefs.edit().putLong(KEY_AUTO_PATCH_AT, now).apply()
             if (due.isEmpty() && packs.isEmpty() && cells.isEmpty()) { note("nothing to patch"); return@launch }
             if (cells.isNotEmpty()) { note("${cells.size} cell(s) have a newer bake"); downloadCells(cells) }
+            // Manifest scouting above is read-only. Only the selected delta writes are now queued.
+            val archiveWrites = AutomaticArchiveWrites(
+                places = due.filter { (store, _) -> store === placesStore }.map { (_, r) -> r.id },
+                maps = due.filter { (store, _) -> store === basemapStore }.map { (_, r) -> r.id },
+            )
+            synchronized(automaticArchiveWrites) {
+                if (due.isNotEmpty()) automaticArchiveWrites.add(archiveWrites)
+            }
             downloadLaunch(appContext.getString(R.string.settings_region_updates)) {
-                for ((store, r) in due) {
-                    if (_state.value.navigating) break
-                    if (store.updateWithDelta(r, onProgress = { }, log = note)) forgetOpenPlaceLinks("${r.id} patched")
+                try {
+                    for ((store, r) in due) {
+                        if (_state.value.navigating) break
+                        try {
+                            if (store.updateWithDelta(r, onProgress = { }, log = note)) forgetOpenPlaceLinks("${r.id} patched")
+                        } finally {
+                            synchronized(automaticArchiveWrites) {
+                                if (store === placesStore) archiveWrites.nextPlace++ else archiveWrites.nextMap++
+                            }
+                        }
+                    }
+                } finally {
+                    finishAutomaticArchiveWrites(archiveWrites)
                 }
                 for (p in packs) {
                     if (_state.value.navigating) break
                     // A shared parent pack updates through any installed piece it serves.
                     (_state.value.routingRegions.firstOrNull { it.id == p.id }
                         ?: _state.value.routingRegions.firstOrNull { r -> r.id in obfStore.installedIds() && app.vela.offline.RegionPacks.packFor(r, listOf(p)) != null })
-                        ?.let { downloadPoiPack(it, update = true) }
+                        ?.let { region ->
+                            // A candidate becomes a pack write only after an installed region can
+                            // serve it. The helper still chooses the actual pack from its catalog.
+                            val observation = observePackTransfer()
+                            try {
+                                downloadPoiPack(region, update = true, onTarget = { id -> resolvePackTransfer(observation, id) })
+                            } finally {
+                                finishPackTransfer(observation)
+                            }
+                        }
                 }
                 refreshPlacesOverlays()
                 refreshBasemapArchive()
                 if (_state.value.routingRegions.isNotEmpty()) refreshRegionUpdates()
-            }
+            }.invokeOnCompletion { finishAutomaticArchiveWrites(archiveWrites) }
         }
+    }
+
+    private fun finishAutomaticArchiveWrites(observation: AutomaticArchiveWrites) {
+        synchronized(automaticArchiveWrites) { automaticArchiveWrites.remove(observation) }
+    }
+
+    private fun automaticArchiveRemovalBusy(regionId: String? = null, box: DoubleArray? = null): Boolean {
+        val (places, maps) = synchronized(automaticArchiveWrites) {
+            automaticArchiveWrites.flatMap { it.places.drop(it.nextPlace) }.toSet() to
+                automaticArchiveWrites.flatMap { it.maps.drop(it.nextMap) }.toSet()
+        }
+        // A delta does not change the installed bbox index. Match what this removal would delete
+        // from that index, not the prospective bbox carried by the new catalog revision.
+        val busy = if (regionId == null) {
+            places.isNotEmpty() || maps.isNotEmpty()
+        } else {
+            regionId in places || regionId in maps ||
+                (box != null && places.isNotEmpty() && placesStore.idsInside(box[0], box[1], box[2], box[3]).any { it in places }) ||
+                (box != null && maps.isNotEmpty() && basemapStore.idsInside(box[0], box[1], box[2], box[3]).any { it in maps })
+        }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_region_archive_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     /** Reflect the persisted route-bar flag into UI state (pref `route_bar`, default off - it is
@@ -9132,7 +9183,7 @@ class MapViewModel @Inject constructor(
     fun deleteAllOfflineData() {
         if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
             offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
-            packTransferRemovalBusy()
+            packTransferRemovalBusy() || automaticArchiveRemovalBusy()
         ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -11104,7 +11155,7 @@ class MapViewModel @Inject constructor(
     fun deleteRoutingGraph(id: String) {
         if (offlineCellRemovalBusy(id) || routingGraphRemovalBusy(id)) return
         val box = routingRegionBox(id)
-        if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box)) return
+        if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box) || automaticArchiveRemovalBusy(id, box)) return
         // The place pack rides with the region: remove them together. A shared parent pack stays
         // while another installed piece of the same country or state still uses it.
         val region = _state.value.routingRegions.firstOrNull { it.id == id }
@@ -11332,6 +11383,13 @@ class MapViewModel @Inject constructor(
 
         private class PackTransferObservation(var packId: String? = null)
         private val packTransfers = mutableSetOf<PackTransferObservation>()
+
+        private class AutomaticArchiveWrites(val places: List<String>, val maps: List<String>) {
+            var nextPlace = 0
+            var nextMap = 0
+        }
+
+        private val automaticArchiveWrites = mutableSetOf<AutomaticArchiveWrites>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
