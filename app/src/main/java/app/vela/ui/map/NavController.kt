@@ -336,7 +336,10 @@ internal class NavController(
             // If they hit Start before a picked alternate finished naming, name it first (this IS
             // on the critical path - the route isn't drivable until it's named - but it's a fast
             // OSRM snap, not the 25 s Overpass fetch that used to block here).
-            val named = if (route.provisional) host.nameIfNeeded(route).also { _state.update { s -> s.copy(activeRoute = it) } } else route
+            val named = if (route.provisional) host.nameIfNeeded(route) else route
+            // Naming can suspend long enough for the chooser to replace or clear this route.
+            if (_state.value.activeRoute !== route || _state.value.navigating) return@launch
+            if (named !== route) _state.update { s -> s.copy(activeRoute = named) }
             // Google-style courtesy: warn once, card + voice, when this drive lands within an hour
             // of the host.destination's closing time (or after it).
             maybeWarnClosingSoon(named)
