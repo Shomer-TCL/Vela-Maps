@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val recreateForLocaleChange: () -> Unit = { recreate() }
     // Same instance the Compose tree gets (both resolve to this activity's store),
     // so a deep link handled here shows up in the UI.
     private val vm: MapViewModel by viewModels()
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
-        AppLocale.onLocaleChanged = { recreate() }
+        AppLocale.onLocaleChanged = recreateForLocaleChange
         // Picture-in-picture mini map while navigating (user 2026-07-24, the Google Maps
         // behavior): on Android 12+ the system auto-enters PiP on Home/gesture-up whenever the
         // params say so, so keep autoEnter in lockstep with the nav state; pre-12 the
@@ -227,6 +228,9 @@ class MainActivity : ComponentActivity() {
         keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE
 
     override fun onDestroy() {
+        if (AppLocale.onLocaleChanged === recreateForLocaleChange) {
+            AppLocale.onLocaleChanged = null
+        }
         runCatching { unregisterReceiver(screenOn) }
         super.onDestroy()
     }
