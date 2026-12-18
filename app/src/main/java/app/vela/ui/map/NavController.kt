@@ -1147,12 +1147,27 @@ internal class NavController(
                 host.showStatus(appContext.getString(R.string.mapvm_resume_waiting_gps))
                 return@launch
             }
-            val routes = runCatching { dataSource.directions(origin, dest, mode, emptyList()) }.getOrDefault(emptyList())
+            // Resume replans the route; use the same current avoid settings as live reroutes.
+            val avoidTolls = app.vela.core.data.RoutingPrefs.avoidTolls
+            val avoidHighways = app.vela.core.data.RoutingPrefs.avoidHighways
+            val avoidFerries = app.vela.core.data.RoutingPrefs.avoidFerries
+            val routes = runCatching {
+                dataSource.directions(origin, dest, mode, emptyList(), avoidTolls, avoidHighways, avoidFerries)
+            }.getOrDefault(emptyList())
             ensureActive()
             if (superseded()) return@launch
             if (movedOn()) { clearPersistedNav(); return@launch }
-            var route = routes.firstOrNull()
-            if (route?.provisional == true) route = host.nameIfNeeded(route)
+            val route = routes.firstOrNull()?.let { first ->
+                if (!first.provisional) first else {
+                    val start = first.polyline.firstOrNull()
+                    val end = first.polyline.lastOrNull()
+                    // The chooser has not run on a cold start; name with this resume request's mode and avoids.
+                    val named = if (start != null && end != null) runCatching {
+                        dataSource.nameRoute(first, start, end, mode, avoidTolls, avoidHighways, avoidFerries)
+                    }.getOrNull() else null
+                    named ?: first.copy(provisional = false)
+                }
+            }
             ensureActive()
             if (superseded()) return@launch
             if (movedOn()) { clearPersistedNav(); return@launch }
