@@ -9133,13 +9133,19 @@ class MapViewModel @Inject constructor(
                 app.vela.core.data.OfflinePacks.reload(emptyList())
                 _state.update { it.copy(placesOverlays = emptyList(), basemapArchive = null, buildingOverlays = emptyList(), addressOverlays = emptyList()) }
                 delay(600) // let the map drop its archive sources
-                ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    loc.move(from, to, active = { !regionCancel.get() }) { pct ->
-                        _state.update { st -> if (st.storageMovePct == pct) st else st.copy(storageMovePct = pct) }
+                val rootMove = StorageRootMove(from.absolutePath, to.absolutePath)
+                synchronized(storageRootMoves) { storageRootMoves.add(rootMove) }
+                try {
+                    ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        loc.move(from, to, active = { !regionCancel.get() }) { pct ->
+                            _state.update { st -> if (st.storageMovePct == pct) st else st.copy(storageMovePct = pct) }
+                        }
                     }
+                    if (ok) loc.set(appContext, target)
+                } finally {
+                    synchronized(storageRootMoves) { storageRootMoves.remove(rootMove) }
                 }
                 if (ok) {
-                    loc.set(appContext, target)
                     // MapLibre's path change opens a new database and carries nothing over, so its
                     // saved areas move in two steps: park it in a temp folder (which closes the old
                     // file), copy the file, then open it at the destination.
@@ -9183,8 +9189,19 @@ class MapViewModel @Inject constructor(
 
     fun cancelStorageMove() = regionCancel.set(true)
 
+    private fun storageRootRemovalBusy(): Boolean {
+        val moves = synchronized(storageRootMoves) { storageRootMoves.toList() }
+        if (moves.isEmpty()) return false
+        val root = app.vela.offline.StorageLocation.root(appContext).absolutePath
+        val busy = moves.any { it.from == root || it.to == root }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_storage_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
+    }
+
     fun deleteAllOfflineData() {
-        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
+        if (storageRootRemovalBusy() || offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
             offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
             packTransferRemovalBusy() || automaticArchiveRemovalBusy() ||
             app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext)
@@ -9497,7 +9514,7 @@ class MapViewModel @Inject constructor(
 
     /** Remove every grid cell of [regionId] (Offline maps > Downloaded). */
     fun deleteCellRegion(regionId: String) {
-        if (offlineCellRemovalBusy(regionId)) return
+        if (storageRootRemovalBusy() || offlineCellRemovalBusy(regionId)) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) { cellStore.deleteRegion(regionId) }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
@@ -11172,7 +11189,7 @@ class MapViewModel @Inject constructor(
         overlayManifestCache?.firstOrNull { it.id == id }?.let { doubleArrayOf(it.s, it.w, it.n, it.e) }
 
     fun deleteRoutingGraph(id: String) {
-        if (offlineCellRemovalBusy(id) || routingGraphRemovalBusy(id)) return
+        if (storageRootRemovalBusy() || offlineCellRemovalBusy(id) || routingGraphRemovalBusy(id)) return
         val box = routingRegionBox(id)
         if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box) || automaticArchiveRemovalBusy(id, box)) return
         // The place pack rides with the region: remove them together. A shared parent pack stays
@@ -11412,6 +11429,9 @@ class MapViewModel @Inject constructor(
         }
 
         private val automaticArchiveWrites = mutableSetOf<AutomaticArchiveWrites>()
+
+        private class StorageRootMove(val from: String, val to: String)
+        private val storageRootMoves = mutableSetOf<StorageRootMove>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
