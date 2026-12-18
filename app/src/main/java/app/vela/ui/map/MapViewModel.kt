@@ -4360,7 +4360,8 @@ class MapViewModel @Inject constructor(
 
     /** "Show reviews" tapped ([app.vela.ui.ReviewsOnTap]). */
     fun loadReviewsNow() {
-        _state.update { it.copy(reviewsAwaitingTapFor = null, reviewsLoading = true) }
+        // fetchReviews marks loading only after the pending place and fetch gates pass.
+        _state.update { it.copy(reviewsAwaitingTapFor = null) }
         startPendingReviews()
     }
 
