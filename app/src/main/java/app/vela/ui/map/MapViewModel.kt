@@ -1872,6 +1872,7 @@ class MapViewModel @Inject constructor(
     fun cancelAsrDownload() = asrCancel.set(true)
     fun cancelRegionDownload() {
         regionQueue.clear()
+        publishRoutingQueue()
         _state.update { it.copy(regionQueueLeft = 0, regionQueueTotal = 0) }
         regionCancel.set(true) // covers the graph AND its chained place pack
     }
@@ -1880,6 +1881,24 @@ class MapViewModel @Inject constructor(
      *  of each region download pops the next. One download at a time keeps the progress card and
      *  the cancel button honest. */
     private val regionQueue = ArrayDeque<app.vela.offline.RoutingRegion>()
+    private val routingQueueObservation = RoutingQueueObservation()
+
+    private fun publishRoutingQueue() {
+        val ids = regionQueue.map { it.id }.toSet()
+        synchronized(routingGraphWrites) { routingQueueObservation.regionIds = ids }
+    }
+
+    private fun retainRoutingQueueObservation() {
+        synchronized(routingGraphWrites) {
+            if (routingQueueObservation.owners++ == 0) observedRoutingQueues.add(routingQueueObservation)
+        }
+    }
+
+    private fun releaseRoutingQueueObservation() {
+        synchronized(routingGraphWrites) {
+            if (--routingQueueObservation.owners == 0) observedRoutingQueues.remove(routingQueueObservation)
+        }
+    }
 
     /** Download every region in [regions] that is not installed yet, one after another (a whole
      *  country from its state or province pieces). */
@@ -1887,21 +1906,37 @@ class MapViewModel @Inject constructor(
         if (_state.value.routingDownloadingId != null) return
         val todo = regions.filter { it.id !in _state.value.routingInstalledIds }
         if (todo.isEmpty()) return
-        regionQueue.clear()
-        regionQueue.addAll(todo.drop(1))
-        _state.update { it.copy(regionQueueLeft = regionQueue.size, regionQueueTotal = todo.size) }
-        downloadRoutingGraph(todo.first())
+        val first = todo.first()
+        val handoff = observeRoutingGraph(first.id)
+        retainRoutingQueueObservation()
+        try {
+            regionQueue.clear()
+            regionQueue.addAll(todo.drop(1))
+            publishRoutingQueue()
+            _state.update { it.copy(regionQueueLeft = regionQueue.size, regionQueueTotal = todo.size) }
+            downloadRoutingGraph(first)
+        } finally {
+            finishRoutingGraphObservation(handoff)
+            releaseRoutingQueueObservation()
+        }
     }
 
     private fun startNextQueuedRegion() {
         val next = if (regionCancel.get()) null else regionQueue.removeFirstOrNull()
         if (next == null) {
             regionQueue.clear()
+            publishRoutingQueue()
             _state.update { it.copy(regionQueueLeft = 0, regionQueueTotal = 0) }
             return
         }
-        _state.update { it.copy(regionQueueLeft = regionQueue.size) }
-        downloadRoutingGraph(next)
+        val handoff = observeRoutingGraph(next.id)
+        try {
+            publishRoutingQueue()
+            _state.update { it.copy(regionQueueLeft = regionQueue.size) }
+            downloadRoutingGraph(next)
+        } finally {
+            finishRoutingGraphObservation(handoff)
+        }
     }
 
     // The map-area tile download is MapLibre's own machinery, so its cancel is region-based, not
@@ -10522,6 +10557,8 @@ class MapViewModel @Inject constructor(
     fun downloadRoutingGraph(region: app.vela.offline.RoutingRegion) {
         if (_state.value.routingDownloadingId != null) return
         val observation = observeRoutingGraph(region.id)
+        // The queue may advance after the current graph's pack/archive tail, not just the OBF write.
+        retainRoutingQueueObservation()
         regionCancel.set(false)
         _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
         downloadLaunch(region.name) {
@@ -10574,7 +10611,10 @@ class MapViewModel @Inject constructor(
             } else _state.update { it.copy(regionDownloadName = null) }
             // A "download all" batch continues with the next piece (the queue is empty otherwise).
             startNextQueuedRegion()
-        }.invokeOnCompletion { finishRoutingGraphObservation(observation) }
+        }.invokeOnCompletion {
+            finishRoutingGraphObservation(observation)
+            releaseRoutingQueueObservation()
+        }
     }
 
     private fun observeRoutingGraph(regionId: String? = null): RoutingGraphObservation =
@@ -10588,7 +10628,10 @@ class MapViewModel @Inject constructor(
 
     private fun routingGraphRemovalBusy(regionId: String? = null): Boolean {
         val busy = synchronized(routingGraphWrites) {
-            routingGraphWrites.any { regionId == null || it.regionId == null || it.regionId == regionId }
+            routingGraphWrites.any { regionId == null || it.regionId == null || it.regionId == regionId } ||
+                observedRoutingQueues.any { queue ->
+                    if (regionId == null) queue.regionIds.isNotEmpty() else regionId in queue.regionIds
+                }
         }
         if (busy) {
             android.widget.Toast.makeText(appContext, R.string.mapvm_offline_graph_removal_busy, android.widget.Toast.LENGTH_LONG).show()
@@ -11078,6 +11121,10 @@ class MapViewModel @Inject constructor(
         // Only the graph selection/install phase, not the chained archives or pack.
         private class RoutingGraphObservation(var regionId: String?)
         private val routingGraphWrites = mutableSetOf<RoutingGraphObservation>()
+        // A dormant queue is not an active writer. Only an admitted graph job (or its synchronous
+        // handoff) can keep the queued IDs observable across a ViewModel replacement.
+        private class RoutingQueueObservation(var owners: Int = 0, var regionIds: Set<String> = emptySet())
+        private val observedRoutingQueues = mutableSetOf<RoutingQueueObservation>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
