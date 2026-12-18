@@ -1695,6 +1695,7 @@ class MapViewModel @Inject constructor(
         val near = plausibleBias(_state.value.myLocation) ?: plausibleBias(mapCenter)
         cancelSearchWork()
         suggestJob?.cancel()
+        val picker = _state.value.let { Triple(it.pickingOrigin, it.pickingDest, it.pickingStop) }
         _state.update { it.copy(searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
         searchJob = viewModelScope.launch {
             // Prefer the ADDRESS feature over a business that happens to sit at it: searching a
@@ -1708,6 +1709,9 @@ class MapViewModel @Inject constructor(
             } ?: runCatching { if (!isOnline()) pickAddressHit(dataSource.search(address, near).places) else null }.getOrNull()
             ensureActive()
             _state.update { it.copy(searching = false) }
+            val current = _state.value
+            // A contact chosen as an endpoint must not become a normal map selection after Back.
+            if (picker != Triple(current.pickingOrigin, current.pickingDest, current.pickingStop)) return@launch
             if (hit == null) { searchRecent(address); return@launch }
             // A bare place on purpose: whatever else the geocoder knew about that spot is not
             // the contact's, so the sheet shows the person, the address and the actions.
