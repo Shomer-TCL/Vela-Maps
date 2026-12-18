@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -125,7 +126,7 @@ private fun KeyCaptureDialog(title: String, onKey: (Int) -> Unit, onClear: () ->
     var candidate by remember { mutableStateOf<MapKeyPress?>(null) }
     LaunchedEffect(Unit) {
         repeat(30) {
-            if (runCatching { focus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            if (runCatching { focus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return@LaunchedEffect
             kotlinx.coroutines.delay(50)
         }
     }

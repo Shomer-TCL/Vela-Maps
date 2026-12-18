@@ -5912,7 +5912,7 @@ private fun ListsSheet(
                                         targets = lists.map { it.id to it.name },
                                         onRemove = { ids -> vm.removeSavedPlaces(ids) },
                                         onMove = { ids, to -> vm.moveSavedPlacesToList(ids, to) },
-                                        onCreateList = { name -> onCreateList(name) },
+                                        onCreateList = { name -> vm.createList(name) },
                                     )
                                 },
                                 ink = MaterialTheme.colorScheme.onSurface,
