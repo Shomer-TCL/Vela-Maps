@@ -3971,6 +3971,14 @@ class MapViewModel @Inject constructor(
     private var routeDetailJob: kotlinx.coroutines.Job? = null
 
     private var streetViewJob: kotlinx.coroutines.Job? = null
+    private var streetViewOwner = Any()
+
+    private fun claimStreetView(): Any {
+        val owner = Any()
+        streetViewOwner = owner
+        streetViewJob?.cancel()
+        return owner
+    }
 
     /** Open the in-app Street View for a place: resolve the nearest pano (keyless metadata), then
      *  stitch its tiles into the equirect the GL viewer textures. No coverage → a brief toast, no
@@ -4024,10 +4032,9 @@ class MapViewModel @Inject constructor(
         nearLocation: app.vela.core.model.LatLng? = null,
         fetch: suspend () -> app.vela.core.model.StreetViewPano?,
     ) {
-        streetViewJob?.cancel()
-        _state.value.streetViewBitmap?.recycle()
+        val owner = claimStreetView()
         _state.update {
-            it.copy(streetViewLoading = true, streetViewHistorical = false,
+            it.copy(streetViewLoading = true,
                 // keep the old pano/bitmap on screen under the spinner while moving; a fresh open
                 // has none anyway.
                 )
@@ -4042,6 +4049,8 @@ class MapViewModel @Inject constructor(
                 panoIdHint?.let { app.vela.core.data.StreetViewCache.loadMeta(dir, it) }
                     ?: nearLocation?.let { app.vela.core.data.StreetViewCache.nearest(dir, it) }
             }
+            ensureActive()
+            if (streetViewOwner !== owner) return@launch
             val raw = fetched ?: cachedMeta
             if (raw == null) {
                 _state.update { it.copy(streetViewLoading = false, streetView = null, streetViewBitmap = null) }
@@ -4077,22 +4086,26 @@ class MapViewModel @Inject constructor(
             val full = if (fetched != null) async { runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano) }.getOrNull() } else null
             if (full != null) launch {
                 val quick = runCatching { app.vela.streetview.StreetViewTiles.load(dataSource, pano, app.vela.streetview.StreetViewTiles.PREVIEW_W) }.getOrNull()
-                if (quick == null || full.isCompleted) { quick?.recycle(); return@launch }
+                if (quick == null || full.isCompleted || streetViewOwner !== owner) { quick?.recycle(); return@launch }
+                ensureActive()
                 _state.update { it.copy(streetViewBitmap = quick, streetViewLoading = false) }
             }
             val live = full?.await()
             val bmp = live ?: savedStreetViewImage(pano.panoId)
+            ensureActive()
+            if (streetViewOwner !== owner) return@launch
             if (bmp == null) {
-                _state.update { it.copy(streetViewLoading = false, streetView = null) }
-                flashStatus(appContext.getString(if (offlineNow()) R.string.street_view_offline else R.string.street_view_none))
+                // A usable preview may already be on screen even when the full fetch fails.
+                if (_state.value.streetViewBitmap == null) {
+                    _state.update { it.copy(streetViewLoading = false, streetView = null) }
+                    flashStatus(appContext.getString(if (offlineNow()) R.string.street_view_offline else R.string.street_view_none))
+                }
                 return@launch
             }
             if (live != null) saveStreetView(pano, live)
-            // The preview goes once the GPU has surely copied it (the upload runs on the next GL
-            // frame; recycling under it would crash).
-            val preview = _state.value.streetViewBitmap?.takeIf { it !== bmp }
+            // A published bitmap can still belong to the renderer's queued GL upload or cache
+            // encoder. Drop the state reference, never explicitly recycle a published bitmap.
             _state.update { it.copy(streetViewBitmap = bmp, streetViewLoading = false) }
-            if (preview != null) viewModelScope.launch { kotlinx.coroutines.delay(2_000); preview.recycle() }
         }
     }
 
@@ -4123,15 +4136,15 @@ class MapViewModel @Inject constructor(
     /** Go back (or forward) in time: load a historical capture's tiles by pano id, keeping the base
      *  pano's metadata (so the date picker + walk arrows return when you come back to the present). */
     fun timeTravelStreetView(time: app.vela.core.model.StreetViewTime) {
-        val base = _state.value.streetView ?: return
-        // Back to the capture already on screen: nothing to load, just relabel (and keep
-        // the bitmap - the shared path below recycles it before fetching).
-        if (!_state.value.streetViewHistorical && time.panoId == base.panoId) {
-            _state.update { it.copy(streetViewLoading = false, streetViewHistorical = false, streetViewShownYear = time.year, streetViewShownMonth = time.month) }
+        val previous = _state.value
+        val base = previous.streetView ?: return
+        val previousImage = previous.streetViewBitmap
+        // Relabel only if this capture's actual image is already displayed.
+        if (!previous.streetViewHistorical && !previous.streetViewLoading && time.panoId == base.panoId && previousImage != null) {
+            _state.update { it.copy(streetViewShownYear = time.year, streetViewShownMonth = time.month) }
             return
         }
-        streetViewJob?.cancel()
-        _state.value.streetViewBitmap?.recycle()
+        val owner = claimStreetView()
         val historical = time.panoId != base.panoId
         _state.update {
             it.copy(streetViewLoading = true, streetViewBitmap = null,
@@ -4151,11 +4164,20 @@ class MapViewModel @Inject constructor(
                 else app.vela.streetview.StreetViewTiles.load(dataSource, time.panoId, base.tileSize, base.levelDims)
             }.getOrNull()
             val bmp = live ?: savedStreetViewImage(time.panoId)
+            ensureActive()
+            if (streetViewOwner !== owner) return@launch
             if (bmp == null) {
-                // Fall back to the present rather than a black screen.
+                // Restore the actual previous capture, or close if none had finished loading.
+                // A non-null pano with no image would keep the viewer's spinner on forever.
                 _state.update {
-                    it.copy(streetViewLoading = false, streetViewHistorical = false,
-                        streetViewShownYear = base.captureYear, streetViewShownMonth = base.captureMonth)
+                    it.copy(
+                        streetView = base.takeIf { previousImage != null },
+                        streetViewBitmap = previousImage,
+                        streetViewLoading = false,
+                        streetViewHistorical = previousImage != null && previous.streetViewHistorical,
+                        streetViewShownYear = if (previousImage != null) previous.streetViewShownYear else null,
+                        streetViewShownMonth = if (previousImage != null) previous.streetViewShownMonth else null,
+                    )
                 }
                 flashStatus(appContext.getString(R.string.street_view_none))
                 return@launch
@@ -4177,8 +4199,8 @@ class MapViewModel @Inject constructor(
     }
 
     fun closeStreetView() {
-        streetViewJob?.cancel()
-        _state.value.streetViewBitmap?.recycle()
+        claimStreetView()
+        streetViewJob = null
         _state.update {
             it.copy(streetView = null, streetViewBitmap = null, streetViewLoading = false,
                 streetViewShownYear = null, streetViewShownMonth = null, streetViewHistorical = false)

@@ -353,9 +353,8 @@ class PanoramaView(context: Context) : GLSurfaceView(context) {
             // Horizontal wrap so the 360° seam is continuous (the image is POT); clamp vertically.
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            // texImage2D COPIES the pixels into GL texture memory, so the bitmap is free to be
-            // recycled by its owner (the VM) after this - we don't recycle it here, or the state's
-            // reference would double-free / a recompose could re-upload a recycled bitmap.
+            // texImage2D copies the pixels. This renderer drops its reference after upload;
+            // another queued upload or the state/cache may still own the same bitmap.
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
             return id
         }
