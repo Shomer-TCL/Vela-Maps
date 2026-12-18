@@ -9095,7 +9095,9 @@ class MapViewModel @Inject constructor(
     fun cancelStorageMove() = regionCancel.set(true)
 
     fun deleteAllOfflineData() {
-        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy()) return
+        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
+            offlineExtrasRemovalBusy()
+        ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
@@ -9441,14 +9443,34 @@ class MapViewModel @Inject constructor(
      *  silent (a background enhancement, not the reason the user tapped download). Smallest covering box wins,
      *  same rule as routing. */
     private fun downloadOverlayForArea(lat: Double, lng: Double) {
+        val observation = observeOfflineExtraWrite()
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
-            val regions = overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest())
-            val region = regions.filter { it.covers(lat, lng) }
-                .minByOrNull { (it.n - it.s) * (it.e - it.w) } ?: return@downloadLaunch
-            if (region.id in overlayStore.installedIds()) return@downloadLaunch
-            overlayStore.download(region) { }
+            try {
+                val regions = overlayStore.manifest(app.vela.core.config.VelaLinks.overlayManifest())
+                val region = regions.filter { it.covers(lat, lng) }
+                    .minByOrNull { (it.n - it.s) * (it.e - it.w) } ?: return@downloadLaunch
+                if (region.id in overlayStore.installedIds()) return@downloadLaunch
+                overlayStore.download(region) { }
+            } finally {
+                finishOfflineExtraWrite(observation)
+            }
             refreshBuildingOverlays()
+        }.invokeOnCompletion { finishOfflineExtraWrite(observation) }
+    }
+
+    private fun observeOfflineExtraWrite(): Any =
+        Any().also { token -> synchronized(offlineExtraWrites) { offlineExtraWrites.add(token) } }
+
+    private fun finishOfflineExtraWrite(token: Any) {
+        synchronized(offlineExtraWrites) { offlineExtraWrites.remove(token) }
+    }
+
+    private fun offlineExtrasRemovalBusy(): Boolean {
+        val busy = synchronized(offlineExtraWrites) { offlineExtraWrites.isNotEmpty() }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_extras_removal_busy, android.widget.Toast.LENGTH_LONG).show()
         }
+        return busy
     }
 
     /** Every places archive that belongs to [region]: the ones whose box center falls inside it. The
@@ -9706,7 +9728,7 @@ class MapViewModel @Inject constructor(
             // next time there is a connection: labels need the pack, and without it the tiles
             // with labels never complete offline.
             if (uri != null && !fonts) {
-                viewModelScope.launch(Dispatchers.IO) { app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http) }
+                launchGlyphMaintenance()
             }
             // An older glyph set on disk is replaced once per run, on an unmetered validated link
             // (the pack is about 65 MB): the offline map's labels then match the online ones.
@@ -9714,10 +9736,17 @@ class MapViewModel @Inject constructor(
                 val cm = appContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
                 if (cm != null && !cm.isActiveNetworkMetered) {
                     glyphRefreshTried = true
-                    viewModelScope.launch(Dispatchers.IO) { app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http, refresh = true) }
+                    launchGlyphMaintenance(refresh = true)
                 }
             }
         }
+    }
+
+    private fun launchGlyphMaintenance(refresh: Boolean = false) {
+        val observation = observeOfflineExtraWrite()
+        viewModelScope.launch(Dispatchers.IO) {
+            app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http, refresh = refresh)
+        }.invokeOnCompletion { finishOfflineExtraWrite(observation) }
     }
 
     private var placesLookedUp = false
@@ -11012,6 +11041,9 @@ class MapViewModel @Inject constructor(
 
         private class AreaBasemapTransfer(var regionPending: Boolean = true, var target: AreaArchiveTarget? = null)
         private val areaBasemapTransfers = mutableSetOf<AreaBasemapTransfer>()
+
+        // The direct building overlay and background glyph maintenance only overlap Delete All.
+        private val offlineExtraWrites = mutableSetOf<Any>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
