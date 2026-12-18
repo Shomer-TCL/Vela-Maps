@@ -1458,9 +1458,12 @@ class MapViewModel @Inject constructor(
      *  (the calibrated search endpoint plus Photon and the local address pack).
      *  Best-effort, and a stale response is dropped if the query moved on. */
     fun onQueryChange(q: String) {
-        _state.update { it.copy(query = q) }
-        suggestJob?.cancel()
         val term = q.trim()
+        _state.update { st ->
+            if (st.query.trim() == term) st.copy(query = q)
+            else st.copy(query = q, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList())
+        }
+        suggestJob?.cancel()
         if (term.length < 2) {
             _state.update { it.copy(suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
             return

@@ -4374,11 +4374,15 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
             vm.pickLocalSuggestion(it)
         },
         querySuggestions = state.querySuggestions,
-        onPickQuery = {
-            focusManager.clearFocus()
-            vm.searchRecent(it)
+        onPickQuery = { q ->
+            if (q in vm.state.value.querySuggestions) {
+                focusManager.clearFocus()
+                vm.searchRecent(q)
+            }
         },
         onFillQuery = vm::fillQuery,
+        onFillSuggestedQuery = { q -> if (q in vm.state.value.querySuggestions) vm.fillQuery(q) },
+        onFillSuggestedPlace = { p -> if (p in vm.state.value.suggestions) vm.fillQuery(p.name) },
         onRemoveLocal = vm::removeLocalSuggestion,
         lists = state.lists,
         onAddToList = { place, listId -> vm.addPlaceToList(listId, place) },
@@ -4403,9 +4407,11 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
             else if (state.pickingDest) vm.chooseDestOnMap()
             else vm.chooseStopOnMap()
         },
-        onPickSuggestion = {
-            focusManager.clearFocus()
-            vm.selectPlace(it)
+        onPickSuggestion = { p ->
+            if (p in vm.state.value.suggestions) {
+                focusManager.clearFocus()
+                vm.selectPlace(p)
+            }
         },
         onPickSaved = {
             focusManager.clearFocus()
@@ -4614,6 +4620,8 @@ private fun SearchEntryContent(
     querySuggestions: List<String> = emptyList(),
     onPickQuery: (String) -> Unit = {},
     onFillQuery: (String) -> Unit = {},
+    onFillSuggestedQuery: (String) -> Unit,
+    onFillSuggestedPlace: (Place) -> Unit,
     onRemoveLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
     lists: List<app.vela.core.model.PlaceList> = emptyList(),
     onAddToList: (Place, String) -> Unit = { _, _ -> },
@@ -4712,7 +4720,7 @@ private fun SearchEntryContent(
                     // The primary line only (the name, or the street line of an address): the
                     // arrow is for refining, and a whole "name, city, state" left nothing to
                     // refine (user 2026-09-22). Google fills the full line; we do not.
-                    onFill = { onFillQuery(p.name) },
+                    onFill = { onFillSuggestedPlace(p) },
                     onLongClick = { menuOpen = true },
                     trailing = {
                         SuggestionOverflow(
@@ -4738,7 +4746,7 @@ private fun SearchEntryContent(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = q,
                     onClick = { onPickQuery(q) },
-                    onFill = { onFillQuery(q) },
+                    onFill = { onFillSuggestedQuery(q) },
                 )
                 Divider()
             }
