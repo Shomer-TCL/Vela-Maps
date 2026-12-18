@@ -9096,7 +9096,7 @@ class MapViewModel @Inject constructor(
 
     fun deleteAllOfflineData() {
         if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
-            offlineExtrasRemovalBusy()
+            offlineExtrasRemovalBusy() || routingGraphRemovalBusy()
         ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -9421,18 +9421,24 @@ class MapViewModel @Inject constructor(
     /** Saving an area offline also pulls the routing graph for the region that CONTAINS it (if one is
      *  catalogd + not already installed) — so "offline for this area" means map AND navigation, one tap. */
     private fun downloadRoutingForArea(lat: Double, lng: Double) {
+        val observation = observeRoutingGraph()
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
-            val regions = _state.value.routingRegions.ifEmpty {
-                regionCatalog.manifest(app.vela.core.config.VelaLinks.obfManifest())
-                    .also { rs -> _state.update { it.copy(routingRegions = rs) } }
+            try {
+                val regions = _state.value.routingRegions.ifEmpty {
+                    regionCatalog.manifest(app.vela.core.config.VelaLinks.obfManifest())
+                        .also { rs -> _state.update { it.copy(routingRegions = rs) } }
+                }
+                // smallest covering box = the specific region for this area (boxes overlap at borders; a big
+                // neighbor like British Columbia shouldn't be grabbed for a the metro download), unless a
+                // bigger covering region is already installed
+                val pick = app.vela.offline.RegionPick.routing(regions, lat, lng, obfStore.installedIds()) ?: return@downloadLaunch
+                if (pick.installed || _state.value.routingDownloadingId != null) return@downloadLaunch
+                synchronized(routingGraphWrites) { observation.regionId = pick.region.id }
+                downloadRoutingGraph(pick.region) // registers the exact graph before the lookup ends
+            } finally {
+                finishRoutingGraphObservation(observation)
             }
-            // smallest covering box = the specific region for this area (boxes overlap at borders; a big
-            // neighbor like British Columbia shouldn't be grabbed for a the metro download), unless a
-            // bigger covering region is already installed
-            val pick = app.vela.offline.RegionPick.routing(regions, lat, lng, obfStore.installedIds()) ?: return@downloadLaunch
-            if (pick.installed || _state.value.routingDownloadingId != null) return@downloadLaunch
-            downloadRoutingGraph(pick.region) // shows its own progress + status
-        }
+        }.invokeOnCompletion { finishRoutingGraphObservation(observation) }
         downloadOverlayForArea(lat, lng) // also grab the open building-footprint overlay for this area
         if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value) downloadPlacesForArea(lat, lng) // and the places archive, so the map's businesses show offline
         downloadBasemapForArea(lat, lng) // and the region's basemap, so the map draws past the saved viewport
@@ -10515,11 +10521,16 @@ class MapViewModel @Inject constructor(
      *  region's PLACE pack (whole-region POIs + addresses) so search/geocoding covers it offline too. */
     fun downloadRoutingGraph(region: app.vela.offline.RoutingRegion) {
         if (_state.value.routingDownloadingId != null) return
+        val observation = observeRoutingGraph(region.id)
         regionCancel.set(false)
         _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
         downloadLaunch(region.name) {
-            val outcome = obfStore.download(region, active = { !regionCancel.get() }) { pct ->
-                _state.update { it.copy(routingDownloadPct = pct) }
+            val outcome = try {
+                obfStore.download(region, active = { !regionCancel.get() }) { pct ->
+                    _state.update { it.copy(routingDownloadPct = pct) }
+                }
+            } finally {
+                finishRoutingGraphObservation(observation)
             }
             val ok = outcome == app.vela.offline.ObfDownloadResult.SAVED
             _state.update {
@@ -10563,7 +10574,26 @@ class MapViewModel @Inject constructor(
             } else _state.update { it.copy(regionDownloadName = null) }
             // A "download all" batch continues with the next piece (the queue is empty otherwise).
             startNextQueuedRegion()
+        }.invokeOnCompletion { finishRoutingGraphObservation(observation) }
+    }
+
+    private fun observeRoutingGraph(regionId: String? = null): RoutingGraphObservation =
+        RoutingGraphObservation(regionId).also { token ->
+            synchronized(routingGraphWrites) { routingGraphWrites.add(token) }
         }
+
+    private fun finishRoutingGraphObservation(observation: RoutingGraphObservation) {
+        synchronized(routingGraphWrites) { routingGraphWrites.remove(observation) }
+    }
+
+    private fun routingGraphRemovalBusy(regionId: String? = null): Boolean {
+        val busy = synchronized(routingGraphWrites) {
+            routingGraphWrites.any { regionId == null || it.regionId == null || it.regionId == regionId }
+        }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_graph_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     /** Pull [region]'s offline place pack (best-effort — regions without a pack just skip). The pack
@@ -10866,7 +10896,7 @@ class MapViewModel @Inject constructor(
         overlayManifestCache?.firstOrNull { it.id == id }?.let { doubleArrayOf(it.s, it.w, it.n, it.e) }
 
     fun deleteRoutingGraph(id: String) {
-        if (offlineCellRemovalBusy(id)) return
+        if (offlineCellRemovalBusy(id) || routingGraphRemovalBusy(id)) return
         val box = routingRegionBox(id)
         if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box)) return
         obfStore.delete(id)
@@ -11044,6 +11074,10 @@ class MapViewModel @Inject constructor(
 
         // The direct building overlay and background glyph maintenance only overlap Delete All.
         private val offlineExtraWrites = mutableSetOf<Any>()
+
+        // Only the graph selection/install phase, not the chained archives or pack.
+        private class RoutingGraphObservation(var regionId: String?)
+        private val routingGraphWrites = mutableSetOf<RoutingGraphObservation>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
