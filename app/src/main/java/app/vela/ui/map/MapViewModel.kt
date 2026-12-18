@@ -8359,7 +8359,7 @@ class MapViewModel @Inject constructor(
             }
             val before = searchJob
             search() // intents first ("take me home"), else the plain search
-            retryVoiceSearch(text, searchJob?.takeIf { it !== before }, center)
+            retryVoiceSearch(text, searchJob?.takeIf { it !== before }, _state.value.query, center)
         }
     }
 
@@ -8372,11 +8372,10 @@ class MapViewModel @Inject constructor(
      * [job] means the transcript was an intent or a link and no search ran. Runs inside
      * [applyVoiceQuery]'s job, so a new voice search cancels it.
      */
-    private suspend fun retryVoiceSearch(heard: String, job: Job?, center: LatLng) {
+    private suspend fun retryVoiceSearch(heard: String, job: Job?, shown: String, center: LatLng) {
         if (job == null) return
         job.join()
-        if (job.isCancelled || _state.value.results.isNotEmpty()) return
-        val shown = _state.value.query
+        if (job.isCancelled || searchJob !== job || _state.value.query != shown || _state.value.results.isNotEmpty()) return
         val lang = app.vela.ui.AppLocale.effective().language
         val rewritten = VoiceStreetRetry.rewrite(heard, lang, center, addressStore) ?: return
         // The user typed, searched again or left while the names were read.
