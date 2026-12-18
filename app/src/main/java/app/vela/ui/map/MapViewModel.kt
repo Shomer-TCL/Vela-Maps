@@ -9095,7 +9095,7 @@ class MapViewModel @Inject constructor(
     fun cancelStorageMove() = regionCancel.set(true)
 
     fun deleteAllOfflineData() {
-        if (offlineCellRemovalBusy()) return
+        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy()) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
@@ -9513,13 +9513,41 @@ class MapViewModel @Inject constructor(
     /** The open places archive covering ([lat],[lng]), pulled with a viewport download so the map's
      *  businesses draw offline. Best-effort and silent, like the building overlay. */
     private fun downloadPlacesForArea(lat: Double, lng: Double) {
+        val observation = AreaPlacesTransfer()
+        synchronized(areaPlacesTransfers) { areaPlacesTransfers.add(observation) }
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
-            val regions = placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest())
-            val pick = app.vela.offline.RegionPick.archive(regions, lat, lng, placesStore.installedIds()) ?: return@downloadLaunch
-            if (pick.installed) return@downloadLaunch
-            placesStore.download(pick.region) { }
+            try {
+                val regions = placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest())
+                val pick = app.vela.offline.RegionPick.archive(regions, lat, lng, placesStore.installedIds()) ?: return@downloadLaunch
+                if (pick.installed) return@downloadLaunch
+                val region = pick.region
+                synchronized(areaPlacesTransfers) {
+                    observation.target = AreaPlacesTarget(region.id, (region.s + region.n) / 2, (region.w + region.e) / 2)
+                }
+                placesStore.download(region) { }
+            } finally {
+                synchronized(areaPlacesTransfers) { areaPlacesTransfers.remove(observation) }
+            }
             refreshPlacesOverlays()
+        }.invokeOnCompletion {
+            synchronized(areaPlacesTransfers) { areaPlacesTransfers.remove(observation) }
         }
+    }
+
+    private fun areaPlacesRemovalBusy(regionId: String? = null, box: DoubleArray? = null): Boolean {
+        val busy = synchronized(areaPlacesTransfers) {
+            areaPlacesTransfers.any { transfer ->
+                val target = transfer.target
+                // An unresolved catalog can still pick an exact ID or an archive with a center
+                // inside the removal box. Once selected, other regions are no longer held busy.
+                regionId == null || target == null || target.id == regionId ||
+                    (box != null && target.lat in box[0]..box[2] && target.lng in box[1]..box[3])
+            }
+        }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_places_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     @Volatile
@@ -10777,6 +10805,8 @@ class MapViewModel @Inject constructor(
 
     fun deleteRoutingGraph(id: String) {
         if (offlineCellRemovalBusy(id)) return
+        val box = routingRegionBox(id)
+        if (areaPlacesRemovalBusy(id, box)) return
         obfStore.delete(id)
         // The place pack rides with the region: remove them together. A shared parent pack stays
         // while another installed piece of the same country or state still uses it.
@@ -10791,7 +10821,6 @@ class MapViewModel @Inject constructor(
         // The open places archives that came with this region go too: any whose bbox center sits
         // inside the region's box, plus a same-id archive.
         runCatching {
-            val box = routingRegionBox(id)
             (listOf(id) + (box?.let { placesStore.idsInside(it[0], it[1], it[2], it[3]) } ?: emptyList()))
                 .distinct().forEach { placesStore.delete(it) }
             (listOf(id) + (box?.let { basemapStore.idsInside(it[0], it[1], it[2], it[3]) } ?: emptyList()))
@@ -10943,6 +10972,10 @@ class MapViewModel @Inject constructor(
         }
 
         private val observedCellBatches = mutableSetOf<ObservedCellBatch>()
+
+        private data class AreaPlacesTarget(val id: String, val lat: Double, val lng: Double)
+        private class AreaPlacesTransfer(var target: AreaPlacesTarget? = null)
+        private val areaPlacesTransfers = mutableSetOf<AreaPlacesTransfer>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
