@@ -52,6 +52,8 @@ class ListBulk(
     val onRename: ((id: String, name: String) -> Unit)? = null,
     /** Stable identity of the source collection, even when its rows are replaced. */
     val sourceKey: String? = null,
+    /** Actual writable rows for a sheet that also displays synthetic rows, such as planned routes. */
+    val selectableIds: Set<String>? = null,
 )
 
 /**
@@ -96,6 +98,7 @@ internal fun BulkBar(
         )
         TextButton(
             onClick = { onChange(if (picked.size == all.size) emptySet() else all) },
+            enabled = all.isNotEmpty(),
             modifier = Modifier.dpadHighlight(RoundedCornerShape(20.dp)),
         ) { Text(stringResource(R.string.bulk_all)) }
         Box {

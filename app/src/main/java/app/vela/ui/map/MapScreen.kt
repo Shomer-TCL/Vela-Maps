@@ -2821,7 +2821,7 @@ private fun SearchResults(
     var openOnly by remember { mutableStateOf(false) }
     // The places picked in an open list (long press a card, or the header's select button); null
     // while not selecting. Forgotten when another list or a search takes the sheet.
-    var picked by remember(listName, bulk != null) { mutableStateOf<Set<String>?>(null) }
+    var picked by remember(bulk?.sourceKey, bulk != null) { mutableStateOf<Set<String>?>(null) }
     // 0 = off; else the max price level to show (1=$ … 4=$$$$). Tapping the chip cycles.
     var priceMax by remember { mutableStateOf(0) }
     val screenH = LocalConfiguration.current.screenHeightDp
@@ -2972,6 +2972,10 @@ private fun SearchResults(
                 else -> list
             }
         }
+    val selectable = if (bulk == null) emptySet() else shown.mapNotNull { place ->
+        val id = place.id
+        id.takeIf { !it.startsWith(MapViewModel.ROUTE_ROW_ID) && bulk.selectableIds?.contains(it) != false }
+    }.toSet()
     // Tell the map which pins survived (sort doesn't change membership, so it isn't a key).
     LaunchedEffect(openOnly, minRating, priceMax, accessibleOnly, results) {
         onShownChange(
@@ -3043,7 +3047,7 @@ private fun SearchResults(
                 val pickedNow = picked
                 if (bulk != null && pickedNow != null) BulkBar(
                     selection = pickedNow,
-                    all = shown.map { it.id }.toSet(),
+                    all = selectable,
                     bulk = bulk,
                     ink = SheetPalette.ink(dark),
                     onChange = { picked = it },
@@ -3081,7 +3085,7 @@ private fun SearchResults(
                     // STAYS: it's the discoverable expand affordance AND the D-pad path (the
                     // handle's tap detector isn't focusable) — removing it would orphan keypad
                     // users (user 2026-07-11).
-                    if (bulk != null && shown.isNotEmpty()) {
+                    if (selectable.isNotEmpty()) {
                         // The key path to selecting (a long press on a card is the touch one).
                         app.vela.ui.place.HeaderCircleButton(
                             SymOutlined.CheckCircle,
@@ -3259,16 +3263,22 @@ private fun SearchResults(
                 state = listState,
             ) {
                 items(shown) { place ->
+                    val canSelect = place.id in selectable
                     if (place === shown.firstOrNull()) Spacer(Modifier.fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFE8EAED)))
                     ResultPlaceCard(
                         place = place,
                         dark = dark,
                         showAddress = place.rating == null || place.name.trim().lowercase() in repeatedNames,
-                        selected = picked?.contains(place.id),
-                        onLongPress = if (bulk == null) null else { { picked = (picked ?: emptySet()) + place.id } },
+                        selected = if (canSelect) picked?.contains(place.id) else null,
+                        onLongPress = if (!canSelect) null else { { picked = (picked ?: emptySet()) + place.id } },
                         onPick = {
                             val now = picked
-                            if (now == null) onPick(place) else picked = if (place.id in now) now - place.id else now + place.id
+                            if (now == null || !canSelect) {
+                                picked = null
+                                onPick(place)
+                            } else {
+                                picked = if (place.id in now) now - place.id else now + place.id
+                            }
                         },
                         onActionDirections = { onActionDirections(place) },
                         onActionCall = { onActionCall(place) },
@@ -7037,6 +7047,7 @@ private fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
         val list = state.lists.firstOrNull { it.id == listId }
         ListBulk(
             sourceKey = "list:$listId",
+            selectableIds = list?.places?.map { it.id }?.toSet().orEmpty(),
             targets = state.lists.filter { it.id != listId }.map { it.id to it.name },
             onRemove = { ids -> vm.removePlacesFromList(listId, ids) },
             onMove = { ids, to -> vm.movePlacesToList(listId, ids, to) },

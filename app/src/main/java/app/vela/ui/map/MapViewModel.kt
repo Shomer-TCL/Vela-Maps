@@ -5716,13 +5716,24 @@ class MapViewModel @Inject constructor(
     }
 
     fun moveSavedPlacesToList(ids: Set<String>, toListId: String) {
-        val moving = _state.value.saved.filter { it.id in ids }
-        if (moving.isEmpty() || _state.value.lists.none { it.id == toListId }) return
+        val moving = savedStore.saved().filter { it.id in ids }
+        if (moving.isEmpty() || listStore.lists().none { it.id == toListId }) return
         // The place's own icon goes with it (the list copy has the same field).
-        val lists = listStore.addPlaces(toListId, moving.map { app.vela.core.model.ListPlace.of(it.toPlace()).copy(icon = it.icon) })
-        val saved = savedStore.removeAll(ids)
+        val additions = moving.associate { saved ->
+            saved.id to app.vela.core.model.ListPlace.of(saved.toPlace()).copy(icon = saved.icon)
+        }
+        val lists = listStore.addPlaces(toListId, additions.values.toList())
+        val target = lists.firstOrNull { it.id == toListId }
+        // Adding to a vanished target is a no-op. Only unstar entries the store confirms
+        // are now represented in the target, using its own duplicate-matching rule.
+        val landed = additions.filterValues { added ->
+            target?.places?.any { it.matches(added.id, added.featureId) } == true
+        }.keys
+        val saved = if (landed.isEmpty()) savedStore.saved() else savedStore.removeAll(landed)
         _state.update { it.copy(lists = lists, saved = saved, results = refreshedOpenList(it, lists) ?: it.results) }
-        lists.firstOrNull { it.id == toListId }?.let { flashStatus(appContext.getString(R.string.bulk_moved, moving.size, it.name)) }
+        if (target != null && landed.isNotEmpty()) {
+            flashStatus(appContext.getString(R.string.bulk_moved, landed.size, target.name))
+        }
     }
 
     /** When the results sheet is showing an open list, rebuild it from [lists] so a
