@@ -102,9 +102,16 @@ object AutoParking {
             return ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
                 (!loc.hasSpeed() || loc.speed < ParkWatch.WALK_MAX_MPS)
         }
-        fun take(loc: android.location.Location?, why: String) {
-            if (usable(loc)) save(LatLng(loc!!.latitude, loc.longitude), why)
-            finish()
+        fun take(loc: android.location.Location?, why: String, terminal: Boolean = true) {
+            val accepted = usable(loc)
+            // A rejected fresh callback leaves the existing timed fallback eligible.
+            if (!accepted && !terminal) return
+            if (!finished.compareAndSet(false, true)) return
+            try {
+                if (accepted) save(LatLng(loc!!.latitude, loc.longitude), why)
+            } finally {
+                done()
+            }
         }
         @Suppress("MissingPermission")
         val last = runCatching { lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) }.getOrNull()
@@ -114,7 +121,9 @@ object AutoParking {
         main.postDelayed({ take(last, "car Bluetooth disconnected, last fix") }, BT_FIX_TIMEOUT_MS)
         // An explicit listener with all four callbacks: the lambda form crashes on Android 10 and below.
         val listener = object : android.location.LocationListener {
-            override fun onLocationChanged(location: android.location.Location) { take(location, "car Bluetooth disconnected, new fix") }
+            override fun onLocationChanged(location: android.location.Location) {
+                take(location, "car Bluetooth disconnected, new fix", terminal = false)
+            }
             @Deprecated("Deprecated in Java")
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
