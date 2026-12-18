@@ -97,9 +97,10 @@ object AutoParking {
         val now = android.os.SystemClock.elapsedRealtimeNanos() / 1e9
         if (synchronized(watch) { watch.movingAt(now) }) { finish(); return }
         val lm = context.getSystemService(android.location.LocationManager::class.java)
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (lm == null || !fine) { finish(); return }
+        fun fineGranted(): Boolean = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (lm == null || !fineGranted()) { finish(); return }
         val preferenceRevision = bluetoothPreferenceRevision
         fun usable(loc: android.location.Location?): Boolean {
             if (loc == null) return false
@@ -117,7 +118,8 @@ object AutoParking {
             if (!accepted && !terminal) return
             if (!finished.compareAndSet(false, true)) return
             try {
-                if (accepted) save(LatLng(loc!!.latitude, loc.longitude), why)
+                // The timeout owns a cached fix even if Android no longer delivers GPS results.
+                if (accepted && fineGranted()) save(LatLng(loc!!.latitude, loc.longitude), why)
             } finally {
                 done()
             }
