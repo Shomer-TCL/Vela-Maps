@@ -52,9 +52,9 @@ class DiagExporter @Inject constructor(
             append("]}")
         }
 
-        val dir = File(context.cacheDir, "diag").apply { mkdirs() }
-        val file = File(dir, "vela-diag-${java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date())}.json")
-        file.writeText(json)
+        val dir = File(context.cacheDir, "diag")
+        val filename = "vela-diag-${java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date())}.json"
+        val file = writeShareSnapshot(dir, filename) { it.writeText(json) }
 
         return shareFileIntent(
             context, file,
