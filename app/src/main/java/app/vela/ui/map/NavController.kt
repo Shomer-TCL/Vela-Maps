@@ -82,6 +82,10 @@ internal class NavController(
     private val settingsPrefs = appContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
 
     private var replayJob: Job? = null
+    private data class PlaybackOrigin(val location: LatLng?, val center: LatLng?, val bearing: Float?)
+    private data class PlaybackHandoff(val origin: PlaybackOrigin, val predecessors: List<Job>)
+    private var playbackOrigin: PlaybackOrigin? = null
+    private var retiringPlaybackJobs: List<Job> = emptyList()
     private var replayOwnsNav = false // a replay auto-started the nav session → tear it down on end/supersede
     private var runUpGen = 0 // counts replayTrip calls: the newest one owns the run-up's mute
     /** The route the recording's last block holds ([syncTripRoute]). */
@@ -425,6 +429,39 @@ internal class NavController(
     private fun formatMinuteOfDay(min: Int): String =
         java.time.LocalTime.of(min / 60, min % 60).format(app.vela.ui.clockTimeFormatter())
 
+    /** Keep the live snapshot across seeks and replacements. Invalidate the old job before
+     *  cancellation, so its finally cannot restore GPS or tear down the new playback. */
+    private fun replacePlayback(): PlaybackHandoff {
+        val before = playbackOrigin ?: _state.value.let { PlaybackOrigin(it.myLocation, it.center, it.myBearing) }
+        playbackOrigin = before
+        val prior = replayJob
+        replayJob = null
+        val predecessors = (retiringPlaybackJobs + listOfNotNull(prior)).filterNot { it.isCompleted }
+        retiringPlaybackJobs = predecessors
+        prior?.cancel()
+        return PlaybackHandoff(before, predecessors)
+    }
+
+    private suspend fun awaitPlaybackPredecessors(handoff: PlaybackHandoff) {
+        // LocationProvider's replay flow clears shared simulation state in its own finally.
+        // Even rapid, repeated replacements must wait for every earlier flow to unwind.
+        handoff.predecessors.forEach { it.join() }
+    }
+
+    private suspend fun settlePlaybackPredecessors(handoff: PlaybackHandoff, owner: Job?) {
+        if (replayJob !== owner || handoff.predecessors.all { it.isCompleted }) return
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { awaitPlaybackPredecessors(handoff) }
+    }
+
+    private fun finishPlayback(job: Job?): Boolean {
+        if (job == null || replayJob !== job) return false
+        replayJob = null
+        playbackOrigin = null
+        retiringPlaybackJobs = retiringPlaybackJobs.filterNot { it.isCompleted }
+        replayMeta = null
+        return true
+    }
+
     /** Drive [route] as a synthetic GPS trace ([DemoTrace] → the recorded-trip [LocationProvider.replay]
      *  path), so navigation runs with NO real fix - for demos, screenshots and testing nav anywhere.
      *  Reuses the replay machinery wholesale (hermetic nav, puck physics, camera, voice); the synthetic
@@ -435,13 +472,14 @@ internal class NavController(
         val fixes = app.vela.core.location.DemoTrace.fromRoute(route)
         if (fixes.size < 2) { host.flashStatus(appContext.getString(R.string.mapvm_no_track_to_replay)); return }
         beginDriveTrace(route)
-        replayJob?.cancel()
+        val handoff = replacePlayback()
+        val resumeLoc = handoff.origin.location
+        replayMeta = null
         if (replayOwnsNav) { navSession.stop(); replayOwnsNav = false; host.destination = null }
         host.pauseLiveLocation() // live GPS (and its stale timer) pause while the trace owns the puck
-        val resumeLoc = _state.value.myLocation
         _state.update { it.copy(replaying = true, demoDriving = true, navCameraDetached = false) }
         val label = _state.value.selected?.name.orEmpty()
-        val job = scope.launch {
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 host.destination = dest
                 val engine = _state.value.selectedEngine?.packageName
@@ -494,8 +532,8 @@ internal class NavController(
                     if (trace.size < 2) break
                 }
             } finally {
-                if (replayJob === coroutineContext[Job]) {
-                    replayJob = null
+                settlePlaybackPredecessors(handoff, coroutineContext[Job])
+                if (finishPlayback(coroutineContext[Job])) {
                     navSession.replayMode = false
                     // A demo that drove to its end stops on the arrival card, as a real drive
                     // does, and Done ends it through stopNav. One that was ended early is torn
@@ -530,6 +568,7 @@ internal class NavController(
             }
         }
         replayJob = job
+        job.start()
     }
 
     /** Fold traffic-light landmark clauses into [route]'s turns. Standard behavior since 2026-07-17
@@ -782,24 +821,19 @@ internal class NavController(
     }
 
     fun replayTrip(meta: app.vela.replay.TripMeta, from: Float = 0f) {
-        replayMeta = meta
         val fixes = tripStore.load(meta.id)
         if (fixes.size < 2) { host.flashStatus(appContext.getString(R.string.mapvm_no_track_to_replay)); return }
-        replayJob?.cancel()
+        val handoff = replacePlayback()
+        val resume = handoff.origin
+        replayMeta = meta
+        val borrowedLiveNav = navSession.state.value.navigating && !replayOwnsNav
         // A superseded replay's stale finally no-ops (the job guard fails below), so tear
         // down any nav IT auto-started here, before this new replay starts its own.
         if (replayOwnsNav) { navSession.stop(); replayOwnsNav = false; host.destination = null }
         host.pauseLiveLocation() // live GPS (and its stale timer) pause while the trace owns the puck
-        // Also kill any pending stale-location timer armed by the last live fix - otherwise it can fire
-        // ~seconds into the replay and flip myLocationStale=true, briefly graying the replay puck / hiding
-        // its arrow until the next trace fix clears it. The replay collector sets stale=false per fix.
-        // The user's real position BEFORE the trace took over - restored on teardown so exiting the replay
-        // snaps the dot back off the trace's end point to (approximately) where they are; the resumed live
-        // GPS refines it on the next fix.
-        val resumeLoc = _state.value.myLocation
         val startAt = (from * fixes.size).toInt().coerceIn(0, fixes.size - 2)
         val totalS = ((fixes.last().t - fixes.first().t) / 1000L).toInt().coerceAtLeast(1)
-        _state.update { it.copy(replaying = true, navCameraDetached = false, replayPaused = false, replayTotalS = totalS, replayProgress = from) }
+        _state.update { it.copy(replaying = true, demoDriving = false, navCameraDetached = false, replayPaused = false, replayTotalS = totalS, replayProgress = from) }
         if (startAt == 0) host.flashStatus(appContext.getString(R.string.mapvm_replaying, meta.label), 3000L)
         // Running up to a later moment: no voice and no buzzes until it gets there. Then the voice
         // takes the mode the speaker button shows, which a tap during the run-up may have changed.
@@ -809,8 +843,9 @@ internal class NavController(
         if (startAt > 0) { voice.muted = true; navSession.silent = true }
         else { voice.muted = _state.value.voiceMuted; navSession.silent = false }
         val fixIdxSeen = intArrayOf(0)
-        val job = scope.launch {
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
+                awaitPlaybackPredecessors(handoff)
                 // Drive turn-by-turn during the replay without manually starting nav first.
                 // Prefer the route SAVED with the trip (the exact blue line the user drove) so the
                 // cards/voice replay identically and any divergence is real, not a re-route
@@ -844,6 +879,8 @@ internal class NavController(
                         val from = LatLng(fixes.first().lat, fixes.first().lng)
                         runCatching { dataSource.directions(from, d, TravelMode.DRIVE) }.getOrNull()?.firstOrNull()
                     }
+                    ensureActive()
+                    if (replayJob !== coroutineContext[Job]) return@launch
                     val dest = meta.dest ?: route?.polyline?.lastOrNull()
                     if (route != null && dest != null) {
                         host.destination = dest
@@ -900,6 +937,7 @@ internal class NavController(
                 // A re-drive runs at the drive's pace: a reroute takes the time it takes, and at
                 // three times the speed the car would be three times as far down the road by then.
                 locationProvider.replay(pts, { if (_state.value.replayPaused) 0f else if (live) 1f else _state.value.replaySpeed }, streamStart).collect { loc ->
+                    if (replayJob !== coroutineContext[Job]) return@collect
                     val it0 = items[item++]
                     if (it0 < 0) {
                         // A point the drive's engine was handed between fixes (dead-reckoned).
@@ -971,8 +1009,8 @@ internal class NavController(
                 if (gen == runUpGen && startAt > 0 && fixIdxSeen[0] <= startAt) { voice.muted = _state.value.voiceMuted; navSession.silent = false }
                 // Only the current replay tears down: a superseded one was already stopped
                 // above, so this stale finally (job guard false) no-ops.
-                if (replayJob === coroutineContext[Job]) {
-                    replayJob = null
+                settlePlaybackPredecessors(handoff, coroutineContext[Job])
+                if (finishPlayback(coroutineContext[Job])) {
                     navSession.replayMode = false
                     val ownedNav = replayOwnsNav
                     if (replayOwnsNav) { navSession.stop(); replayOwnsNav = false; host.destination = null }
@@ -987,10 +1025,18 @@ internal class NavController(
                                 replaying = false, speedLimitKmh = null,
                                 routes = emptyList(), activeRoute = null, directionsOpen = false,
                                 showSteps = false, previewStepIndex = null,
-                                myLocation = resumeLoc ?: it.myLocation,
-                                center = resumeLoc ?: it.center,
+                                myLocation = resume.location,
+                                center = resume.location ?: resume.center,
+                                myBearing = resume.bearing,
                                 // Same stale-speed hole the demo teardown had: the trace's last
                                 // speed outlives the replay when no fresh fix follows to zero it.
+                                mySpeed = null, mySpeedRaw = null,
+                            )
+                        } else if (!borrowedLiveNav && !navSession.state.value.navigating) {
+                            // A trace without directions still owned the map dot.
+                            it.copy(
+                                replaying = false, speedLimitKmh = null,
+                                myLocation = resume.location, center = resume.location ?: resume.center, myBearing = resume.bearing,
                                 mySpeed = null, mySpeedRaw = null,
                             )
                         } else {
@@ -1003,6 +1049,7 @@ internal class NavController(
             }
         }
         replayJob = job
+        job.start()
     }
 
     /** Stop a running replay; its finally clears the flag and resumes live GPS. */
