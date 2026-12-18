@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -124,9 +123,12 @@ private fun KeyRow(label: String, keyCode: Int, onClick: () -> Unit) {
 private fun KeyCaptureDialog(title: String, onKey: (Int) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     var candidate by remember { mutableStateOf<MapKeyPress?>(null) }
+    var fieldWasFocused by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         repeat(30) {
-            if (runCatching { focus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return@LaunchedEffect
+            if (fieldWasFocused) return@LaunchedEffect
+            runCatching { focus.requestFocus() }
+            if (fieldWasFocused) return@LaunchedEffect
             kotlinx.coroutines.delay(50)
         }
     }
@@ -141,7 +143,10 @@ private fun KeyCaptureDialog(title: String, onKey: (Int) -> Unit, onClear: () ->
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
-                        .onFocusChanged { if (!it.isFocused) candidate = null }
+                        .onFocusChanged {
+                            if (it.isFocused) fieldWasFocused = true
+                            else candidate = null
+                        }
                         .dpadHighlight(RoundedCornerShape(12.dp))
                         .onPreviewKeyEvent { ev ->
                             val event = ev.nativeKeyEvent
