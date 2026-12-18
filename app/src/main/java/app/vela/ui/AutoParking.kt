@@ -29,6 +29,8 @@ object AutoParking {
     val bluetooth = mutableStateOf(false)
 
     private val watch = ParkWatch()
+    // Preference changes and Bluetooth receiver/location callbacks run on Main.
+    private var bluetoothPreferenceRevision = 0L
     private val _parked = MutableStateFlow(false)
     /** The car stands still after a drive: what the step feed waits for. */
     val parked: StateFlow<Boolean> = _parked.asStateFlow()
@@ -44,12 +46,14 @@ object AutoParking {
     }
 
     fun set(context: Context, value: Boolean) {
+        if (on.value != value) bluetoothPreferenceRevision++
         on.value = value
         prefs(context).edit().putBoolean(KEY, value).apply()
         if (!value) synchronized(watch) { watch.reset(); _parked.value = false }
     }
 
     fun setBluetooth(context: Context, value: Boolean) {
+        if (bluetooth.value != value) bluetoothPreferenceRevision++
         bluetooth.value = value
         prefs(context).edit().putBoolean(KEY_BT, value).apply()
     }
@@ -96,13 +100,18 @@ object AutoParking {
         val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (lm == null || !fine) { finish(); return }
+        val preferenceRevision = bluetoothPreferenceRevision
         fun usable(loc: android.location.Location?): Boolean {
             if (loc == null) return false
             val ageS = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1e9
-            return ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
+            return ageS >= 0 && ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
                 (!loc.hasSpeed() || loc.speed < ParkWatch.WALK_MAX_MPS)
         }
         fun take(loc: android.location.Location?, why: String, terminal: Boolean = true) {
+            // An opt-out (even if since re-enabled) invalidates this disconnect's delayed fix.
+            if (preferenceRevision != bluetoothPreferenceRevision || !on.value || !bluetooth.value ||
+                SimLocation.point.value != null
+            ) { finish(); return }
             val accepted = usable(loc)
             // A rejected fresh callback leaves the existing timed fallback eligible.
             if (!accepted && !terminal) return
