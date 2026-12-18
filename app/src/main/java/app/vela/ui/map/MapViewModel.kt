@@ -10681,9 +10681,9 @@ class MapViewModel @Inject constructor(
     private fun regionArchiveTailRemovalBusy(regionId: String? = null, box: DoubleArray? = null, packId: String? = null): Boolean {
         val busy = synchronized(regionArchiveTails) {
             regionArchiveTails.any { tail ->
-                regionId == null ||
+                if (regionId == null) tail.hasPending() else
                     (packId != null && tail.packPending && (tail.packId == null || tail.packId == packId)) ||
-                    tail.places.overlaps(regionId, box) || tail.basemap.overlaps(regionId, box)
+                        tail.places.overlaps(regionId, box) || tail.basemap.overlaps(regionId, box)
             }
         }
         if (busy) {
@@ -10922,6 +10922,39 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    private fun observeUpdateArchives(kinds: List<String>): RegionArchiveTail = RegionArchiveTail().also { tail ->
+        tail.packPending = false
+        if ("places" !in kinds) tail.places.targets = emptyList()
+        if ("map" !in kinds) tail.basemap.targets = emptyList()
+        synchronized(regionArchiveTails) {
+            if (tail.hasPending()) regionArchiveTails.add(tail)
+        }
+    }
+
+    private fun finishUpdateArchiveTargets(observation: RegionArchiveTargets) {
+        synchronized(regionArchiveTails) { observation.targets = emptyList() }
+    }
+
+    private suspend fun refreshRegionArchiveCandidates(
+        region: app.vela.offline.RoutingRegion,
+        store: app.vela.offline.PmtilesRegionStore,
+        manifestUrl: String,
+        step: Int,
+        observation: RegionArchiveTargets,
+    ) {
+        val picks = store.updatable(store.manifest(manifestUrl))
+            .filter { region.covers((it.s + it.n) / 2, (it.w + it.e) / 2) }
+        val targets = picks.map { AreaArchiveTarget(it.id, (it.s + it.n) / 2, (it.w + it.e) / 2) }
+        synchronized(regionArchiveTails) { observation.targets = targets }
+        for ((i, pick) in picks.withIndex()) {
+            try {
+                if (!regionCancel.get()) refreshArchive(store, pick, step = step)
+            } finally {
+                synchronized(regionArchiveTails) { observation.next = i + 1 }
+            }
+        }
+    }
+
     /** One region's update, the body of [updateRegion]: the pack, then the places, the map and
      *  the routing file, each only when newer, with the row's state along the way. */
     private suspend fun updateRegionNow(region: app.vela.offline.RoutingRegion) {
@@ -10929,6 +10962,10 @@ class MapViewModel @Inject constructor(
         // and archives, so its admission is not limited to the visible routing progress marker.
         val kinds = _state.value.regionUpdates[region.id].orEmpty()
         val graphObservation = if ("routing" in kinds) observeRoutingGraph(region.id) else null
+        val initialArchives = observeUpdateArchives(kinds)
+        val fallbackArchives = observeUpdateArchives(kinds)
+        val worldTail = AreaBasemapTransfer(regionPending = false)
+        if ("map" in kinds) synchronized(areaBasemapTransfers) { areaBasemapTransfers.add(worldTail) }
         try {
             val packRegion = packFor(region) // its own pack or its parent's
             if (packRegion != null && packRegion.id in poiPackStore.installedIds() && packRegion.rev > poiPackStore.installedRev(packRegion.id)) {
@@ -10939,23 +10976,39 @@ class MapViewModel @Inject constructor(
                     finishPackTransfer(observation)
                 }
             }
-            fun inside(s: Double, w: Double, n: Double, e: Double) = region.covers((s + n) / 2, (w + e) / 2)
             if ("places" in kinds) {
-                placesStore.updatable(placesStore.manifest(app.vela.core.config.VelaLinks.placesManifest()))
-                    .filter { inside(it.s, it.w, it.n, it.e) }
-                    .forEach { if (!regionCancel.get()) refreshArchive(placesStore, it, step = 1) }
-                if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value && !regionCancel.get()) {
-                    fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1)
+                try {
+                    refreshRegionArchiveCandidates(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1, initialArchives.places)
+                } finally {
+                    finishUpdateArchiveTargets(initialArchives.places)
+                }
+                try {
+                    if (app.vela.ui.MapPoiPrefs.placesWithDownloads.value && !regionCancel.get()) {
+                        fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1, fallbackArchives.places)
+                    }
+                } finally {
+                    finishUpdateArchiveTargets(fallbackArchives.places)
                 }
                 refreshPlacesOverlays()
             }
             if ("map" in kinds) {
-                basemapStore.updatable(basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()))
-                    .filter { inside(it.s, it.w, it.n, it.e) }
-                    .forEach { if (!regionCancel.get()) refreshArchive(basemapStore, it, step = 2) }
-                if (!regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2)) {
-                    app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
-                    ensureWorldBasemap()
+                try {
+                    refreshRegionArchiveCandidates(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2, initialArchives.basemap)
+                } finally {
+                    finishUpdateArchiveTargets(initialArchives.basemap)
+                }
+                try {
+                    val mapOk = try {
+                        !regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2, fallbackArchives.basemap)
+                    } finally {
+                        finishUpdateArchiveTargets(fallbackArchives.basemap)
+                    }
+                    if (mapOk) {
+                        app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
+                        ensureWorldBasemap()
+                    }
+                } finally {
+                    finishBasemapTail(worldTail)
                 }
                 refreshBasemapArchive()
             }
@@ -10971,6 +11024,9 @@ class MapViewModel @Inject constructor(
             }
         } finally {
             if (graphObservation != null) finishRoutingGraphObservation(graphObservation)
+            finishRegionArchiveTail(initialArchives)
+            finishRegionArchiveTail(fallbackArchives)
+            finishBasemapTail(worldTail)
             // In an Update all the next region's id follows at once; the run's own end clears it.
             _state.update { it.copy(regionDownloadName = null, regionFileStep = null, regionUpdatingId = if (updatingAll) it.regionUpdatingId else null, updateStage = 0) }
             refreshRegionUpdates()
@@ -11251,6 +11307,8 @@ class MapViewModel @Inject constructor(
             var targets: List<AreaArchiveTarget>? = null
             var next = 0
 
+            fun hasPending(): Boolean = targets?.let { next < it.size } ?: true
+
             fun overlaps(regionId: String, box: DoubleArray?): Boolean {
                 val known = targets ?: return true
                 return (next until known.size).any { i ->
@@ -11266,6 +11324,8 @@ class MapViewModel @Inject constructor(
             var packId: String? = null
             val places = RegionArchiveTargets()
             val basemap = RegionArchiveTargets()
+
+            fun hasPending(): Boolean = packPending || places.hasPending() || basemap.hasPending()
         }
 
         private val regionArchiveTails = mutableSetOf<RegionArchiveTail>()
