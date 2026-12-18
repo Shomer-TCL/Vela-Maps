@@ -83,7 +83,46 @@ object OfflineMaps {
         areaSavesFor(region).forEach(::finishNativeSave)
     }
 
+    // All native rows use the same FileSource database actor. Unlike the app folder copy,
+    // park/copy/switch can replace that actor's whole database, not just one selected area.
+    private val nativeDatabaseMoves = mutableSetOf<NativeDatabaseMove>()
+
+    internal class NativeDatabaseMove {
+        private var bodyRunning = true
+        private val pathSwitches = mutableSetOf<Any>()
+
+        fun beginPathSwitch(): () -> Unit {
+            val token = Any()
+            synchronized(OfflineMaps.nativeDatabaseMoves) { pathSwitches.add(token) }
+            return {
+                synchronized(OfflineMaps.nativeDatabaseMoves) {
+                    pathSwitches.remove(token)
+                    releaseIfDone()
+                }
+            }
+        }
+
+        fun finishBody() {
+            synchronized(OfflineMaps.nativeDatabaseMoves) {
+                bodyRunning = false
+                releaseIfDone()
+            }
+        }
+
+        private fun releaseIfDone() {
+            // A timeout ends the coroutine's wait, not the SDK path change.
+            if (!bodyRunning && pathSwitches.isEmpty()) OfflineMaps.nativeDatabaseMoves.remove(this)
+        }
+    }
+
+    internal fun observeNativeDatabaseMove(): NativeDatabaseMove =
+        NativeDatabaseMove().also { move -> synchronized(nativeDatabaseMoves) { nativeDatabaseMoves.add(move) } }
+
     fun nativeRemovalBusy(context: Context, region: OfflineRegion? = null): Boolean {
+        if (synchronized(nativeDatabaseMoves) { nativeDatabaseMoves.isNotEmpty() }) {
+            android.widget.Toast.makeText(context, app.vela.R.string.mapvm_offline_storage_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+            return true
+        }
         val busy = synchronized(nativeSaves) {
             nativeSaves.any { region == null || (!it.strip && it.id == region.id) }
         }

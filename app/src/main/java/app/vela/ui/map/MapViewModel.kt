@@ -9149,30 +9149,44 @@ class MapViewModel @Inject constructor(
                     // MapLibre's path change opens a new database and carries nothing over, so its
                     // saved areas move in two steps: park it in a temp folder (which closes the old
                     // file), copy the file, then open it at the destination.
-                    suspend fun setPath(path: String) = kotlinx.coroutines.withTimeoutOrNull(60_000) {
-                        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
-                            val done = { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-                            org.maplibre.android.storage.FileSource.setResourcesCachePath(appContext, path,
-                                object : org.maplibre.android.storage.FileSource.ResourcesCachePathChangeCallback {
-                                    override fun onSuccess(path: String) = done()
-                                    override fun onError(message: String) { android.util.Log.w("VelaStorage", "map database: $message"); done() }
-                                })
-                        }
-                    }
-                    val oldDb = java.io.File(org.maplibre.android.storage.FileSource.getResourcesCachePath(appContext), "mbgl-offline.db")
-                    val park = java.io.File(appContext.cacheDir, "mbgl-park").apply { mkdirs() }
-                    setPath(park.absolutePath)
-                    kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        runCatching {
-                            if (oldDb.isFile && oldDb.parentFile?.absolutePath != to.absolutePath) {
-                                val newDb = java.io.File(to, "mbgl-offline.db")
-                                oldDb.copyTo(newDb, overwrite = true)
-                                if (newDb.length() == oldDb.length()) oldDb.delete()
+                    val databaseMove = app.vela.offline.OfflineMaps.observeNativeDatabaseMove()
+                    try {
+                        suspend fun setPath(path: String) = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+                                val finishPath = databaseMove.beginPathSwitch()
+                                val done = {
+                                    finishPath()
+                                    if (cont.isActive) cont.resumeWith(Result.success(Unit))
+                                }
+                                try {
+                                    org.maplibre.android.storage.FileSource.setResourcesCachePath(appContext, path,
+                                        object : org.maplibre.android.storage.FileSource.ResourcesCachePathChangeCallback {
+                                            override fun onSuccess(path: String) = done()
+                                            override fun onError(message: String) { android.util.Log.w("VelaStorage", "map database: $message"); done() }
+                                        })
+                                } catch (error: Throwable) {
+                                    finishPath()
+                                    throw error
+                                }
                             }
                         }
+                        val oldDb = java.io.File(org.maplibre.android.storage.FileSource.getResourcesCachePath(appContext), "mbgl-offline.db")
+                        val park = java.io.File(appContext.cacheDir, "mbgl-park").apply { mkdirs() }
+                        setPath(park.absolutePath)
+                        kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            runCatching {
+                                if (oldDb.isFile && oldDb.parentFile?.absolutePath != to.absolutePath) {
+                                    val newDb = java.io.File(to, "mbgl-offline.db")
+                                    oldDb.copyTo(newDb, overwrite = true)
+                                    if (newDb.length() == oldDb.length()) oldDb.delete()
+                                }
+                            }
+                        }
+                        setPath(to.absolutePath)
+                        kotlinx.coroutines.withContext(Dispatchers.IO) { park.deleteRecursively() }
+                    } finally {
+                        databaseMove.finishBody()
                     }
-                    setPath(to.absolutePath)
-                    kotlinx.coroutines.withContext(Dispatchers.IO) { park.deleteRecursively() }
                 }
                 flashStatus(appContext.getString(if (ok) R.string.settings_storage_moved else R.string.settings_storage_failed))
             } finally {
