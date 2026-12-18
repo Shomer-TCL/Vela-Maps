@@ -9095,7 +9095,7 @@ class MapViewModel @Inject constructor(
     fun cancelStorageMove() = regionCancel.set(true)
 
     fun deleteAllOfflineData() {
-        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy()) return
+        if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy()) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
@@ -9495,19 +9495,52 @@ class MapViewModel @Inject constructor(
 
     /** The smallest basemap archive covering ([lat],[lng]), pulled with a viewport download. */
     private fun downloadBasemapForArea(lat: Double, lng: Double) {
+        val observation = AreaBasemapTransfer()
+        synchronized(areaBasemapTransfers) { areaBasemapTransfers.add(observation) }
         downloadLaunch(appContext.getString(R.string.download_label_map_data)) {
-            val pick = app.vela.offline.RegionPick.archive(
-                basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()), lat, lng,
-                basemapStore.installedIds(), skip = setOf(app.vela.offline.BasemapTileStore.WORLD_ID),
-            ) ?: return@downloadLaunch
-            if (pick.installed) return@downloadLaunch
-            val region = pick.region
-            if (basemapStore.download(region) { }) {
+            try {
+                val pick = app.vela.offline.RegionPick.archive(
+                    basemapStore.manifest(app.vela.core.config.VelaLinks.basemapManifest()), lat, lng,
+                    basemapStore.installedIds(), skip = setOf(app.vela.offline.BasemapTileStore.WORLD_ID),
+                ) ?: return@downloadLaunch
+                if (pick.installed) return@downloadLaunch
+                val region = pick.region
+                synchronized(areaBasemapTransfers) {
+                    observation.target = AreaArchiveTarget(region.id, (region.s + region.n) / 2, (region.w + region.e) / 2)
+                }
+                if (!basemapStore.download(region) { }) return@downloadLaunch
+                synchronized(areaBasemapTransfers) {
+                    observation.regionPending = false
+                    observation.target = null
+                }
                 app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
                 ensureWorldBasemap()
-                refreshBasemapArchive()
+            } finally {
+                synchronized(areaBasemapTransfers) { areaBasemapTransfers.remove(observation) }
+            }
+            refreshBasemapArchive()
+        }.invokeOnCompletion {
+            synchronized(areaBasemapTransfers) { areaBasemapTransfers.remove(observation) }
+        }
+    }
+
+    private fun areaBasemapRemovalBusy(regionId: String? = null, box: DoubleArray? = null): Boolean {
+        val busy = synchronized(areaBasemapTransfers) {
+            areaBasemapTransfers.any { transfer ->
+                val target = transfer.target
+                // The tail can ensure the world archive (whose stored bbox is centered at 0,0).
+                // The glyph pack is only in the Delete All scope, not a single-region removal.
+                val worldOverlaps = regionId == app.vela.offline.BasemapTileStore.WORLD_ID ||
+                    (box != null && 0.0 in box[0]..box[2] && 0.0 in box[1]..box[3])
+                regionId == null || worldOverlaps || (transfer.regionPending &&
+                    (target == null || target.id == regionId ||
+                        (box != null && target.lat in box[0]..box[2] && target.lng in box[1]..box[3])))
             }
         }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_basemap_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     /** The open places archive covering ([lat],[lng]), pulled with a viewport download so the map's
@@ -9522,7 +9555,7 @@ class MapViewModel @Inject constructor(
                 if (pick.installed) return@downloadLaunch
                 val region = pick.region
                 synchronized(areaPlacesTransfers) {
-                    observation.target = AreaPlacesTarget(region.id, (region.s + region.n) / 2, (region.w + region.e) / 2)
+                    observation.target = AreaArchiveTarget(region.id, (region.s + region.n) / 2, (region.w + region.e) / 2)
                 }
                 placesStore.download(region) { }
             } finally {
@@ -10806,7 +10839,7 @@ class MapViewModel @Inject constructor(
     fun deleteRoutingGraph(id: String) {
         if (offlineCellRemovalBusy(id)) return
         val box = routingRegionBox(id)
-        if (areaPlacesRemovalBusy(id, box)) return
+        if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box)) return
         obfStore.delete(id)
         // The place pack rides with the region: remove them together. A shared parent pack stays
         // while another installed piece of the same country or state still uses it.
@@ -10973,9 +11006,12 @@ class MapViewModel @Inject constructor(
 
         private val observedCellBatches = mutableSetOf<ObservedCellBatch>()
 
-        private data class AreaPlacesTarget(val id: String, val lat: Double, val lng: Double)
-        private class AreaPlacesTransfer(var target: AreaPlacesTarget? = null)
+        private data class AreaArchiveTarget(val id: String, val lat: Double, val lng: Double)
+        private class AreaPlacesTransfer(var target: AreaArchiveTarget? = null)
         private val areaPlacesTransfers = mutableSetOf<AreaPlacesTransfer>()
+
+        private class AreaBasemapTransfer(var regionPending: Boolean = true, var target: AreaArchiveTarget? = null)
+        private val areaBasemapTransfers = mutableSetOf<AreaBasemapTransfer>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
