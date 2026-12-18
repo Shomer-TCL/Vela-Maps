@@ -1867,6 +1867,7 @@ class MapViewModel @Inject constructor(
     private val voiceCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val asrCancel = java.util.concurrent.atomic.AtomicBoolean(false)
     private val regionCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val storageMoveCancel = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun cancelVoiceDownload() = voiceCancel.set(true)
     fun cancelAsrDownload() = asrCancel.set(true)
@@ -9119,7 +9120,7 @@ class MapViewModel @Inject constructor(
         val from = loc.root(appContext)
         val to = loc.rootFor(appContext, target) ?: run { flashStatus(appContext.getString(R.string.settings_storage_no_card)); return }
         if (from.absolutePath == to.absolutePath) { loc.set(appContext, target); return }
-        regionCancel.set(false)
+        storageMoveCancel.set(false)
         _state.update { it.copy(storageMovePct = 0) }
         downloadLaunch(appContext.getString(R.string.settings_storage)) {
             var ok = false
@@ -9137,7 +9138,7 @@ class MapViewModel @Inject constructor(
                 synchronized(storageRootMoves) { storageRootMoves.add(rootMove) }
                 try {
                     ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        loc.move(from, to, active = { !regionCancel.get() }) { pct ->
+                        loc.move(from, to, active = { !storageMoveCancel.get() }) { pct ->
                             _state.update { st -> if (st.storageMovePct == pct) st else st.copy(storageMovePct = pct) }
                         }
                     }
@@ -9201,7 +9202,7 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    fun cancelStorageMove() = regionCancel.set(true)
+    fun cancelStorageMove() = storageMoveCancel.set(true)
 
     private fun storageRootRemovalBusy(): Boolean {
         val moves = synchronized(storageRootMoves) { storageRootMoves.toList() }
