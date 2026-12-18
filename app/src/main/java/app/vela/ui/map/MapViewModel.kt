@@ -10925,11 +10925,19 @@ class MapViewModel @Inject constructor(
     /** One region's update, the body of [updateRegion]: the pack, then the places, the map and
      *  the routing file, each only when newer, with the row's state along the way. */
     private suspend fun updateRegionNow(region: app.vela.offline.RoutingRegion) {
-          try {
-            val kinds = _state.value.regionUpdates[region.id].orEmpty()
+        // Freeze the same per-region update kinds as before; the exact graph can follow the pack
+        // and archives, so its admission is not limited to the visible routing progress marker.
+        val kinds = _state.value.regionUpdates[region.id].orEmpty()
+        val graphObservation = if ("routing" in kinds) observeRoutingGraph(region.id) else null
+        try {
             val packRegion = packFor(region) // its own pack or its parent's
             if (packRegion != null && packRegion.id in poiPackStore.installedIds() && packRegion.rev > poiPackStore.installedRev(packRegion.id)) {
-                downloadPoiPack(region, update = true)
+                val observation = observePackTransfer()
+                try {
+                    downloadPoiPack(region, update = true, onTarget = { id -> resolvePackTransfer(observation, id) })
+                } finally {
+                    finishPackTransfer(observation)
+                }
             }
             fun inside(s: Double, w: Double, n: Double, e: Double) = region.covers((s + n) / 2, (w + e) / 2)
             if ("places" in kinds) {
@@ -10951,17 +10959,22 @@ class MapViewModel @Inject constructor(
                 }
                 refreshBasemapArchive()
             }
-            if ("routing" in kinds && !regionCancel.get()) {
+            if (graphObservation != null && !regionCancel.get()) {
                 _state.update { it.copy(routingDownloadingId = region.id, routingDownloadPct = 0, regionDownloadName = region.name) }
-                val outcome = obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
+                val outcome = try {
+                    obfStore.download(region, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(routingDownloadPct = pct) } }
+                } finally {
+                    finishRoutingGraphObservation(graphObservation)
+                }
                 _state.update { it.copy(routingDownloadingId = null, routingInstalledIds = obfStore.installedIds()) }
                 if (!regionCancel.get()) showRoutingDownloadFailure(outcome)
             }
-          } finally {
+        } finally {
+            if (graphObservation != null) finishRoutingGraphObservation(graphObservation)
             // In an Update all the next region's id follows at once; the run's own end clears it.
             _state.update { it.copy(regionDownloadName = null, regionFileStep = null, regionUpdatingId = if (updatingAll) it.regionUpdatingId else null, updateStage = 0) }
             refreshRegionUpdates()
-          }
+        }
     }
 
     private fun showRoutingDownloadFailure(outcome: app.vela.offline.ObfDownloadResult) {
