@@ -1947,10 +1947,13 @@ class MapViewModel @Inject constructor(
         val r = areaRegion ?: return
         areaRegion = null
         runCatching { r.setObserver(null) }
-        runCatching { r.setDownloadState(org.maplibre.android.offline.OfflineRegion.STATE_INACTIVE) }
+        runCatching {
+            r.setDownloadState(org.maplibre.android.offline.OfflineRegion.STATE_INACTIVE)
+            app.vela.offline.OfflineMaps.noteAreaStopRequested(r)
+        }
         runCatching {
             r.delete(object : org.maplibre.android.offline.OfflineRegion.OfflineRegionDeleteCallback {
-                override fun onDelete() {}
+                override fun onDelete() { app.vela.offline.OfflineMaps.noteAreaDeleted(r) }
                 override fun onError(error: String) {}
             })
         }
@@ -9183,7 +9186,8 @@ class MapViewModel @Inject constructor(
     fun deleteAllOfflineData() {
         if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
             offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
-            packTransferRemovalBusy() || automaticArchiveRemovalBusy()
+            packTransferRemovalBusy() || automaticArchiveRemovalBusy() ||
+            app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext)
         ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {

@@ -322,7 +322,11 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                         Text(OfflineMaps.nameOf(r), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         Text(stringResource(R.string.settings_downloaded_area), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = { OfflineMaps.delete(r) { OfflineMaps.packDatabase(context) { regionsTick++ } } }) {
+                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = {
+                        if (!OfflineMaps.nativeRemovalBusy(context, r)) {
+                            OfflineMaps.delete(r) { OfflineMaps.packDatabase(context) { regionsTick++ } }
+                        }
+                    }) {
                         Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_offline_delete_area))
                     }
                 }

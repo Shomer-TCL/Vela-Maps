@@ -28,6 +28,71 @@ object OfflineMaps {
     /** How a tile download ended - the caller turns these into localized user text. */
     enum class DoneReason { SAVED, FAILED, TOO_LARGE }
 
+    private class NativeSave(val strip: Boolean) {
+        var id: Long? = null
+        var region: java.lang.ref.WeakReference<OfflineRegion>? = null
+    }
+
+    private val nativeSaves = mutableSetOf<NativeSave>()
+
+    private fun observeNativeSave(strip: Boolean): NativeSave =
+        NativeSave(strip).also { token -> synchronized(nativeSaves) { nativeSaves.add(token) } }
+
+    private fun bindNativeSave(token: NativeSave, region: OfflineRegion) {
+        synchronized(nativeSaves) {
+            token.id = region.id
+            token.region = java.lang.ref.WeakReference(region)
+        }
+    }
+
+    private fun finishNativeSave(token: NativeSave) {
+        synchronized(nativeSaves) { nativeSaves.remove(token) }
+    }
+
+    private inline fun submitNativeSave(token: NativeSave, submit: () -> Unit) {
+        try {
+            submit()
+        } catch (error: Throwable) {
+            finishNativeSave(token)
+            throw error
+        }
+    }
+
+    private fun confirmNativeSaveStopped(region: OfflineRegion, tokens: List<NativeSave>) {
+        if (tokens.isEmpty()) return
+        runCatching {
+            region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
+                override fun onStatus(status: OfflineRegionStatus?) {
+                    if (status?.downloadState == OfflineRegion.STATE_INACTIVE || status?.isComplete == true) {
+                        tokens.forEach(::finishNativeSave)
+                    }
+                }
+                override fun onError(error: String?) {}
+            })
+        }
+    }
+
+    private fun areaSavesFor(region: OfflineRegion): List<NativeSave> =
+        synchronized(nativeSaves) { nativeSaves.filter { !it.strip && it.region?.get() === region } }
+
+    fun noteAreaStopRequested(region: OfflineRegion) {
+        confirmNativeSaveStopped(region, areaSavesFor(region))
+    }
+
+    fun noteAreaDeleted(region: OfflineRegion) {
+        areaSavesFor(region).forEach(::finishNativeSave)
+    }
+
+    fun nativeRemovalBusy(context: Context, region: OfflineRegion? = null): Boolean {
+        val busy = synchronized(nativeSaves) {
+            nativeSaves.any { region == null || (!it.strip && it.id == region.id) }
+        }
+        if (busy) {
+            android.widget.Toast.makeText(context, app.vela.R.string.mapvm_offline_basemap_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
+    }
+
     /** Kick off a tile download for [bounds]. Progress arrives as 0..100 through [onProgress]
      *  (state-driven card material, NOT flash-status spam - the old string callback re-flashed the
      *  heads-up banner on every tick, which stacked a second banner over the progress card, user
@@ -54,47 +119,55 @@ object OfflineMaps {
             context.resources.displayMetrics.density,
         )
         val metadata = JSONObject().put(KEY_NAME, name).toString().toByteArray()
-        manager.createOfflineRegion(
-            definition,
-            metadata,
-            object : OfflineManager.CreateOfflineRegionCallback {
-                override fun onCreate(region: OfflineRegion) {
-                    onCreated(region)
-                    region.setObserver(object : OfflineRegion.OfflineRegionObserver {
-                        // onStatusChanged keeps firing around completion; onDone must fire ONCE.
-                        var done = false
-                        override fun onStatusChanged(status: OfflineRegionStatus) {
-                            if (done) return
-                            if (status.isComplete) {
-                                done = true
-                                onDone(DoneReason.SAVED)
-                            } else {
-                                onProgress(
-                                    (100.0 * status.completedResourceCount /
-                                        max(1L, status.requiredResourceCount)).toInt(),
-                                )
+        val observation = observeNativeSave(strip = false)
+        submitNativeSave(observation) {
+            manager.createOfflineRegion(
+                definition,
+                metadata,
+                object : OfflineManager.CreateOfflineRegionCallback {
+                    override fun onCreate(region: OfflineRegion) {
+                        bindNativeSave(observation, region)
+                        onCreated(region)
+                        region.setObserver(object : OfflineRegion.OfflineRegionObserver {
+                            // onStatusChanged keeps firing around completion; onDone must fire ONCE.
+                            var done = false
+                            override fun onStatusChanged(status: OfflineRegionStatus) {
+                                // Resource errors can recover even after the UI has reported failure.
+                                if (status.isComplete) finishNativeSave(observation)
+                                if (done) return
+                                if (status.isComplete) {
+                                    done = true
+                                    onDone(DoneReason.SAVED)
+                                } else {
+                                    onProgress(
+                                        (100.0 * status.completedResourceCount /
+                                            max(1L, status.requiredResourceCount)).toInt(),
+                                    )
+                                }
                             }
-                        }
-                        override fun onError(error: OfflineRegionError) {
-                            if (done) return
-                            done = true
-                            onDone(DoneReason.FAILED)
-                        }
-                        override fun mapboxTileCountLimitExceeded(limit: Long) {
-                            region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                            if (done) return
-                            done = true
-                            onDone(DoneReason.TOO_LARGE)
-                        }
-                    })
-                    region.setDownloadState(OfflineRegion.STATE_ACTIVE)
-                }
+                            override fun onError(error: OfflineRegionError) {
+                                if (done) return
+                                done = true
+                                onDone(DoneReason.FAILED)
+                            }
+                            override fun mapboxTileCountLimitExceeded(limit: Long) {
+                                region.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                                confirmNativeSaveStopped(region, listOf(observation))
+                                if (done) return
+                                done = true
+                                onDone(DoneReason.TOO_LARGE)
+                            }
+                        })
+                        region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+                    }
 
-                override fun onError(error: String) {
-                    onDone(DoneReason.FAILED)
-                }
-            },
-        )
+                    override fun onError(error: String) {
+                        finishNativeSave(observation)
+                        onDone(DoneReason.FAILED)
+                    }
+                },
+            )
+        }
     }
 
     /** The areas the user saved; the map along the route ([saveRouteStrip]) is not one. */
@@ -174,39 +247,46 @@ object OfflineMaps {
         val metadata = JSONObject().put(KEY_NAME, "Route").put(KEY_ROUTE_STRIP, true).toString().toByteArray()
         // The new strip first, the old ones after it is done: tiles the two routes share stay
         // referenced throughout and are not fetched again.
-        OfflineManager.getInstance(context).createOfflineRegion(
-            definition,
-            metadata,
-            object : OfflineManager.CreateOfflineRegionCallback {
-                override fun onCreate(region: OfflineRegion) {
-                    region.setObserver(object : OfflineRegion.OfflineRegionObserver {
-                        var done = false
-                        fun finish(line: String) {
-                            if (done) return
-                            done = true
-                            stripLine = kept
-                            region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                            android.util.Log.i("VelaOffline", line)
-                            deleteRouteStrip(context, keep = region.id) {}
-                        }
-                        override fun onStatusChanged(status: OfflineRegionStatus) {
-                            if (status.isComplete) {
-                                finish("route strip saved: ${status.completedTileCount} tiles, ${status.completedResourceSize / 1024} KB")
+        val observation = observeNativeSave(strip = true)
+        submitNativeSave(observation) {
+            OfflineManager.getInstance(context).createOfflineRegion(
+                definition,
+                metadata,
+                object : OfflineManager.CreateOfflineRegionCallback {
+                    override fun onCreate(region: OfflineRegion) {
+                        bindNativeSave(observation, region)
+                        region.setObserver(object : OfflineRegion.OfflineRegionObserver {
+                            var done = false
+                            fun finish(line: String) {
+                                if (done) return
+                                done = true
+                                stripLine = kept
+                                region.setDownloadState(OfflineRegion.STATE_INACTIVE)
+                                confirmNativeSaveStopped(region, listOf(observation))
+                                android.util.Log.i("VelaOffline", line)
+                                deleteRouteStrip(context, keep = region.id) {}
                             }
-                        }
-                        override fun onError(error: OfflineRegionError) {
-                            // A tile that fails is retried by MapLibre; only a stop ends the strip.
-                            android.util.Log.i("VelaOffline", "route strip: ${error.reason}")
-                        }
-                        override fun mapboxTileCountLimitExceeded(limit: Long) = finish("route strip: over $limit tiles")
-                    })
-                    region.setDownloadState(OfflineRegion.STATE_ACTIVE)
-                }
-                override fun onError(error: String) {
-                    android.util.Log.i("VelaOffline", "route strip not created: $error")
-                }
-            },
-        )
+                            override fun onStatusChanged(status: OfflineRegionStatus) {
+                                if (status.isComplete) {
+                                    finishNativeSave(observation)
+                                    finish("route strip saved: ${status.completedTileCount} tiles, ${status.completedResourceSize / 1024} KB")
+                                }
+                            }
+                            override fun onError(error: OfflineRegionError) {
+                                // A tile that fails is retried by MapLibre; only a stop ends the strip.
+                                android.util.Log.i("VelaOffline", "route strip: ${error.reason}")
+                            }
+                            override fun mapboxTileCountLimitExceeded(limit: Long) = finish("route strip: over $limit tiles")
+                        })
+                        region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+                    }
+                    override fun onError(error: String) {
+                        finishNativeSave(observation)
+                        android.util.Log.i("VelaOffline", "route strip not created: $error")
+                    }
+                },
+            )
+        }
         android.util.Log.i("VelaOffline", "route strip: ${points.size} points, ${(along / 1000).toInt()} km")
     }
 
@@ -230,8 +310,16 @@ object OfflineMaps {
             if (keep == null) stripLine = null
             if (left == 0) { onDone(); return@all }
             strips.forEach { r ->
+                val observations = synchronized(nativeSaves) { nativeSaves.filter { it.strip && it.id == r.id } }
                 r.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                delete(r) { if (--left == 0) onDone() }
+                confirmNativeSaveStopped(r, observations)
+                r.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
+                    override fun onDelete() {
+                        observations.forEach(::finishNativeSave)
+                        if (--left == 0) onDone()
+                    }
+                    override fun onError(error: String) { if (--left == 0) onDone() }
+                })
             }
         }
     }
