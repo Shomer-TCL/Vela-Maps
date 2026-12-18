@@ -38,12 +38,29 @@ class MapDpadController {
      *  setFocalBearing) never report camera idle, so without this nothing that waits for the map to
      *  rest ran after one: no "Search this area", no places loaded for the new view. */
     internal var onMoveEnd: (() -> Unit)? = null
-    private val moveEnd = Runnable { onMoveEnd?.invoke() }
+    private var moveEnd: Runnable? = null
+
+    internal fun detach(view: MapView) {
+        if (mapView !== view) return
+        moveEnd?.let { view.removeCallbacks(it) }
+        moveEnd = null
+        mapView = null
+        map = null
+        onMoveEnd = null
+        onTap = null
+        onLongPress = null
+        markPan = null
+        markZoom = null
+        markRotate = null
+        if (app.vela.ui.MapKeys.controller === this) app.vela.ui.MapKeys.controller = null
+    }
 
     private fun moveEndAfter(durationMs: Long) {
         val v = mapView ?: return
-        v.removeCallbacks(moveEnd)
-        v.postDelayed(moveEnd, durationMs + MOVE_END_SLACK_MS)
+        moveEnd?.let { v.removeCallbacks(it) }
+        val end = Runnable { if (mapView === v) onMoveEnd?.invoke() }
+        moveEnd = end
+        v.postDelayed(end, durationMs + MOVE_END_SLACK_MS)
     }
 
     /** Pan the camera by a fraction of the view size, using touch's native screen-space movement.

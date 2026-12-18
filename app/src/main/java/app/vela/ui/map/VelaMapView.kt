@@ -1191,6 +1191,7 @@ fun VelaMapView(
     val lastBrowse = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN) } // last applied [lat,lng,bearing] (skip no-op frames)
     val viewport = rememberUpdatedState(onViewport)
     val dpadHolder = rememberUpdatedState(dpadController)
+    val boundDpad = remember { arrayOfNulls<MapDpadController>(1) }
     val gestureMove = remember { booleanArrayOf(false) }
     // A key-driven move (MapKeys, the zoom buttons): its scrollBy or setZoom starts as an API move,
     // and the move-start listener's REASON_API_GESTURE test turned gestureMove back off before the
@@ -4267,6 +4268,8 @@ fun VelaMapView(
         }
         onDispose {
             mapDisposed[0] = true
+            boundDpad[0]?.detach(mapView)
+            boundDpad[0] = null
             trim.close()
             setNativeLifecycle(started = false, resumed = false)
             mapView.onDestroy()
@@ -5191,6 +5194,7 @@ fun VelaMapView(
                 // SAME tap resolution, long-press, gesture-flag and nav-zoom-override paths
                 // the touch listeners use, so behavior is identical either way in.
                 dpadHolder.value?.let { c ->
+                    boundDpad[0] = c
                     c.mapView = mv
                     c.map = map
                     app.vela.ui.MapKeys.controller = c // the map keys (issue #694)
