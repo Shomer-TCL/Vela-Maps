@@ -7320,12 +7320,18 @@ class MapViewModel @Inject constructor(
     fun startTransitNav(itin: TransitItinerary) {
         if (itin.steps.isEmpty()) return
         transitLegArmed = false
+        transitNoticeSession = java.util.UUID.randomUUID().toString()
         _state.update { it.copy(transitNav = TransitNavState(itin, 0), directionsOpen = false, selected = null) }
         startLocation()
         itin.steps.firstOrNull()?.let { voice.speak(transitStepSpoken(it), interrupt = true) }
         // The notification that carries the trip with the phone in a pocket (issue #880).
         transitAlertedLeg = -1
-        app.vela.service.TransitGuide.onEnd = { endTransitNav() }
+        app.vela.service.TransitGuide.onEnd = { requested ->
+            if (requested == transitNoticeSession) {
+                endTransitNav()
+                true
+            } else false
+        }
         publishTransitNotice(_state.value.myLocation)
         app.vela.service.TransitGuide.start(appContext)
     }
@@ -7353,9 +7359,12 @@ class MapViewModel @Inject constructor(
     }
 
     fun endTransitNav() {
+        transitNoticeSession = null
         _state.update { it.copy(transitNav = null) }
         app.vela.service.TransitGuide.end(appContext)
     }
+
+    private var transitNoticeSession: String? = null
 
     /** The leg [transitAlertedLeg] said "get off at the next stop" for, -1 for none yet. */
     private var transitAlertedLeg = -1
@@ -7368,9 +7377,10 @@ class MapViewModel @Inject constructor(
      */
     private fun publishTransitNotice(here: LatLng?) {
         val tn = _state.value.transitNav ?: run { app.vela.service.TransitGuide.notice.value = null; return }
+        val session = transitNoticeSession ?: return
         if (tn.arrived) {
             app.vela.service.TransitGuide.notice.value =
-                app.vela.service.TransitGuide.Notice(appContext.getString(R.string.transit_nav_arrived), "", arrived = true)
+                app.vela.service.TransitGuide.Notice(appContext.getString(R.string.transit_nav_arrived), "", session, arrived = true)
             return
         }
         val step = tn.step ?: return
@@ -7386,13 +7396,14 @@ class MapViewModel @Inject constructor(
             ).joinToString(" · ")
             val yours = app.vela.core.nav.TransitProgress.nextIsYours(step, here)
             val alert = if (yours) step.alightStop?.name?.let { appContext.getString(R.string.transit_notice_next_is_yours, it) } else null
-            app.vela.service.TransitGuide.Notice(title, text, alert, alertKey = alert?.let { "leg${tn.stepIndex}" })
+            app.vela.service.TransitGuide.Notice(title, text, session, alert, alertKey = alert?.let { "leg${tn.stepIndex}" })
         } else {
             val next = tn.itinerary.steps.getOrNull(tn.stepIndex + 1)
             app.vela.service.TransitGuide.Notice(
                 appContext.getString(R.string.transit_nav_walk, step.durationText.orEmpty()).trim(),
                 next?.boardStop?.name?.let { appContext.getString(R.string.transit_notice_to, it) }
                     ?: appContext.getString(R.string.transit_notice_to_destination),
+                session,
             )
         }
         app.vela.service.TransitGuide.notice.value = notice

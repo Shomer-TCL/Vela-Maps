@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -31,6 +32,7 @@ object TransitGuide {
     data class Notice(
         val title: String,
         val text: String,
+        val session: String,
         val alert: String? = null,
         val alertKey: String? = null,
         val arrived: Boolean = false,
@@ -39,7 +41,7 @@ object TransitGuide {
     val notice = MutableStateFlow<Notice?>(null)
 
     /** The notification's End button: `MapViewModel` ends the guidance. */
-    @Volatile var onEnd: (() -> Unit)? = null
+    @Volatile var onEnd: ((String) -> Boolean)? = null
 
     /** Guidance ended in the app: the service stops, and an arrival card left in the shade goes. */
     fun end(context: Context) {
@@ -66,14 +68,22 @@ object TransitGuide {
 class TransitGuideService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observing = false
-    private var alerted: String? = null
+    private var alerted: Pair<String, String>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_END) {
-            TransitGuide.onEnd?.invoke()
-            teardown()
+            val current = TransitGuide.notice.value
+            if (current != null && !current.arrived && intent.data == endData(current.session) &&
+                TransitGuide.onEnd?.invoke(current.session) == true
+            ) {
+                teardown()
+                return START_NOT_STICKY
+            }
+            // A stale action may launch an otherwise idle service. Preserve a live guide's restart mode.
+            if (observing && current != null && !current.arrived) return START_STICKY
+            if (!observing) stopSelf(startId)
             return START_NOT_STICKY
         }
         NavigationService.ensureNavChannels(this)
@@ -105,8 +115,9 @@ class TransitGuideService : Service() {
                     }
                     else -> {
                         runCatching { nm().notify(NOTIF_ID, build(n)) }
-                        if (n.alertKey != null && n.alertKey != alerted && n.alert != null) {
-                            alerted = n.alertKey
+                        val key = n.alertKey?.let { n.session to it }
+                        if (key != null && key != alerted && n.alert != null) {
+                            alerted = key
                             runCatching { nm().notify(ALERT_ID, buildAlert(n.alert)) }
                         }
                     }
@@ -115,6 +126,9 @@ class TransitGuideService : Service() {
         }
         return START_STICKY
     }
+
+    // PendingIntent identity ignores extras; the data must vary across guidance sessions.
+    private fun endData(session: String): Uri = Uri.fromParts("vela-transit-end", session, null)
 
     private fun build(n: TransitGuide.Notice): Notification {
         val open = PendingIntent.getActivity(
@@ -134,7 +148,7 @@ class TransitGuideService : Service() {
             b.setOngoing(false).setAutoCancel(true)
         } else {
             val end = PendingIntent.getService(
-                this, 11, Intent(this, TransitGuideService::class.java).setAction(ACTION_END),
+                this, 11, Intent(this, TransitGuideService::class.java).setAction(ACTION_END).setData(endData(n.session)),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             b.setOngoing(true).addAction(0, getString(R.string.navservice_notif_action_end), end)
