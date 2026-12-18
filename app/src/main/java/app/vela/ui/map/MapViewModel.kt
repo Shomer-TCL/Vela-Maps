@@ -9215,10 +9215,16 @@ class MapViewModel @Inject constructor(
         return busy
     }
 
+    private fun roadFeaturesRemovalBusy(): Boolean {
+        if (!app.vela.data.RoadFeatures.hasActiveOfflineWrite()) return false
+        android.widget.Toast.makeText(appContext, R.string.mapvm_offline_extras_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        return true
+    }
+
     fun deleteAllOfflineData() {
         if (storageRootRemovalBusy() || offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
             offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
-            packTransferRemovalBusy() || automaticArchiveRemovalBusy() ||
+            packTransferRemovalBusy() || automaticArchiveRemovalBusy() || roadFeaturesRemovalBusy() ||
             app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext)
         ) return
         viewModelScope.launch {
