@@ -10730,13 +10730,27 @@ class MapViewModel @Inject constructor(
     }
 
     private fun regionArchiveTailRemovalBusy(regionId: String? = null, box: DoubleArray? = null, packId: String? = null): Boolean {
-        val busy = synchronized(regionArchiveTails) {
-            regionArchiveTails.any { tail ->
+        val (knownBusy, indexedPlaces, indexedMaps) = synchronized(regionArchiveTails) {
+            val known = regionArchiveTails.any { tail ->
                 if (regionId == null) tail.hasPending() else
                     (packId != null && tail.packPending && (tail.packId == null || tail.packId == packId)) ||
                         tail.places.overlaps(regionId, box) || tail.basemap.overlaps(regionId, box)
             }
+            if (known || regionId == null || box == null) {
+                Triple(known, emptySet<String>(), emptySet<String>())
+            } else {
+                Triple(
+                    false,
+                    regionArchiveTails.flatMap { it.places.pendingIndexedIds() }.toSet(),
+                    regionArchiveTails.flatMap { it.basemap.pendingIndexedIds() }.toSet(),
+                )
+            }
         }
+        // A delta retains its installed bbox; a full replacement can publish the new catalog bbox.
+        // Match either for refreshes of installed archives. Missing-archive installs have no old one.
+        val busy = knownBusy ||
+            (box != null && indexedPlaces.isNotEmpty() && placesStore.idsInside(box[0], box[1], box[2], box[3]).any { it in indexedPlaces }) ||
+            (box != null && indexedMaps.isNotEmpty() && basemapStore.idsInside(box[0], box[1], box[2], box[3]).any { it in indexedMaps })
         if (busy) {
             android.widget.Toast.makeText(appContext, R.string.mapvm_offline_region_archive_removal_busy, android.widget.Toast.LENGTH_LONG).show()
         }
@@ -10973,14 +10987,15 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun observeUpdateArchives(kinds: List<String>): RegionArchiveTail = RegionArchiveTail().also { tail ->
-        tail.packPending = false
-        if ("places" !in kinds) tail.places.targets = emptyList()
-        if ("map" !in kinds) tail.basemap.targets = emptyList()
-        synchronized(regionArchiveTails) {
-            if (tail.hasPending()) regionArchiveTails.add(tail)
+    private fun observeUpdateArchives(kinds: List<String>, matchInstalledIndex: Boolean = false): RegionArchiveTail =
+        RegionArchiveTail(matchInstalledIndex).also { tail ->
+            tail.packPending = false
+            if ("places" !in kinds) tail.places.targets = emptyList()
+            if ("map" !in kinds) tail.basemap.targets = emptyList()
+            synchronized(regionArchiveTails) {
+                if (tail.hasPending()) regionArchiveTails.add(tail)
+            }
         }
-    }
 
     private fun finishUpdateArchiveTargets(observation: RegionArchiveTargets) {
         synchronized(regionArchiveTails) { observation.targets = emptyList() }
@@ -11013,7 +11028,7 @@ class MapViewModel @Inject constructor(
         // and archives, so its admission is not limited to the visible routing progress marker.
         val kinds = _state.value.regionUpdates[region.id].orEmpty()
         val graphObservation = if ("routing" in kinds) observeRoutingGraph(region.id) else null
-        val initialArchives = observeUpdateArchives(kinds)
+        val initialArchives = observeUpdateArchives(kinds, matchInstalledIndex = true)
         val fallbackArchives = observeUpdateArchives(kinds)
         val worldTail = AreaBasemapTransfer(regionPending = false)
         if ("map" in kinds) synchronized(areaBasemapTransfers) { areaBasemapTransfers.add(worldTail) }
@@ -11354,11 +11369,14 @@ class MapViewModel @Inject constructor(
         private class RoutingQueueObservation(var owners: Int = 0, var regionIds: Set<String> = emptySet())
         private val observedRoutingQueues = mutableSetOf<RoutingQueueObservation>()
 
-        private class RegionArchiveTargets {
+        private class RegionArchiveTargets(private val matchInstalledIndex: Boolean) {
             var targets: List<AreaArchiveTarget>? = null
             var next = 0
 
             fun hasPending(): Boolean = targets?.let { next < it.size } ?: true
+
+            fun pendingIndexedIds(): List<String> =
+                if (matchInstalledIndex) targets?.drop(next)?.map { it.id }.orEmpty() else emptyList()
 
             fun overlaps(regionId: String, box: DoubleArray?): Boolean {
                 val known = targets ?: return true
@@ -11370,11 +11388,11 @@ class MapViewModel @Inject constructor(
             }
         }
 
-        private class RegionArchiveTail {
+        private class RegionArchiveTail(matchInstalledIndex: Boolean = false) {
             var packPending = true
             var packId: String? = null
-            val places = RegionArchiveTargets()
-            val basemap = RegionArchiveTargets()
+            val places = RegionArchiveTargets(matchInstalledIndex)
+            val basemap = RegionArchiveTargets(matchInstalledIndex)
 
             fun hasPending(): Boolean = packPending || places.hasPending() || basemap.hasPending()
         }
