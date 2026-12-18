@@ -1850,7 +1850,7 @@ class MapViewModel @Inject constructor(
      *  swiping the app away no longer kills an in-flight voice/region download. Progress
      *  writes to a cleared ViewModel's state are inert; installed-ness is derived from disk at the
      *  next init, so a download that outlives the UI still lands. */
-    private fun downloadLaunch(label: String, block: suspend () -> Unit) {
+    private fun downloadLaunch(label: String, block: suspend () -> Unit): Job =
         app.vela.download.DownloadWork.scope.launch {
             app.vela.download.DownloadService.begin(appContext, label)
             try {
@@ -1859,7 +1859,6 @@ class MapViewModel @Inject constructor(
                 app.vela.download.DownloadService.end(appContext, label)
             }
         }
-    }
 
     // Per-kind cancel flags (user 2026-07-23: every download gets a Cancel). The store loops poll
     // these per chunk (`active` param) and abort into their normal failure cleanup; the flag is
@@ -9096,6 +9095,7 @@ class MapViewModel @Inject constructor(
     fun cancelStorageMove() = regionCancel.set(true)
 
     fun deleteAllOfflineData() {
+        if (offlineCellRemovalBusy()) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
@@ -9343,6 +9343,8 @@ class MapViewModel @Inject constructor(
             state.regionUpdatingId != null || state.regionDownloadName != null || state.storageMovePct != null
         ) return
         val name = cells.first().regionName
+        val batch = ObservedCellBatch(cells.map { it.regionId })
+        synchronized(observedCellBatches) { observedCellBatches.add(batch) }
         regionCancel.set(false)
         _state.update { it.copy(routingDownloadingId = CELLS_DOWNLOAD_ID, routingDownloadPct = 0, regionDownloadName = name) }
         downloadLaunch(name) {
@@ -9359,9 +9361,12 @@ class MapViewModel @Inject constructor(
                         got++
                         val key = cell.regionId to cell.id
                         completedRevs[key] = maxOf(completedRevs[key] ?: cell.rev, cell.rev)
-                    } else if (!regionCancel.get()) break
+                    }
+                    synchronized(observedCellBatches) { batch.nextCell = i + 1 }
+                    if (!ok && !regionCancel.get()) break
                 }
             } finally {
+                synchronized(observedCellBatches) { batch.nextCell = cells.size }
                 poiPackStore.registerPacks()
                 (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown() // re-read the region index with the new cells
                 _state.update {
@@ -9382,11 +9387,24 @@ class MapViewModel @Inject constructor(
                     showStatus(appContext.getString(if (got == cells.size) R.string.mapvm_cells_ready else R.string.mapvm_cells_incomplete, name))
                 }
             }
+        }.invokeOnCompletion {
+            synchronized(observedCellBatches) { observedCellBatches.remove(batch) }
         }
+    }
+
+    private fun offlineCellRemovalBusy(regionId: String? = null): Boolean {
+        val busy = synchronized(observedCellBatches) {
+            observedCellBatches.any { it.hasPendingCell(regionId) }
+        }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_cells_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     /** Remove every grid cell of [regionId] (Offline maps > Downloaded). */
     fun deleteCellRegion(regionId: String) {
+        if (offlineCellRemovalBusy(regionId)) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) { cellStore.deleteRegion(regionId) }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
@@ -10758,6 +10776,7 @@ class MapViewModel @Inject constructor(
         overlayManifestCache?.firstOrNull { it.id == id }?.let { doubleArrayOf(it.s, it.w, it.n, it.e) }
 
     fun deleteRoutingGraph(id: String) {
+        if (offlineCellRemovalBusy(id)) return
         obfStore.delete(id)
         // The place pack rides with the region: remove them together. A shared parent pack stays
         // while another installed piece of the same country or state still uses it.
@@ -10913,6 +10932,18 @@ class MapViewModel @Inject constructor(
         private const val ROUND_TRIP_END_ID = "round-trip-end"
         /** [MapUiState.routingDownloadingId] while grid cells download (no catalog row carries it). */
         const val CELLS_DOWNLOAD_ID = "cells"
+
+        // Observes already admitted cell writes across ViewModel recreation. This is not an
+        // admission gate for downloads and does not reserve a store after a removal starts.
+        private class ObservedCellBatch(private val regionIds: List<String>) {
+            var nextCell = 0
+
+            fun hasPendingCell(regionId: String?): Boolean =
+                (nextCell until regionIds.size).any { regionId == null || regionIds[it] == regionId }
+        }
+
+        private val observedCellBatches = mutableSetOf<ObservedCellBatch>()
+
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
         const val STATUS_AUTO_MS = 10_000L
