@@ -9131,7 +9131,7 @@ class MapViewModel @Inject constructor(
 
     fun deleteAllOfflineData() {
         if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
-            offlineExtrasRemovalBusy() || routingGraphRemovalBusy()
+            offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy()
         ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -10557,6 +10557,7 @@ class MapViewModel @Inject constructor(
     fun downloadRoutingGraph(region: app.vela.offline.RoutingRegion) {
         if (_state.value.routingDownloadingId != null) return
         val observation = observeRoutingGraph(region.id)
+        val archiveTail = RegionArchiveTail()
         // The queue may advance after the current graph's pack/archive tail, not just the OBF write.
         retainRoutingQueueObservation()
         regionCancel.set(false)
@@ -10565,6 +10566,10 @@ class MapViewModel @Inject constructor(
             val outcome = try {
                 obfStore.download(region, active = { !regionCancel.get() }) { pct ->
                     _state.update { it.copy(routingDownloadPct = pct) }
+                }.also {
+                    if (it == app.vela.offline.ObfDownloadResult.SAVED) {
+                        synchronized(regionArchiveTails) { regionArchiveTails.add(archiveTail) }
+                    }
                 }
             } finally {
                 finishRoutingGraphObservation(observation)
@@ -10581,10 +10586,25 @@ class MapViewModel @Inject constructor(
             // went away while the map, the biggest piece, was still downloading: a user turned
             // Wi-Fi off at "places ready" and got a gray map. "Ready" is said once, at the end.
             if (ok) {
-                val packOk = !regionCancel.get() && downloadPoiPack(region, chained = true)
-                val placesOk = !app.vela.ui.MapPoiPrefs.placesWithDownloads.value ||
-                    (!regionCancel.get() && fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1).also { if (it) refreshPlacesOverlays() })
-                val mapOk = !regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2)
+                val packOk = try {
+                    !regionCancel.get() && downloadPoiPack(region, chained = true, onTarget = { id ->
+                        synchronized(regionArchiveTails) { archiveTail.packId = id }
+                    })
+                } finally {
+                    synchronized(regionArchiveTails) { archiveTail.packPending = false }
+                }
+                val placesOk = try {
+                    !app.vela.ui.MapPoiPrefs.placesWithDownloads.value ||
+                        (!regionCancel.get() && fetchRegionArchives(region, placesStore, app.vela.core.config.VelaLinks.placesManifest(), 1, archiveTail.places)
+                            .also { if (it) refreshPlacesOverlays() })
+                } finally {
+                    synchronized(regionArchiveTails) { archiveTail.places.targets = emptyList() }
+                }
+                val mapOk = try {
+                    !regionCancel.get() && fetchRegionArchives(region, basemapStore, app.vela.core.config.VelaLinks.basemapManifest(), 2, archiveTail.basemap)
+                } finally {
+                    finishRegionArchiveTail(archiveTail)
+                }
                 android.util.Log.i("VelaRegion", "${region.id}: pack=$packOk places=$placesOk map=$mapOk canceled=${regionCancel.get()}")
                 // The whole region now holds everything its grid cells did (SPEC 7.6.5): drop them,
                 // or offline search answers from both packs and lists every place twice.
@@ -10613,6 +10633,7 @@ class MapViewModel @Inject constructor(
             startNextQueuedRegion()
         }.invokeOnCompletion {
             finishRoutingGraphObservation(observation)
+            finishRegionArchiveTail(archiveTail)
             releaseRoutingQueueObservation()
         }
     }
@@ -10639,6 +10660,24 @@ class MapViewModel @Inject constructor(
         return busy
     }
 
+    private fun finishRegionArchiveTail(tail: RegionArchiveTail) {
+        synchronized(regionArchiveTails) { regionArchiveTails.remove(tail) }
+    }
+
+    private fun regionArchiveTailRemovalBusy(regionId: String? = null, box: DoubleArray? = null, packId: String? = null): Boolean {
+        val busy = synchronized(regionArchiveTails) {
+            regionArchiveTails.any { tail ->
+                regionId == null ||
+                    (packId != null && tail.packPending && (tail.packId == null || tail.packId == packId)) ||
+                    tail.places.overlaps(regionId, box) || tail.basemap.overlaps(regionId, box)
+            }
+        }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_region_archive_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
+    }
+
     /** Pull [region]'s offline place pack (best-effort — regions without a pack just skip). The pack
      *  catalog shares the routing catalog's region ids, so the graph's region row looks itself up.
      *  With [update] set, an installed pack is refreshed: by row-level DELTA when the manifest offers
@@ -10659,7 +10698,12 @@ class MapViewModel @Inject constructor(
     }
     private var lastAddressQuery = "" // set by runSearch before addressFirst orders an address query
 
-    private suspend fun downloadPoiPack(region: app.vela.offline.RoutingRegion, update: Boolean = false, chained: Boolean = false): Boolean {
+    private suspend fun downloadPoiPack(
+        region: app.vela.offline.RoutingRegion,
+        update: Boolean = false,
+        chained: Boolean = false,
+        onTarget: ((String) -> Unit)? = null,
+    ): Boolean {
         // The region's own pack, or its parent's for a split country or state (RegionPacks). A big
         // shared parent does not ride along with a region download; "Get places" asks for it.
         val pack = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()), poiPackStore.installedIds())
@@ -10668,6 +10712,7 @@ class MapViewModel @Inject constructor(
             if (!chained) _state.update { it.copy(regionDownloadName = null) }
             return true // nothing published for this region, or already here: nothing missing
         }
+        onTarget?.invoke(pack.id)
         _state.update { it.copy(poiPackDownloadingId = pack.id, poiPackDownloadPct = 0, updateStage = 0, regionDownloadName = region.name) }
         val canDelta = installed && pack.deltaUrl != null && poiPackStore.installedRev(pack.id) == pack.deltaFromRev
         var ok = false
@@ -10715,15 +10760,24 @@ class MapViewModel @Inject constructor(
         store: app.vela.offline.PmtilesRegionStore,
         manifestUrl: String,
         step: Int,
+        observation: RegionArchiveTargets? = null,
     ): Boolean {
         val picks = archivesFor(region, runCatching { store.manifest(manifestUrl) }.getOrDefault(emptyList()))
+        if (observation != null) {
+            val targets = picks.map { p -> AreaArchiveTarget(p.id, (p.s + p.n) / 2, (p.w + p.e) / 2) }
+            synchronized(regionArchiveTails) { observation.targets = targets }
+        }
         var ok = true
-        for (p in picks) {
+        for ((i, p) in picks.withIndex()) {
             if (regionCancel.get()) return false
-            if (p.id in store.installedIds()) continue
-            _state.update { it.copy(regionFileStep = step, regionFilePct = 0, regionDownloadName = it.regionDownloadName ?: region.name) }
-            val got = store.download(p, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(regionFilePct = pct) } }
-            if (!got) ok = false
+            try {
+                if (p.id in store.installedIds()) continue
+                _state.update { it.copy(regionFileStep = step, regionFilePct = 0, regionDownloadName = it.regionDownloadName ?: region.name) }
+                val got = store.download(p, active = { !regionCancel.get() }) { pct -> _state.update { it.copy(regionFilePct = pct) } }
+                if (!got) ok = false
+            } finally {
+                if (observation != null) synchronized(regionArchiveTails) { observation.next = i + 1 }
+            }
         }
         _state.update { it.copy(regionFileStep = null) }
         return ok // no archive published for the region counts as complete: there is nothing to finish
@@ -10942,7 +10996,6 @@ class MapViewModel @Inject constructor(
         if (offlineCellRemovalBusy(id) || routingGraphRemovalBusy(id)) return
         val box = routingRegionBox(id)
         if (areaPlacesRemovalBusy(id, box) || areaBasemapRemovalBusy(id, box)) return
-        obfStore.delete(id)
         // The place pack rides with the region: remove them together. A shared parent pack stays
         // while another installed piece of the same country or state still uses it.
         val region = _state.value.routingRegions.firstOrNull { it.id == id }
@@ -10951,7 +11004,10 @@ class MapViewModel @Inject constructor(
         val stillUsed = pack != null && _state.value.routingRegions.any { r ->
             r.id != id && r.id in obfStore.installedIds() && packFor(r)?.id == packId
         }
-        if (!stillUsed) poiPackStore.delete(packId)
+        val packToRemove = packId.takeUnless { stillUsed }
+        if (regionArchiveTailRemovalBusy(id, box, packToRemove)) return
+        obfStore.delete(id)
+        if (packToRemove != null) poiPackStore.delete(packToRemove)
         runCatching { cellStore.deleteRegion(id) } // and any grid cells of it (their places slices sit inside its box anyway)
         // The open places archives that came with this region go too: any whose bbox center sits
         // inside the region's box, plus a same-id archive.
@@ -11125,6 +11181,29 @@ class MapViewModel @Inject constructor(
         // handoff) can keep the queued IDs observable across a ViewModel replacement.
         private class RoutingQueueObservation(var owners: Int = 0, var regionIds: Set<String> = emptySet())
         private val observedRoutingQueues = mutableSetOf<RoutingQueueObservation>()
+
+        private class RegionArchiveTargets {
+            var targets: List<AreaArchiveTarget>? = null
+            var next = 0
+
+            fun overlaps(regionId: String, box: DoubleArray?): Boolean {
+                val known = targets ?: return true
+                return (next until known.size).any { i ->
+                    val target = known[i]
+                    target.id == regionId ||
+                        (box != null && target.lat in box[0]..box[2] && target.lng in box[1]..box[3])
+                }
+            }
+        }
+
+        private class RegionArchiveTail {
+            var packPending = true
+            var packId: String? = null
+            val places = RegionArchiveTargets()
+            val basemap = RegionArchiveTargets()
+        }
+
+        private val regionArchiveTails = mutableSetOf<RegionArchiveTail>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000

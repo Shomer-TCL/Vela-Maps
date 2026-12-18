@@ -892,6 +892,7 @@
     <string name="mapvm_offline_basemap_removal_busy">Offline maps are busy. Try removing them again in a moment.</string>
     <string name="mapvm_offline_extras_removal_busy">Offline map details are busy. Try removing offline data again in a moment.</string>
     <string name="mapvm_offline_graph_removal_busy">Offline routing is busy. Try removing offline data again in a moment.</string>
+    <string name="mapvm_offline_region_archive_removal_busy">Offline region files are busy. Try removing them again in a moment.</string>
     <string name="mapvm_graphs_retired">Offline routing moved to a smaller format. Download your regions again in Settings, Offline maps.</string>
     <string name="mapvm_saved_places_offline">Saved %1$d places for offline search</string> <!-- format -->
     <string name="mapvm_area_uses_pack">Places and addresses for this area come with the %1$s download</string> <!-- format -->
