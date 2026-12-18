@@ -9587,6 +9587,10 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    private fun finishBasemapTail(observation: AreaBasemapTransfer) {
+        synchronized(areaBasemapTransfers) { areaBasemapTransfers.remove(observation) }
+    }
+
     private fun areaBasemapRemovalBusy(regionId: String? = null, box: DoubleArray? = null): Boolean {
         val busy = synchronized(areaBasemapTransfers) {
             areaBasemapTransfers.any { transfer ->
@@ -10558,6 +10562,8 @@ class MapViewModel @Inject constructor(
         if (_state.value.routingDownloadingId != null) return
         val observation = observeRoutingGraph(region.id)
         val archiveTail = RegionArchiveTail()
+        // This tail can write glyphs and world, not the selected area's own archive.
+        val basemapTail = AreaBasemapTransfer(regionPending = false)
         // The queue may advance after the current graph's pack/archive tail, not just the OBF write.
         retainRoutingQueueObservation()
         regionCancel.set(false)
@@ -10569,6 +10575,7 @@ class MapViewModel @Inject constructor(
                 }.also {
                     if (it == app.vela.offline.ObfDownloadResult.SAVED) {
                         synchronized(regionArchiveTails) { regionArchiveTails.add(archiveTail) }
+                        synchronized(areaBasemapTransfers) { areaBasemapTransfers.add(basemapTail) }
                     }
                 }
             } finally {
@@ -10605,6 +10612,7 @@ class MapViewModel @Inject constructor(
                 } finally {
                     finishRegionArchiveTail(archiveTail)
                 }
+                if (!mapOk) finishBasemapTail(basemapTail)
                 android.util.Log.i("VelaRegion", "${region.id}: pack=$packOk places=$placesOk map=$mapOk canceled=${regionCancel.get()}")
                 // The whole region now holds everything its grid cells did (SPEC 7.6.5): drop them,
                 // or offline search answers from both packs and lists every place twice.
@@ -10616,8 +10624,12 @@ class MapViewModel @Inject constructor(
                     _state.update { it.copy(cellsInstalled = cellStore.installed()) }
                 }
                 if (mapOk) {
-                    app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
-                    ensureWorldBasemap()
+                    try {
+                        app.vela.offline.GlyphPackStore.ensureInstalled(appContext, http)
+                        ensureWorldBasemap()
+                    } finally {
+                        finishBasemapTail(basemapTail)
+                    }
                     refreshBasemapArchive()
                 }
                 _state.update { it.copy(regionDownloadName = null, regionFileStep = null) }
@@ -10634,6 +10646,7 @@ class MapViewModel @Inject constructor(
         }.invokeOnCompletion {
             finishRoutingGraphObservation(observation)
             finishRegionArchiveTail(archiveTail)
+            finishBasemapTail(basemapTail)
             releaseRoutingQueueObservation()
         }
     }
