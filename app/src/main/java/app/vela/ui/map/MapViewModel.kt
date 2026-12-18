@@ -9131,7 +9131,8 @@ class MapViewModel @Inject constructor(
 
     fun deleteAllOfflineData() {
         if (offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
-            offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy()
+            offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
+            packTransferRemovalBusy()
         ) return
         viewModelScope.launch {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -10990,15 +10991,41 @@ class MapViewModel @Inject constructor(
 
     fun downloadPoiPackFor(region: app.vela.offline.RoutingRegion, update: Boolean = false) {
         if (_state.value.poiPackDownloadingId != null || _state.value.routingDownloadingId != null) return
+        val observation = observePackTransfer()
         regionCancel.set(false)
         downloadLaunch(region.name) {
-            val available = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest())) != null
-            if (!available) {
-                showStatus(appContext.getString(R.string.mapvm_poipack_unavailable, region.name))
-                return@downloadLaunch
+            try {
+                val available = app.vela.offline.RegionPacks.packFor(region, poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest())) != null
+                if (!available) {
+                    showStatus(appContext.getString(R.string.mapvm_poipack_unavailable, region.name))
+                    return@downloadLaunch
+                }
+                downloadPoiPack(region, update = update, onTarget = { id -> resolvePackTransfer(observation, id) })
+            } finally {
+                finishPackTransfer(observation)
             }
-            downloadPoiPack(region, update = update)
+        }.invokeOnCompletion { finishPackTransfer(observation) }
+    }
+
+    private fun observePackTransfer(): PackTransferObservation =
+        PackTransferObservation().also { token -> synchronized(packTransfers) { packTransfers.add(token) } }
+
+    private fun resolvePackTransfer(observation: PackTransferObservation, packId: String) {
+        synchronized(packTransfers) { observation.packId = packId }
+    }
+
+    private fun finishPackTransfer(observation: PackTransferObservation) {
+        synchronized(packTransfers) { packTransfers.remove(observation) }
+    }
+
+    private fun packTransferRemovalBusy(packId: String? = null): Boolean {
+        val busy = synchronized(packTransfers) {
+            packTransfers.any { packId == null || it.packId == null || it.packId == packId }
         }
+        if (busy) {
+            android.widget.Toast.makeText(appContext, R.string.mapvm_offline_region_archive_removal_busy, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return busy
     }
 
     /** The routing manifest's bbox `[S,W,N,E]` for region [id], from the cached manifest, or null. */
@@ -11018,7 +11045,9 @@ class MapViewModel @Inject constructor(
             r.id != id && r.id in obfStore.installedIds() && packFor(r)?.id == packId
         }
         val packToRemove = packId.takeUnless { stillUsed }
-        if (regionArchiveTailRemovalBusy(id, box, packToRemove)) return
+        if (regionArchiveTailRemovalBusy(id, box, packToRemove) ||
+            (packToRemove != null && packTransferRemovalBusy(packToRemove))
+        ) return
         obfStore.delete(id)
         if (packToRemove != null) poiPackStore.delete(packToRemove)
         runCatching { cellStore.deleteRegion(id) } // and any grid cells of it (their places slices sit inside its box anyway)
@@ -11041,36 +11070,46 @@ class MapViewModel @Inject constructor(
     /** When a map region is downloaded for offline use, also pull its POIs from
      *  OSM/Overpass into the on-device index so search works there with no signal. */
     fun downloadOfflinePois(south: Double, west: Double, north: Double, east: Double) {
+        val observation = observePackTransfer()
         downloadLaunch(appContext.getString(R.string.download_label_offline_places)) {
-            // PACK FIRST (issue #304, 2026-09-13). The place pack for the region that contains this
-            // area is built on CI from a Geofabrik extract and already holds every POI, address and
-            // street the Overpass queries below used to fetch live, for the whole region rather
-            // than a 15 km box. Saving an area also pulls the region's graph, and the graph's
-            // completion pulls its pack, so where a pack exists in the catalog the public Overpass
-            // servers are not asked at all. The live path survives only for an area no pack
-            // covers, which after the world catalog is nowhere Geofabrik publishes.
-            val cLat0 = (south + north) / 2.0
-            val cLng0 = (west + east) / 2.0
-            // The ROUTING region holding the area, then its pack through RegionPacks (its own or its
-            // parent's). A box test on the pack catalog alone named packs that do not hold the
-            // area: Andorra's center sits in Spain's box, and Spain's pack has no Andorra in it.
-            val region = runCatching { regionCatalog.manifest(app.vela.core.config.VelaLinks.obfManifest()) }.getOrDefault(emptyList())
-                .filter { it.covers(cLat0, cLng0) }
-                .minByOrNull { it.boxArea() }
-            val packs = runCatching { poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()) }.getOrDefault(emptyList())
-            val pack = region?.let { app.vela.offline.RegionPacks.packFor(it, packs, poiPackStore.installedIds()) }
-            if (region != null && pack != null) {
-                when {
-                    pack.id in poiPackStore.installedIds() -> Unit // already searchable offline
-                    // A big shared parent pack is never pulled without asking: say where to get it.
-                    !app.vela.offline.RegionPacks.autoWith(region, pack) ->
-                        showStatus(appContext.getString(R.string.mapvm_area_pack_big, pack.name.substringBefore(" (").trim()))
-                    // Region installed before packs existed (or the pack download failed): fetch it now.
-                    region.id in obfStore.installedIds() -> downloadPoiPackFor(region)
-                    // Otherwise the region download this save triggered brings the pack with it.
-                    else -> showStatus(appContext.getString(R.string.mapvm_area_uses_pack, pack.name))
+            try {
+                // PACK FIRST (issue #304, 2026-09-13). The place pack for the region that contains this
+                // area is built on CI from a Geofabrik extract and already holds every POI, address and
+                // street the Overpass queries below used to fetch live, for the whole region rather
+                // than a 15 km box. Saving an area also pulls the region's graph, and the graph's
+                // completion pulls its pack, so where a pack exists in the catalog the public Overpass
+                // servers are not asked at all. The live path survives only for an area no pack
+                // covers, which after the world catalog is nowhere Geofabrik publishes.
+                val cLat0 = (south + north) / 2.0
+                val cLng0 = (west + east) / 2.0
+                // The ROUTING region holding the area, then its pack through RegionPacks (its own or its
+                // parent's). A box test on the pack catalog alone named packs that do not hold the
+                // area: Andorra's center sits in Spain's box, and Spain's pack has no Andorra in it.
+                val region = runCatching { regionCatalog.manifest(app.vela.core.config.VelaLinks.obfManifest()) }.getOrDefault(emptyList())
+                    .filter { it.covers(cLat0, cLng0) }
+                    .minByOrNull { it.boxArea() }
+                if (region == null) finishPackTransfer(observation)
+                val packs = runCatching { poiPackStore.manifest(app.vela.core.config.VelaLinks.poiPackManifest()) }.getOrDefault(emptyList())
+                val pack = region?.let { app.vela.offline.RegionPacks.packFor(it, packs, poiPackStore.installedIds()) }
+                if (region != null && pack != null) {
+                    when {
+                        pack.id in poiPackStore.installedIds() -> Unit // already searchable offline
+                        // A big shared parent pack is never pulled without asking: say where to get it.
+                        !app.vela.offline.RegionPacks.autoWith(region, pack) ->
+                            showStatus(appContext.getString(R.string.mapvm_area_pack_big, pack.name.substringBefore(" (").trim()))
+                        // Region installed before packs existed (or the pack download failed): fetch it now.
+                        region.id in obfStore.installedIds() -> {
+                            resolvePackTransfer(observation, pack.id)
+                            downloadPoiPackFor(region)
+                        }
+                        // Otherwise the region download this save triggered brings the pack with it.
+                        else -> showStatus(appContext.getString(R.string.mapvm_area_uses_pack, pack.name))
+                    }
+                    return@downloadLaunch
                 }
-                return@downloadLaunch
+            } finally {
+                // The legacy Overpass fallback below writes separate app databases, not packs.
+                finishPackTransfer(observation)
             }
             val pois = withContext(Dispatchers.IO) { OverpassPois.fetch(http, south, west, north, east) }
             if (pois.isNotEmpty()) {
@@ -11104,7 +11143,7 @@ class MapViewModel @Inject constructor(
             if (addrs.isNotEmpty() || streets.isNotEmpty()) {
                 showStatus(appContext.getString(R.string.mapvm_saved_addresses_offline, addrs.size, streetNames))
             }
-        }
+        }.invokeOnCompletion { finishPackTransfer(observation) }
     }
 
     /** How many offline address+street rows are indexed. Settings uses this to decide whether to nudge a
@@ -11217,6 +11256,9 @@ class MapViewModel @Inject constructor(
         }
 
         private val regionArchiveTails = mutableSetOf<RegionArchiveTail>()
+
+        private class PackTransferObservation(var packId: String? = null)
+        private val packTransfers = mutableSetOf<PackTransferObservation>()
 
         /** How long an informational heads-up card stays before dismissing itself. */
         const val CLOSED_OPEN_PLACES_CAP = 2000
