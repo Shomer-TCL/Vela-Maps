@@ -494,6 +494,7 @@ class MapViewModel @Inject constructor(
     private val asrRecognizer: app.vela.voice.AsrRecognizer,
 ) : ViewModel() {
 
+    private var routePickerOwner = Any()
     private val _state = MutableStateFlow(MapUiState())
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
@@ -1696,6 +1697,7 @@ class MapViewModel @Inject constructor(
         cancelSearchWork()
         suggestJob?.cancel()
         val picker = _state.value.let { Triple(it.pickingOrigin, it.pickingDest, it.pickingStop) }
+        val owner = routePickerOwner
         _state.update { it.copy(searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
         searchJob = viewModelScope.launch {
             // Prefer the ADDRESS feature over a business that happens to sit at it: searching a
@@ -1710,8 +1712,10 @@ class MapViewModel @Inject constructor(
             ensureActive()
             _state.update { it.copy(searching = false) }
             val current = _state.value
-            // A contact chosen as an endpoint must not become a normal map selection after Back.
-            if (picker != Triple(current.pickingOrigin, current.pickingDest, current.pickingStop)) return@launch
+            // Back/reopen can restore the same mode flags without restoring this request.
+            if (routePickerOwner !== owner ||
+                picker != Triple(current.pickingOrigin, current.pickingDest, current.pickingStop)
+            ) return@launch
             if (hit == null) { searchRecent(address); return@launch }
             // A bare place on purpose: whatever else the geocoder knew about that spot is not
             // the contact's, so the sheet shows the person, the address and the actions.
@@ -5314,11 +5318,7 @@ class MapViewModel @Inject constructor(
         // crosshair flow) instead of dropping a destination pin.
         val pick = _state.value.pickOnMap
         if (pick != null) {
-            viewModelScope.launch {
-                val place = runCatching { dataSource.reverseGeocode(location) }.getOrNull()
-                    ?: Place(id = "pin:${location.lat},${location.lng}", name = appContext.getString(R.string.mapvm_dropped_pin), location = location)
-                applyMapPick(pick, place)
-            }
+            resolveMapPick(pick, location)
             return
         }
         // While planning a trip, a long-press means "route THROUGH here": grab an arbitrary point and
@@ -6101,7 +6101,12 @@ class MapViewModel @Inject constructor(
     // Every pick starts CLEAN (issue #405, 2026-09-13): the destination search's results were
     // still in state, so the picker's first keystroke flipped the overlay off the entry page,
     // the field lost focus after one character, and a stale list sat under the picker.
-    fun beginPickOrigin() = _state.update { it.copy(pickingOrigin = true, pickingDest = false, query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), results = emptyList(), resultsCollapsed = false) }
+    private fun openRoutePicker(change: (MapUiState) -> MapUiState) {
+        routePickerOwner = Any()
+        _state.update(change)
+    }
+
+    fun beginPickOrigin() = openRoutePicker { it.copy(pickingOrigin = true, pickingDest = false, query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), results = emptyList(), resultsCollapsed = false) }
 
     fun cancelPickOrigin() = _state.update { it.copy(pickingOrigin = false, pickingDest = false) }
 
@@ -6109,7 +6114,7 @@ class MapViewModel @Inject constructor(
      *  keeping the origin, stops and travel mode (issue #170 — Google lets you edit both ends;
      *  backing out and retyping lost the custom origin). [setDirectionsDestination] or
      *  [cancelPickDestination] ends the mode. */
-    fun beginPickDestination() = _state.update {
+    fun beginPickDestination() = openRoutePicker {
         it.copy(pickingDest = true, pickingOrigin = false, pickingStop = false, query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), results = emptyList(), resultsCollapsed = false)
     }
 
@@ -6132,7 +6137,7 @@ class MapViewModel @Inject constructor(
         route(_state.value.travelMode)
     }
 
-    fun chooseDestOnMap() = _state.update { it.copy(pickingDest = false, pickOnMap = shownPick(MapPick.DEST, it)) }
+    fun chooseDestOnMap() = openRoutePicker { it.copy(pickingDest = false, pickOnMap = shownPick(MapPick.DEST, it)) }
 
     /** [pickOnMap] holds the end as the user sees it, which a swapped trip turns around: there the
      *  row labeled End edits [MapUiState.directionsOrigin], and its crosshair asked for "the starting
@@ -6161,8 +6166,8 @@ class MapViewModel @Inject constructor(
 
     /** "Choose on map" for an endpoint — leave the search overlay, show a center crosshair over the
      *  live map, and set that endpoint from wherever the map is centered (or a long-press) on confirm. */
-    fun chooseOriginOnMap() = _state.update { it.copy(pickingOrigin = false, pickingDest = false, pickOnMap = shownPick(MapPick.ORIGIN, it)) }
-    fun chooseStopOnMap() = _state.update { it.copy(pickingStop = false, pickOnMap = MapPick.STOP) }
+    fun chooseOriginOnMap() = openRoutePicker { it.copy(pickingOrigin = false, pickingDest = false, pickOnMap = shownPick(MapPick.ORIGIN, it)) }
+    fun chooseStopOnMap() = openRoutePicker { it.copy(pickingStop = false, pickOnMap = MapPick.STOP) }
     fun cancelChooseOnMap() = _state.update { it.copy(pickOnMap = null) }
 
     /** Confirm the crosshair pick: reverse-geocode the map's current center and set it as the
@@ -6170,9 +6175,19 @@ class MapViewModel @Inject constructor(
     fun confirmMapPick() {
         val target = _state.value.pickOnMap ?: return
         val at = mapCenter ?: return
+        resolveMapPick(target, at)
+    }
+
+    private fun resolveMapPick(target: MapPick, at: LatLng) {
+        val owner = Any()
+        routePickerOwner = owner
+        val reversed = _state.value.directionsReversed
         viewModelScope.launch {
             val place = runCatching { dataSource.reverseGeocode(at) }.getOrNull()
                 ?: Place(id = "pin:${at.lat},${at.lng}", name = appContext.getString(R.string.mapvm_dropped_pin), location = at)
+            ensureActive()
+            val current = _state.value
+            if (routePickerOwner !== owner || current.pickOnMap != target || current.directionsReversed != reversed) return@launch
             applyMapPick(target, place)
         }
     }
@@ -6189,7 +6204,7 @@ class MapViewModel @Inject constructor(
     fun beginPickStop() {
         stopPickFromEditor = false
         linkFindSlot = -1 // an ordinary Add stop goes last; findLinkStop sets its place after this
-        _state.update { it.copy(pickingStop = true, pickingDest = false, editingStops = false, query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), results = emptyList(), resultsCollapsed = false) }
+        openRoutePicker { it.copy(pickingStop = true, pickingDest = false, editingStops = false, query = "", suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), results = emptyList(), resultsCollapsed = false) }
     }
 
     /** "Add stop" in the trip editor. The pick ends back in the editor, with the new stop as
