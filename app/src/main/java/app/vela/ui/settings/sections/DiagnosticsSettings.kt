@@ -399,8 +399,12 @@ internal fun DiagnosticsSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
             }
         }
 
-        shareTrip?.let { meta -> TripShareDialog(meta, vm, context) { shareTrip = null } }
-        batchShare?.let { metas -> TripBatchShareDialog(metas, vm, context, scope) { batchShare = null } }
+        shareTrip?.let { meta ->
+            TripShareDialog(meta, vm, context, isCurrent = { shareTrip === meta }) { shareTrip = null }
+        }
+        batchShare?.let { metas ->
+            TripBatchShareDialog(metas, vm, context, scope, isCurrent = { batchShare === metas }) { batchShare = null }
+        }
         batchDelete?.let { ids ->
             app.vela.ui.VelaDialog(
                 onDismissRequest = { batchDelete = null },
@@ -482,6 +486,9 @@ internal fun DiagnosticsSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
     }
 }
 
+// Each actual radius change starts a new preview, even if the user returns to an earlier radius.
+private class TrimPreviewRequest(val radiusM: Double)
+
 /**
  * The trim-before-you-share dialog for one recorded trip.
  *
@@ -496,25 +503,26 @@ private fun TripShareDialog(
     meta: app.vela.replay.TripMeta,
     vm: MapViewModel,
     context: android.content.Context,
+    isCurrent: () -> Boolean,
     onClose: () -> Unit,
 ) {
     // "Redact places in exports" starts the dialog on the widest trim.
-    var radius by remember { mutableStateOf(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports())) }
-    // The scrub reads and rewrites the whole CSV, so it runs off the main thread and re-runs
-    // when the radius changes, instead of inside composition.
-    var report by remember(meta.id) { mutableStateOf<app.vela.core.replay.TripScrub.Report?>(null) }
-    var scrubbed by remember(meta.id) { mutableStateOf(false) }
-    LaunchedEffect(meta.id, radius) {
-        report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.scrubTripForSharing(meta, radius) }
-        scrubbed = true
+    var currentRequest by remember(meta) { mutableStateOf(TrimPreviewRequest(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports()))) }
+    var preview by remember(meta) { mutableStateOf<Pair<TrimPreviewRequest, app.vela.core.replay.TripScrub.Report?>?>(null) }
+    val request = currentRequest
+    LaunchedEffect(meta, request) {
+        val report = withContext(Dispatchers.IO) { vm.scrubTripForSharing(meta, request.radiusM) }
+        if (currentRequest === request) preview = request to report
     }
+    val shownPreview = preview?.takeIf { it.first === request }
     app.vela.ui.VelaDialog(
         onDismissRequest = onClose,
         title = stringResource(R.string.settings_trip_share_title),
         confirmText = stringResource(R.string.settings_trip_share_trimmed),
-        onConfirm = {
-            val r = report
-            val intent = r?.let { vm.shareScrubbedTripIntent(it, meta.startedAt) }
+        onConfirm = confirm@{
+            // Re-read the live request even if the dialog's click callback predates recomposition.
+            if (!isCurrent() || currentRequest !== request || shownPreview == null) return@confirm
+            val intent = shownPreview.second?.let { vm.shareScrubbedTripIntent(it, meta.startedAt) }
             if (intent != null) runCatching { context.startActivity(intent) }
             else android.widget.Toast.makeText(
                 context, context.getString(R.string.settings_trip_read_error), android.widget.Toast.LENGTH_SHORT,
@@ -534,10 +542,12 @@ private fun TripShareDialog(
                 stringResource(R.string.settings_trip_share_radius),
                 style = MaterialTheme.typography.labelLarge,
             )
-            TrimRadiusPicker(radius) { radius = it }
+            TrimRadiusPicker(request.radiusM) {
+                if (currentRequest.radiusM != it) currentRequest = TrimPreviewRequest(it)
+            }
             Spacer(Modifier.height(8.dp))
-            val shown = report
-            if (!scrubbed) {
+            val shown = shownPreview?.second
+            if (shownPreview == null) {
                 // The summary arrives a moment after the dialog opens.
             } else if (shown == null) {
                 Text(
@@ -652,21 +662,25 @@ private fun TripBatchShareDialog(
     vm: MapViewModel,
     context: android.content.Context,
     scope: kotlinx.coroutines.CoroutineScope,
+    isCurrent: () -> Boolean,
     onClose: () -> Unit,
 ) {
-    var radius by remember { mutableStateOf(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports())) }
-    var reports by remember { mutableStateOf<List<app.vela.core.replay.TripScrub.Report?>?>(null) }
-    LaunchedEffect(radius) {
-        reports = null
-        reports = withContext(Dispatchers.IO) { vm.scrubTripsForSharing(metas, radius) }
+    var currentRequest by remember(metas) { mutableStateOf(TrimPreviewRequest(app.vela.core.replay.TripScrub.defaultRadius(vm.redactExports()))) }
+    var preview by remember(metas) { mutableStateOf<Pair<TrimPreviewRequest, List<app.vela.core.replay.TripScrub.Report?>>?>(null) }
+    val request = currentRequest
+    LaunchedEffect(metas, request) {
+        val reports = withContext(Dispatchers.IO) { vm.scrubTripsForSharing(metas, request.radiusM) }
+        if (currentRequest === request) preview = request to reports
     }
-    val summary = reports?.let { app.vela.core.replay.TripShareBatch.summarize(it) }
+    val shownReports = preview?.takeIf { it.first === request }?.second
+    val summary = shownReports?.let { app.vela.core.replay.TripShareBatch.summarize(it) }
     app.vela.ui.VelaDialog(
         onDismissRequest = onClose,
         title = stringResource(R.string.settings_trip_batch_title),
         confirmText = stringResource(R.string.settings_trip_batch_confirm),
         onConfirm = confirm@{
-            val r = reports ?: return@confirm // still trimming; the summary is not up yet
+            if (!isCurrent() || currentRequest !== request) return@confirm
+            val r = shownReports ?: return@confirm // still trimming; the summary is not up yet
             if (summary == null || summary.kept == 0) {
                 android.widget.Toast.makeText(
                     context, context.getString(R.string.settings_trip_batch_none), android.widget.Toast.LENGTH_SHORT,
@@ -695,7 +709,9 @@ private fun TripBatchShareDialog(
                 stringResource(R.string.settings_trip_share_radius),
                 style = MaterialTheme.typography.labelLarge,
             )
-            TrimRadiusPicker(radius) { radius = it }
+            TrimRadiusPicker(request.radiusM) {
+                if (currentRequest.radiusM != it) currentRequest = TrimPreviewRequest(it)
+            }
             Spacer(Modifier.height(8.dp))
             if (summary == null) {
                 // The summary arrives a moment after the dialog opens.
