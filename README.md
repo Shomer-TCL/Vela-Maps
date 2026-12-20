@@ -177,31 +177,53 @@ turn-by-turn cannot work without them.
 | Ad profile building | Feeds your ads profile | Feeds your ads profile | Nothing to attach it to |
 | Works with no Google contact at all | No | No | Yes. One switch (Settings → Privacy → Use Vela without Google), and downloaded regions show the map, search, route and navigate offline |
 
-## Build
+## ROM prerequisites
 
-JDK 17; the Gradle wrapper fetches Gradle 9.8.0 and AGP 9.4.1. The app compiles against SDK 37,
-targets 35 and runs on Android 8 and up. Three prebuilt pieces are not in git and must be fetched
-once (the same files CI uses; see [docs/BUILDING.md](docs/BUILDING.md)):
+The normal package is `com.shomer.maps`. Vela runs as a regular sideloaded app on Android
+8.0 (API 26) and newer. Do not add a `privapp-permissions` XML entry, grant platform
+permissions, or use the ROM platform key. There is no Shomer service, overlay, or Google
+Play Services requirement for the map app. Android handles the normal runtime permissions:
+location for positioning/navigation, notifications for turn cues on Android 13+, microphone
+for voice input, and contacts only if you enable contact integration. Offline routing and
+maps require previously downloaded region data. Android Auto additionally needs a
+compatible projection host; see [Android Auto notes](docs/ANDROID-AUTO.md).
 
-```bash
-mkdir -p app/libs core/libs
-curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
-  https://github.com/PimpinPumpkin/Vela/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar
-v=$(sed -n 's/^vela.cronetVersion=//p' gradle.properties)
-curl -fSL -o "app/libs/cronet-$v.aar" \
-  "https://github.com/PimpinPumpkin/Vela/releases/download/cronet-runtime/cronet-$v.aar"
-for f in osmand-java.jar osmand-shared-jvm.jar gnu-trove-osmand.jar kxml2-vela.jar; do
-  curl -fSL -o "core/libs/$f" "https://github.com/PimpinPumpkin/Vela/releases/download/obf-runtime/$f"
-done
+Launch activity: `app.vela.MainActivity`. Keep package ID and signing identity compatible
+when updating an installed APK. A debug APK is for a separate test device or emulator,
+not an update for a production-signed install.
 
-./gradlew :app:assembleRelease          # optional: -PappVersionName=... -PappVersionCode=...
-./gradlew :core:test                    # unit tests
-```
+## Build and verify
 
-The APK is written to `app/build/outputs/apk/release/` (`app-release.apk`; with `-PabiSplits`, one
-APK per ABI plus a universal one). It is signed with the key named by `VELA_KEYSTORE_PATH`,
-`VELA_KEYSTORE_PASSWORD` and `VELA_KEY_ALIAS`, or with the debug keystore when those are not set.
-`-PappId=<id>` builds under another package name.
+JDK 17, the committed Gradle 9.8.0 wrapper, AGP 9.4.1 and Android SDK 37. The app targets
+API 35. Fetch the six exact runtime files before building; the setup script checks each
+download's digest and fails if the Cronet version changes without a new pin.
+
+~~~bash
+bash scripts/fetch-e2e-runtimes.sh
+./gradlew :app:assembleDebug -PabiSplits
+./gradlew :core:test
+~~~
+
+[GitHub Actions](https://github.com/Shomer-TCL/Vela-Maps/actions/workflows/android-e2e.yml) runs the same debug build and
+installs the x86_64 APK on a clean Android 9 emulator. It completes first-run setup
+without Google, opens Privacy settings and checks that the preference persists after a
+full process restart. The emulator is offline: this does not validate search, live map
+providers, downloaded-region routing, Android Auto, or physical Flip 2 controls.
+Run `python3 scripts/android-e2e.py` only on a fresh emulator dedicated to this test.
+
+## Manual releases and data
+
+No Actions workflow signs or publishes releases, modifies F-Droid/GitHub Pages,
+refreshes map assets or feeds, or merges translations in this fork. Existing
+releases, data and scripts are not removed. Maintain any required offline map/routing
+catalogs, overlays, feeds, dependency builds, and F-Droid/Pages updates separately.
+See the history and [build guide](docs/BUILDING.md) for upstream mechanisms.
+
+For an intentional release, use your verified release key in your own environment
+(`VELA_KEYSTORE_PATH`, `VELA_KEYSTORE_PASSWORD`, `VELA_KEY_ALIAS`). Build
+`./gradlew :app:assembleRelease` and verify the resulting APK signature before
+distributing it. Without the variables, the local release variant falls back to a debug
+key; do not distribute that APK as an update.
 
 ## Documentation
 
@@ -211,7 +233,7 @@ APK per ABI plus a universal one). It is signed with the key named by `VELA_KEYS
 | [`docs/book/`](docs/book/README.md) | Each subsystem explained |
 | [`FEATURES.md`](FEATURES.md) | What the app does, one line each |
 | [`PRIVACY.md`](PRIVACY.md) | What each service receives |
-| [`docs/BUILDING.md`](docs/BUILDING.md) | Building from source, and what upstream CI does |
+| [`docs/BUILDING.md`](docs/BUILDING.md) | Building from source, test coverage and manual release responsibilities |
 | [`docs/dpad.md`](docs/dpad.md) | Operation without a touchscreen |
 | [`docs/ANDROID-AUTO.md`](docs/ANDROID-AUTO.md) | Android Auto |
 | [`CLAUDE.md`](CLAUDE.md) | Rules and traps for anyone changing the code |

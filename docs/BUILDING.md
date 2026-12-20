@@ -8,31 +8,12 @@ from source.
 
 Standard Android toolchain (JDK 17; the Gradle wrapper fetches Gradle 9.8.0 and AGP 9.4.1).
 
-Three pieces are not in git and have to be fetched once before the first build, the same way
-CI does it. They are prebuilt binaries with no Maven artifact, hosted on this repo's own
-infrastructure releases:
+Six prebuilt runtime files are not in git. The fork's setup script fetches them from the
+upstream infrastructure releases and checks each file against its pinned digest.
 
-```bash
-# the neural voice runtime (sherpa-onnx), about 57 MB
-mkdir -p app/libs
-curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
-  https://github.com/PimpinPumpkin/Vela/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar
-
-# Cronet, Chromium's network stack, for the version gradle.properties pins (about 15 MB); or run
-# scripts/build-cronet-aar.sh, which packs the same AAR from Chromium's own published build
-v=$(sed -n 's/^vela.cronetVersion=//p' gradle.properties)
-curl -fSL -o "app/libs/cronet-$v.aar" \
-  "https://github.com/PimpinPumpkin/Vela/releases/download/cronet-runtime/cronet-$v.aar"
-
-# OsmAnd's router and obf reader, for offline routing
-mkdir -p core/libs
-for f in osmand-java.jar osmand-shared-jvm.jar gnu-trove-osmand.jar kxml2-vela.jar; do
-  curl -fSL -o "core/libs/$f" \
-    "https://github.com/PimpinPumpkin/Vela/releases/download/obf-runtime/$f"
-done
-```
-
-If `.github/workflows/ci.yml` names a newer file than this page does, trust the workflow.
+~~~bash
+bash scripts/fetch-e2e-runtimes.sh
+~~~
 
 ```bash
 # debug build (compile check / local install)
@@ -52,13 +33,19 @@ debug keystore, so `adb install` still works. Do not hand out a local build with
 `-PappVersionCode` above the release line: the next real release then looks like a downgrade.
 `-PappId=app.vela.dev` builds a copy that installs beside the real app.
 
-## What CI does
+## What this fork's CI does
 
-Every push to `main` or `canary` builds and tests. A push to `canary` replaces the rolling
-canary build. A daily job publishes a signed nightly prerelease (`v0.5.<run>`) when `main` has
-moved, and a weekly job (Mondays) promotes the newest nightly to stable. The F-Droid repository
-index is rebuilt after both. Docs-only pushes skip CI. [Chapter 12 of the book](book/12-releases.md)
-has the details.
+The only workflow is [Vela Maps emulator E2E](../.github/workflows/android-e2e.yml). Run
+it from Actions when needed. A push to main also runs it when that workflow file changes,
+not on ordinary commits. The job assembles a debug APK, installs it on a fresh Android 9
+x86_64 emulator, completes No Google onboarding, and checks the Privacy UI and persisted
+choice after restarting the app process. The emulator has no active default network.
+This test doesn't validate online providers, routing data, or physical hardware.
+
+Signing and publication are manual. No nightly or stable promotion, F-Droid or Pages
+publish, map catalog or feed bake, or translation merge runs on this fork. Historical
+workflow definitions remain in Git history; the [upstream release chapter](book/12-releases.md)
+describes policies that are not active here. Existing published assets are unchanged.
 
 ## Architecture
 
