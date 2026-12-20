@@ -765,7 +765,7 @@ class MapViewModel @Inject constructor(
         val savedEngine = when {
             // A stale neural id from a removed voice (vela.kokoro / vela.matcha) → our Piper voice.
             savedRaw == null || savedRaw.startsWith("vela.") ->
-                if (VelaPiper.isReady(appContext)) VelaPiper.ENGINE_ID else null
+                if (app.vela.voice.BundledVoice.available && VelaPiper.isReady(appContext)) VelaPiper.ENGINE_ID else null
             else -> savedRaw // a system TTS engine the user picked
         }
         neuralSynthFor(savedEngine)?.let { voice.neural = it }
@@ -8244,15 +8244,18 @@ class MapViewModel @Inject constructor(
     fun setStyle(style: MapStyle) =
         _state.update { it.copy(styleUri = style.uri, styleName = style.label) }
 
-    fun voiceEngines(): List<VoiceEngine> = voice.availableEngines()
+    fun voiceEngines(): List<VoiceEngine> = voice.availableEngines().filter {
+        app.vela.voice.BundledVoice.available || it.packageName != VelaPiper.ENGINE_ID
+    }
 
     /** The in-process synth backing a Vela neural engine id (else null for a system TTS engine). */
     private fun neuralSynthFor(engineId: String?): PiperSynth? =
-        if (engineId == VelaPiper.ENGINE_ID) piperSynth else null
+        if (app.vela.voice.BundledVoice.available && engineId == VelaPiper.ENGINE_ID) piperSynth else null
     private fun velaLabel(engineId: String): String? =
         if (engineId == VelaPiper.ENGINE_ID) VelaPiper.LABEL else null
 
     fun setVoiceEngine(e: VoiceEngine) {
+        if (!app.vela.voice.BundledVoice.available && e.packageName == VelaPiper.ENGINE_ID) return
         neuralSynthFor(e.packageName)?.let { voice.neural = it; it.warmUp() } // point VoiceGuide at the right synth
         voice.init(e.packageName) // re-init now so the pick applies + a test plays through it
         settingsPrefs.edit().putString("voice_engine", e.packageName).apply() // survive restart
@@ -8262,8 +8265,8 @@ class MapViewModel @Inject constructor(
     fun testVoice() = voice.test()
 
     /** Whether a Vela neural voice model is downloaded + usable. */
-    fun neuralVoiceInstalled(): Boolean = VelaPiper.isReady(appContext)
-    fun piperInstalled(): Boolean = VelaPiper.isReady(appContext)
+    fun neuralVoiceInstalled(): Boolean = app.vela.voice.BundledVoice.available && VelaPiper.isReady(appContext)
+    fun piperInstalled(): Boolean = neuralVoiceInstalled()
 
     /** Voice playground: speak arbitrary text through the currently-selected voice. Bypasses the
      *  spoken-directions mute - tapping Speak IS the request for sound. */
@@ -8347,6 +8350,10 @@ class MapViewModel @Inject constructor(
      *  installed (so a user auditioning extra voices, or deliberately on a system TTS engine, isn't
      *  hijacked off their current voice). */
     fun downloadVoice(id: String) {
+        if (!app.vela.voice.BundledVoice.available) {
+            showStatus(appContext.getString(R.string.settings_bundled_tts_unavailable))
+            return
+        }
         if (_state.value.voiceDownloadingId != null) return // serialize
         val v = PiperCatalog.byId(id) ?: return
         // Cheap disk pre-flight (models are 67–131 MB) — fail early with a clear message, not late.
@@ -8401,7 +8408,7 @@ class MapViewModel @Inject constructor(
      *  Focus comes a second or two before a spoken query, which is most of the load; a mic tapped
      *  straight from the bare map shows the "Getting ready" beat instead. */
     fun warmAsrForSearch() {
-        if (app.vela.ui.VoiceSearch.enabled.value &&
+        if (app.vela.voice.BundledVoice.available && app.vela.ui.VoiceSearch.enabled.value &&
             app.vela.ui.VoiceSearch.engine.value != app.vela.ui.VoiceSearch.Engine.SYSTEM
         ) {
             asrRecognizer.warmUp()
@@ -8415,6 +8422,10 @@ class MapViewModel @Inject constructor(
      *  client (the shared 12 s cap would abort a download this size). The FIRST engine installed becomes
      *  active automatically; later ones are downloaded but not auto-selected (the user picks in Settings). */
     fun downloadAsrEngine(engine: app.vela.voice.AsrEngine) {
+        if (!app.vela.voice.BundledVoice.available) {
+            showStatus(appContext.getString(R.string.settings_bundled_asr_unavailable))
+            return
+        }
         if (_state.value.asrDownloadPct != null) return // serialize: one engine at a time
         val bytes = engine.sizeMb.toLong() * 1024 * 1024
         if (appContext.filesDir.usableSpace < bytes * 13 / 10) {
@@ -8449,7 +8460,7 @@ class MapViewModel @Inject constructor(
 
     /** Make an already-installed engine the active one and warm it, so the next mic tap uses it. */
     fun selectAsrEngine(engine: app.vela.voice.AsrEngine) {
-        if (!engine.isInstalled(appContext)) return
+        if (!app.vela.voice.BundledVoice.available || !engine.isInstalled(appContext)) return
         app.vela.voice.AsrEngine.setActive(appContext, engine)
         refreshAsr()
         asrRecognizer.warmUp()
@@ -8464,7 +8475,7 @@ class MapViewModel @Inject constructor(
         asrRecognizer.release()
         engine.dir(appContext).deleteRecursively()
         refreshAsr()
-        if (app.vela.voice.AsrEngine.anyInstalled(appContext)) asrRecognizer.warmUp()
+        if (app.vela.voice.BundledVoice.available && app.vela.voice.AsrEngine.anyInstalled(appContext)) asrRecognizer.warmUp()
     }
 
     fun voiceMicGranted(): Boolean = asrRecognizer.hasMicPermission()
@@ -8479,6 +8490,7 @@ class MapViewModel @Inject constructor(
         // adb only (`setprop debug.vela.tune.voiceText "<words>"`): the words come back as heard,
         // so a phone test of the voice search needs no speaking.
         app.vela.ui.AppTune.text("voiceText")?.let { return app.vela.voice.VoiceResult.Text(it) }
+        if (!app.vela.voice.BundledVoice.available) return app.vela.voice.VoiceResult.Failed(app.vela.voice.VoiceResult.Reason.MODEL)
         return asrRecognizer.listen(onLevel, onListening, canceled)
     }
 
@@ -8535,7 +8547,7 @@ class MapViewModel @Inject constructor(
      *  on its own right after a download reads as a bug (user 2026-07-10). The Test button remains
      *  the on-demand way to hear the active voice. */
     fun selectVoice(id: String, audition: Boolean = true) {
-        if (!VelaPiper.isVoiceReady(appContext, id)) return
+        if (!app.vela.voice.BundledVoice.available || !VelaPiper.isVoiceReady(appContext, id)) return
         VelaPiper.setSelectedVoiceId(appContext, id)
         piperSynth.reloadVoice() // THE build of the new voice (race-free; runs first on the worker)
         setVoiceEngine(VoiceEngine(VelaPiper.ENGINE_ID, VelaPiper.LABEL)) // route VoiceGuide→neural + persist engine

@@ -1180,6 +1180,8 @@
     <string name="settings_voice_search_installing">Installing…</string>
     <string name="settings_asr_engines_title">On-device recognition engine</string>
     <string name="settings_asr_engines_hint">Speech becomes a search right on your phone: no other app needed and nothing is uploaded. Download one or more engines and pick which the mic uses.</string>
+    <string name="settings_bundled_asr_unavailable">On-device speech models are not available in this 32-bit build. You can use an installed voice input app instead.</string>
+    <string name="settings_bundled_tts_unavailable">Vela’s downloadable voices are not available in this 32-bit build. You can use an installed system voice instead.</string>
     <string name="settings_asr_engine_meta">%1$s · %2$d MB</string>  <!-- format: languages · size -->
     <string name="settings_asr_langs_whisper">Every language Vela supports</string>
     <string name="settings_asr_langs_sensevoice">English, Chinese, Japanese, Korean, Cantonese</string>

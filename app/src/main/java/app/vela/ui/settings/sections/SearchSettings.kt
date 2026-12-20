@@ -104,10 +104,12 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
         // not-installed engine a "Download" row. One download at a time (the collision guard).
         LaunchedEffect(Unit) { vm.refreshAsr() }
         Spacer(Modifier.height(4.dp))
-        PageIntro(stringResource(R.string.settings_asr_engines_hint))
+        val nativeVoice = app.vela.voice.BundledVoice.available
+        PageIntro(stringResource(if (nativeVoice) R.string.settings_asr_engines_hint else R.string.settings_bundled_asr_unavailable))
         val anyAsrBusy = state.asrDownloadingId != null
         SettingsGroup {
-        app.vela.voice.AsrEngine.entries.forEachIndexed { engineIdx, engine ->
+        app.vela.voice.AsrEngine.entries.filter { nativeVoice || it.id in state.asrInstalledIds }
+            .forEachIndexed { engineIdx, engine ->
             if (engineIdx > 0) GroupDivider()
             val installed = engine.id in state.asrInstalledIds
             val active = engine.id == state.asrActiveId && installed
@@ -157,6 +159,7 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
                     // (onClick = null) so it isn't a second stop, matching the SelectableRow idiom.
                     // OK selects this engine; the ring is the only focus signal (dpadClickable drops
                     // Material's gray layer under key input).
+                    if (nativeVoice) {
                     DpadFocusHandoff(keeper)
                     Row(
                         Modifier.fillMaxWidth().dpadHighlight(DpadShape(6.dp)).dpadClickable(enabled = !active) { vm.selectAsrEngine(engine) }.dpadFocusKept(keeper).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -173,13 +176,15 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    }
                     // Remove is a SEPARATE full-width row (its own single focus stop), never a nested
                     // target inside the row above - the anti-pattern the audits reject.
                     Row(
                         Modifier.fillMaxWidth().dpadHighlight(DpadShape(6.dp)).dpadClickable { vm.deleteAsrEngine(engine) }.padding(start = 56.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.settings_voice_search_remove), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        val label = stringResource(R.string.settings_voice_search_remove)
+                        Text(if (nativeVoice) label else "${engine.displayName}: $label", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 else -> {
@@ -208,18 +213,19 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
         val voiceProviders by produceState(initialValue = emptyList<app.vela.ui.VoiceSearch.Provider>()) {
             value = withContext(Dispatchers.IO) { app.vela.ui.VoiceSearch.providers(context) }
         }
-        if ((state.asrInstalledIds.isNotEmpty() && voiceProviders.isNotEmpty()) || voiceProviders.size > 1) {
+        val localChoice = nativeVoice && state.asrInstalledIds.isNotEmpty()
+        if ((localChoice && voiceProviders.isNotEmpty()) || voiceProviders.size > 1) {
             Spacer(Modifier.height(8.dp))
             SubHead(stringResource(R.string.settings_voice_search_engine_title))
             SettingsGroup {
-            val eng = app.vela.ui.VoiceSearch.engine.value
+            val eng = if (nativeVoice) app.vela.ui.VoiceSearch.engine.value else app.vela.ui.VoiceSearch.Engine.SYSTEM
             val savedPick = app.vela.ui.VoiceSearch.provider.value
             val savedValid = voiceProviders.any { it.component.flattenToString() == savedPick }
-            if (state.asrInstalledIds.isNotEmpty()) {
+            if (localChoice) {
                 SelectableRow(stringResource(R.string.settings_voice_search_engine_auto), eng != app.vela.ui.VoiceSearch.Engine.SYSTEM, onClick = { app.vela.ui.VoiceSearch.setEngine(context, app.vela.ui.VoiceSearch.Engine.AUTO) })
             }
             if (voiceProviders.isNotEmpty()) {
-                if (state.asrInstalledIds.isNotEmpty()) GroupDivider()
+                if (localChoice) GroupDivider()
                 SelectableRow(
                     stringResource(R.string.settings_voice_search_engine_default),
                     eng == app.vela.ui.VoiceSearch.Engine.SYSTEM && !savedValid,

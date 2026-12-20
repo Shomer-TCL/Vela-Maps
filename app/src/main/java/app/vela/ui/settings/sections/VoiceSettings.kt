@@ -142,7 +142,7 @@ internal fun VoiceSettingsScreen(vm: MapViewModel, onBack: () -> Unit, openLibra
         run {
             val velaId = vm.defaultVoiceId()
             val vela = vm.voiceCatalog().firstOrNull { it.id == velaId }
-            if (vela != null && velaId !in state.installedVoiceIds && state.voiceDownloadingId == null) {
+            if (app.vela.voice.BundledVoice.available && vela != null && velaId !in state.installedVoiceIds && state.voiceDownloadingId == null) {
                 androidx.compose.material3.Button(
                     onClick = { vm.downloadVoice(velaId) },
                     modifier = Modifier.fillMaxWidth().dpadHighlight(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),

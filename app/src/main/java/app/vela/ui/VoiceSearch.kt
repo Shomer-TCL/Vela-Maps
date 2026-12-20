@@ -139,13 +139,14 @@ object VoiceSearch {
     }.getOrDefault(false)
 
     /** Is Vela's own on-device model downloaded (tier-1)? File-existence check, no model load. */
-    fun localReady(context: Context): Boolean = AsrEngine.anyInstalled(context)
+    fun localReady(context: Context): Boolean = app.vela.voice.BundledVoice.available && AsrEngine.anyInstalled(context)
 
     /** Resolve what the mic should do right now. NONE → hide the mic. */
     fun resolvedMode(context: Context): Mode {
         if (!enabled.value) return Mode.NONE
         val local = localReady(context)
         val provider = hasProvider(context)
+        if (!app.vela.voice.BundledVoice.available) return if (provider) Mode.SYSTEM else Mode.NONE
         return when (engine.value) {
             Engine.LOCAL -> if (local) Mode.LOCAL else Mode.NONE
             Engine.SYSTEM -> if (provider) Mode.SYSTEM else Mode.NONE

@@ -57,9 +57,11 @@ import androidx.compose.ui.focus.FocusRequester
  */
 @Composable
 internal fun VoiceLibrary(vm: MapViewModel, state: MapUiState) {
-    val catalog = remember { vm.voiceCatalog() }
+    val allVoices = remember { vm.voiceCatalog() }
+    val nativeVoice = app.vela.voice.BundledVoice.available
     val installed = state.installedVoiceIds
-    val selected = state.selectedVoiceId
+    val catalog = if (nativeVoice) allVoices else allVoices.filter { it.id in installed }
+    val selected = if (nativeVoice) state.selectedVoiceId else null
     val spokenLang = app.vela.core.i18n.NavStringsRegistry.current().locale.language.ifBlank { "en" }
     val installedMb = catalog.filter { it.id in installed }.sumOf { it.sizeMb }
     var confirmDeleteId by remember { mutableStateOf<String?>(null) }
@@ -73,12 +75,14 @@ internal fun VoiceLibrary(vm: MapViewModel, state: MapUiState) {
 
     Spacer(Modifier.height(6.dp))
     Hint(
-        if (installed.isEmpty())
+        if (!nativeVoice)
+            stringResource(R.string.settings_bundled_tts_unavailable)
+        else if (installed.isEmpty())
             stringResource(R.string.settings_voice_lib_empty_hint)
         else
             stringResource(R.string.settings_voice_lib_installed_hint, installedMb, installed.size),
     )
-    if (appLang != "en" && !hasAppLangVoice) {
+    if (nativeVoice && appLang != "en" && !hasAppLangVoice) {
         val langLabel = PiperCatalog.languageLabel(appLang)
         Hint(stringResource(R.string.settings_voice_lib_lang_hint, langLabel, langLabel, langLabel))
     }
@@ -160,6 +164,7 @@ internal fun VoiceLibrary(vm: MapViewModel, state: MapUiState) {
                         v = v,
                         installed = v.id in installed,
                         active = v.id == selected,
+                        canUse = nativeVoice,
                         spokenLang = spokenLang,
                         downloading = state.voiceDownloadingId == v.id,
                         downloadPct = if (state.voiceDownloadingId == v.id) state.voiceDownloadPct ?: 0f else 0f,
@@ -205,6 +210,7 @@ private fun VoiceRow(
     v: PiperVoice,
     installed: Boolean,
     active: Boolean,
+    canUse: Boolean,
     spokenLang: String, // the language directions are spoken in (the app's)
     downloading: Boolean,
     downloadPct: Float,
@@ -283,7 +289,7 @@ private fun VoiceRow(
                     }
                 }
             }
-            active -> {
+            active || (installed && !canUse) -> {
                 DpadFocusHandoff(keeper)
                 IconButton(onClick = onDelete, modifier = Modifier.dpadFocusKept(keeper)) {
                     Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_voice_row_remove, v.displayName), tint = MaterialTheme.colorScheme.onSurfaceVariant)

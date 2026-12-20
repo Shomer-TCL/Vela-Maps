@@ -879,6 +879,8 @@ fun MapScreen(
     // just-downloaded model without a relaunch): enabled/engine are mutableState, local rides state.
     val micMode = when {
         !app.vela.ui.VoiceSearch.enabled.value -> app.vela.ui.VoiceSearch.Mode.NONE
+        !app.vela.voice.BundledVoice.available ->
+            if (voiceProviderAvailable) app.vela.ui.VoiceSearch.Mode.SYSTEM else app.vela.ui.VoiceSearch.Mode.NONE
         app.vela.ui.VoiceSearch.engine.value == app.vela.ui.VoiceSearch.Engine.LOCAL ->
             if (state.asrInstalledIds.isNotEmpty()) app.vela.ui.VoiceSearch.Mode.LOCAL else app.vela.ui.VoiceSearch.Mode.NONE
         app.vela.ui.VoiceSearch.engine.value == app.vela.ui.VoiceSearch.Engine.SYSTEM ->
@@ -890,7 +892,9 @@ fun MapScreen(
     // With nothing installed the mic still shows (when the toggle is on) and tapping it OFFERS the
     // Vela voice download - a hidden mic made the whole feature undiscoverable on a fresh install.
     var showAsrOffer by remember { mutableStateOf(false) }
-    val onMic: (() -> Unit)? = if (app.vela.ui.VoiceSearch.enabled.value) {
+    val onMic: (() -> Unit)? = if (app.vela.ui.VoiceSearch.enabled.value &&
+        (app.vela.voice.BundledVoice.available || micMode == app.vela.ui.VoiceSearch.Mode.SYSTEM)
+    ) {
         {
             when (micMode) {
                 app.vela.ui.VoiceSearch.Mode.NONE -> showAsrOffer = true
