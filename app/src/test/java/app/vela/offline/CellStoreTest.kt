@@ -24,10 +24,12 @@ class CellStoreTest {
         assertEquals(6.1, a.installedMb, 1e-9)
         assertEquals(20260927, a.rev)
         assertEquals(listOf("obf", "pack", "places"), a.parts)
+        assertFalse(a.partsDeclared)
         val b = cells[1]
         assertEquals(13.7, b.installedMb, 1e-9) // no installedMb: the zip size stands in
         assertEquals(20260927, b.rev) // the region's rev
         assertEquals(listOf("obf", "pack"), b.parts)
+        assertTrue(b.partsDeclared)
     }
 
     @Test
@@ -38,6 +40,29 @@ class CellStoreTest {
         val north = cells.filter { it.intersects(39.7, -75.6, 39.8, -75.4) }
         assertEquals(listOf("delaware.n39.5w075.5"), north.map { it.id })
         assertFalse(cells[0].intersects(38.5, -75.0, 39.0, -74.5)) // sharing only an edge is not inside
+    }
+
+    @Test
+    fun `only all declared parts in a finished response count as a completed cell`() {
+        val parts = listOf("obf", "pack", "places")
+        assertFalse(CellStore.downloadComplete(true, parts, setOf("obf", "pack")))
+        assertFalse(CellStore.downloadComplete(false, parts, parts.toSet()))
+        assertFalse(CellStore.downloadComplete(true, emptyList(), setOf("obf")))
+        assertTrue(CellStore.downloadComplete(true, parts, parts.toSet()))
+        assertTrue(CellStore.downloadComplete(true, listOf("obf", "pack"), setOf("obf", "pack")))
+    }
+
+    @Test
+    fun `a first partial cell can retry even when the catalog revision is zero`() {
+        assertTrue(0 > CellStore.listedRevision(false, 0, null))
+        assertEquals(4, CellStore.listedRevision(false, 5, 4))
+        assertEquals(0, CellStore.listedRevision(true, 0, -1))
+    }
+
+    @Test
+    fun `a legacy archive may finish with just one recognized part`() {
+        assertTrue(CellStore.downloadComplete(true, setOf("pack"), setOf("pack")))
+        assertFalse(CellStore.downloadComplete(true, setOf("pack", "obf"), setOf("pack")))
     }
 
     @Test

@@ -41,17 +41,25 @@ import kotlin.math.roundToInt
 @Composable
 internal fun BoxScope.MapKeysCrosshair(state: MapUiState) {
     if (MapKeys.code(MapKeys.Action.SELECT) == 0) return
-    DisposableEffect(Unit) { onDispose { MapCover.map.value = null; MapCover.selectLive = true } }
+    DisposableEffect(Unit) {
+        onDispose {
+            MapKeys.cancelSelect()
+            MapCover.setMapBounds(null)
+            MapCover.selectLive = true
+        }
+    }
     Box(
         Modifier.matchParentSize().onGloballyPositioned {
-            val b = MapCover.bounds(it)
-            if (!b.contentEquals(MapCover.map.value)) MapCover.map.value = b
+            MapCover.setMapBounds(MapCover.bounds(it))
         },
     )
     // During a drive the crosshair shows only once the camera has left the car (a key pan detaches
     // it), so it never sits on the road ahead; select rests with it.
     val following = state.navigating && !state.navCameraDetached && state.previewStepIndex == null
-    SideEffect { MapCover.selectLive = !following }
+    SideEffect {
+        if (following) MapKeys.cancelSelect()
+        MapCover.selectLive = !following
+    }
     // Shown while the keys are in use: a map key press wakes it, and it fades after the last one.
     val used = MapKeys.lastUsedMs.longValue
     var awake by remember { mutableStateOf(false) }
@@ -69,7 +77,7 @@ internal fun BoxScope.MapKeysCrosshair(state: MapUiState) {
     if (alpha == 0f) return
     // Read here, not in the placement below: the bounds arrive after the first placement, and a
     // placement read alone was not run again when they did, which left the mark in the corner.
-    val m = MapCover.map.value
+    val m = MapCover.mapBounds
     val crossColor = MaterialTheme.colorScheme.primary
     Canvas(
         Modifier

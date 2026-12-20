@@ -105,18 +105,7 @@ class NavigationService : Service() {
         // alert again, then moved back: one notification, never a second card beside it. Held
         // that long because the system takes a heads-up down as soon as its channel drops below
         // HIGH. Post-mute hook, so a muted drive pops nothing.
-        voice.onPromptAlert = {
-            if (!app.vela.ui.AppVisibility.foreground.value && turnChannelOn()) {
-                alertUntilMs = android.os.SystemClock.elapsedRealtime() + ALERT_HOLD_MS
-                runCatching { notificationManager().notify(NOTIF_ID, buildNotification(alert = true)) }
-                alertEnd?.cancel()
-                alertEnd = scope.launch {
-                    kotlinx.coroutines.delay(ALERT_HOLD_MS)
-                    val st = navSession.state.value
-                    if (st.navigating && !st.arrived) runCatching { notificationManager().notify(NOTIF_ID, buildNotification()) }
-                }
-            }
-        }
+        voice.onPromptAlert = promptAlert
         // The per-turn second card older builds posted, in case one is still up.
         runCatching { notificationManager().cancel(OLD_TURN_ALERT_ID) }
 
@@ -193,6 +182,19 @@ class NavigationService : Service() {
 
     private var alertUntilMs = 0L
     private var alertEnd: kotlinx.coroutines.Job? = null
+
+    private val promptAlert: () -> Unit = {
+        if (!app.vela.ui.AppVisibility.foreground.value && turnChannelOn()) {
+            alertUntilMs = android.os.SystemClock.elapsedRealtime() + ALERT_HOLD_MS
+            runCatching { notificationManager().notify(NOTIF_ID, buildNotification(alert = true)) }
+            alertEnd?.cancel()
+            alertEnd = scope.launch {
+                kotlinx.coroutines.delay(ALERT_HOLD_MS)
+                val st = navSession.state.value
+                if (st.navigating && !st.arrived) runCatching { notificationManager().notify(NOTIF_ID, buildNotification()) }
+            }
+        }
+    }
 
     /** The drive's card. [alert] posts it to drop down as a banner (a spoken turn in the
      *  background); while [alertUntilMs] runs, updates stay on the turn channel without alerting. */
@@ -381,8 +383,12 @@ class NavigationService : Service() {
         }
     }
 
+    private fun clearPromptAlert() {
+        if (voice.onPromptAlert === promptAlert) voice.onPromptAlert = null
+    }
+
     private fun teardown() {
-        voice.onPromptAlert = null
+        clearPromptAlert()
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         // Also clear a DETACHED arrival notification (the arrived branch posts one dismissable —
         // tapping Done in-app must not leave it stranded in the shade).
@@ -395,6 +401,7 @@ class NavigationService : Service() {
     private fun notificationManager(): NotificationManager = getSystemService()!!
 
     override fun onDestroy() {
+        clearPromptAlert()
         scope.cancel()
         super.onDestroy()
     }

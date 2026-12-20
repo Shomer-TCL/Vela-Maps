@@ -24,7 +24,7 @@ object StreamedSpeedLimit {
     private const val SNAP_M = 20.0
     private const val MISS_RETRY_MS = 60_000L
     private val archives = HashMap<String, PmtilesReader.Archive>()
-    private class Held(val lines: List<MvtLines.Line>, val at: Long)
+    private class Held(val archive: java.lang.ref.WeakReference<PmtilesReader.Archive>, val lines: List<MvtLines.Line>, val at: Long)
     private val tiles = object : LinkedHashMap<String, Held>(16, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Held>?) = size > 12
     }
@@ -47,9 +47,9 @@ object StreamedSpeedLimit {
             val now = android.os.SystemClock.elapsedRealtime()
             var held = tiles[key]
             // An empty answer may be a failed read, so it is asked again after a while.
-            if (held == null || (held.lines.isEmpty() && now - held.at > MISS_RETRY_MS)) {
+            if (held == null || held.archive.get() !== a || (held.lines.isEmpty() && now - held.at > MISS_RETRY_MS)) {
                 val raw = a.tile(z, x, y)
-                held = Held(if (raw == null) emptyList() else runCatching { MvtLines.decode(raw, z, x, y, "maxspeed") }.getOrDefault(emptyList()), now)
+                held = Held(java.lang.ref.WeakReference(a), if (raw == null) emptyList() else runCatching { MvtLines.decode(raw, z, x, y, "maxspeed") }.getOrDefault(emptyList()), now)
                 tiles[key] = held
             }
             nearest(held.lines, lat, lng)?.let { return it }

@@ -14,7 +14,9 @@ import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import app.vela.car.CarBridge
 import app.vela.car.CarLocationAccess
 import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
@@ -55,6 +57,12 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         deps.mapRenderer(carContext).setDriveScreen(false)
     }
 
+    private fun ownsScreen(): Boolean =
+        CarBridge.owns(deps.sessionOwner) && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
+
+    private fun ownsList(): Boolean = ownsScreen() && showsList()
+
     private fun showsList(): Boolean = listShown || !CarLocationAccess.check(carContext)
 
     private fun showList(on: Boolean) {
@@ -75,7 +83,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val search = Action.Builder()
             .setTitle(carContext.getString(app.vela.R.string.car_search))
             .setIcon(icon(app.vela.R.drawable.ic_car_search))
-            .setOnClickListener { screenManager.push(SearchCarScreen(carContext, deps)) }
+            .setOnClickListener { if (ownsScreen()) screenManager.push(SearchCarScreen(carContext, deps)) }
             .build()
         val saved = mapAction(app.vela.R.drawable.ic_car_saved) { screenManager.push(SavedCarScreen(carContext, deps)) }
         val settings = mapAction(app.vela.R.drawable.ic_car_settings) { screenManager.push(CarSettingsScreen(carContext, deps)) }
@@ -110,7 +118,15 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // every category fits, the last row opens all of them.
         val shown = rows.take(minOf(MAX_DESTINATIONS, free))
         shown.forEach { d ->
-            list.addItem(destinationRow(carContext, d, browsable = true) { screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location)) })
+            list.addItem(destinationRow(carContext, d, browsable = true) {
+                if (ownsList()) {
+                    if (destinationStillCurrent(deps, d)) {
+                        screenManager.push(RoutePreviewCarScreen(carContext, deps, d.name, d.location))
+                    } else {
+                        invalidate()
+                    }
+                }
+            })
         }
         free -= shown.size
         val categories = NearbyCarScreen.driving()
@@ -118,7 +134,9 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // (a new install with no destinations) the rest of the categories had no way in.
         val fit = if (categories.size < free) categories else categories.take((free - 1).coerceAtLeast(0))
         fit.forEach { c ->
-            list.addItem(NearbyCarScreen.categoryRow(carContext, c) { screenManager.push(NearbyCarScreen(carContext, deps, c)) })
+            list.addItem(NearbyCarScreen.categoryRow(carContext, c) {
+                if (ownsList()) screenManager.push(NearbyCarScreen(carContext, deps, c))
+            })
         }
         if (free > fit.size) list.addItem(moreNearbyRow())
 
@@ -127,7 +145,7 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
         val narrow = renderer.surfaceWidthDp() in 1 until NARROW_MAP_DP
         val listSearch = if (!narrow) search else Action.Builder()
             .setIcon(icon(app.vela.R.drawable.ic_car_search))
-            .setOnClickListener { screenManager.push(SearchCarScreen(carContext, deps)) }
+            .setOnClickListener { if (ownsList()) screenManager.push(SearchCarScreen(carContext, deps)) }
             .build()
         return PlaceListNavigationTemplate.Builder()
             .setItemList(list.build())
@@ -148,14 +166,14 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
     }
 
     private fun mapAction(iconRes: Int, onClick: () -> Unit): Action =
-        Action.Builder().setIcon(icon(iconRes)).setOnClickListener(onClick).build()
+        Action.Builder().setIcon(icon(iconRes)).setOnClickListener { if (ownsScreen()) onClick() }.build()
 
     private fun moreNearbyRow(): Row =
         Row.Builder()
             .setTitle(carContext.getString(app.vela.R.string.car_more_nearby))
             .setImage(icon(app.vela.R.drawable.ic_car_search))
             .setBrowsable(true)
-            .setOnClickListener { screenManager.push(NearbyCarScreen(carContext, deps)) }
+            .setOnClickListener { if (ownsList()) screenManager.push(NearbyCarScreen(carContext, deps)) }
             .build()
 
     private fun locationRow(): Row =
@@ -166,13 +184,16 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             // PlaceListNavigationTemplate throws on a row that is neither browsable nor carries a
             // distance span; this one leads somewhere (the permission prompt), so browsable.
             .setBrowsable(true)
-            .setOnClickListener { askForLocation() }
+            .setOnClickListener { if (ownsList() && !CarLocationAccess.check(carContext)) askForLocation() }
             .build()
 
     /** Shows Android's own permission prompt on the phone; the car keeps its screen meanwhile. */
     private fun askForLocation() {
         carContext.requestPermissions(CarLocationAccess.PERMISSIONS) { _, _ ->
-            if (CarLocationAccess.check(carContext)) {
+            if (!CarBridge.owns(deps.sessionOwner)) return@requestPermissions
+            val granted = CarLocationAccess.check(carContext)
+            if (!ownsScreen()) return@requestPermissions
+            if (granted) {
                 deps.mapRenderer(carContext).follow()
                 deps.mapRenderer(carContext).setDriveScreen(!showsList())
             } else {
@@ -203,6 +224,18 @@ class MainCarScreen(carContext: CarContext, private val deps: CarDeps) :
             deps.recentPlaces.recent().forEach { add(Destination(it.place.name, it.place.location, it.place.address, app.vela.R.drawable.ic_car_history)) }
             deps.savedPlaces.saved().forEach { add(Destination(it.name, it.location, it.address, app.vela.R.drawable.ic_car_saved)) }
         }.distinctBy { it.location.lat to it.location.lng }
+
+        /** Read back a shortcut or saved destination without re-running recents' migration on click. */
+        internal fun destinationStillCurrent(deps: CarDeps, shown: Destination): Boolean =
+            when (shown.iconRes) {
+                app.vela.R.drawable.ic_car_home ->
+                    deps.shortcuts.get(ShortcutKind.HOME)?.let { Destination(it.name, it.location, it.address, shown.iconRes) } == shown
+                app.vela.R.drawable.ic_car_work ->
+                    deps.shortcuts.get(ShortcutKind.WORK)?.let { Destination(it.name, it.location, it.address, shown.iconRes) } == shown
+                app.vela.R.drawable.ic_car_saved ->
+                    deps.savedPlaces.saved().any { Destination(it.name, it.location, it.address, shown.iconRes) == shown }
+                else -> true // a recent is a historical destination; preserve its current click behavior
+            }
 
         /** A destination's row: its icon, the name and, when it adds something, the address. */
         fun destinationRow(ctx: CarContext, d: Destination, browsable: Boolean, onClick: () -> Unit): Row =

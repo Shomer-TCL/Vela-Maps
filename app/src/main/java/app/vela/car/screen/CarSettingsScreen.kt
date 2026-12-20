@@ -9,6 +9,8 @@ import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
+import androidx.lifecycle.Lifecycle
+import app.vela.car.CarBridge
 import app.vela.core.data.RoutingPrefs
 
 /**
@@ -21,6 +23,10 @@ import app.vela.core.data.RoutingPrefs
 class CarSettingsScreen(carContext: CarContext, private val deps: CarDeps) : Screen(carContext) {
 
     private val prefs = carContext.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
+
+    private fun ownsSettings(): Boolean =
+        CarBridge.owns(deps.sessionOwner) && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            screenManager.stackSize > 0 && screenManager.top === this
 
     override fun onGetTemplate(): Template {
         val list = ItemList.Builder()
@@ -70,6 +76,12 @@ class CarSettingsScreen(carContext: CarContext, private val deps: CarDeps) : Scr
     private fun toggleRow(title: Int, checked: Boolean, onChange: (Boolean) -> Unit): Row =
         Row.Builder()
             .setTitle(carContext.getString(title))
-            .setToggle(Toggle.Builder { on -> onChange(on); invalidate() }.setChecked(checked).build())
+            .setToggle(Toggle.Builder { on ->
+                // The host may deliver an old template's toggle after leaving this screen.
+                if (ownsSettings()) {
+                    onChange(on)
+                    invalidate()
+                }
+            }.setChecked(checked).build())
             .build()
 }

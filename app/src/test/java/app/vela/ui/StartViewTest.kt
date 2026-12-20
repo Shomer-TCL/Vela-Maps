@@ -128,6 +128,9 @@ class StartViewTest {
         assertNull(StartCamera.parse("38.5449,-121.7405"))
         assertNull(StartCamera.parse("north,west,close"))
         assertNull(StartCamera.parse("91.0,-121.7405,12.0"))
+        assertNull(StartCamera.parse("38.0,-121.0,Infinity"))
+        assertNull(StartCamera.parse("38.0,-121.0,-Infinity"))
+        assertNull(StartCamera.parse("38.0,Infinity,12.0"))
         assertNull(StartCamera.of(Double.NaN, -121.7405, 12.0))
     }
 

@@ -32,8 +32,14 @@ data class CarDeps(
     // swapping the surface callback to a new instance doesn't re-deliver onSurfaceAvailable, so the
     // new renderer never gets the surface and the map freezes. All screens use this same instance
     // (set as the callback in each onStart) and just switch its mode (browse / preview / nav).
+    internal val sessionOwner = Any()
     private var sharedRenderer: CarMapRenderer? = null
     fun mapRenderer(ctx: CarContext): CarMapRenderer =
         sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, routeEngine).also { sharedRenderer = it }
-    fun stopMapRenderer() { sharedRenderer?.stop() }
+    fun stopMapRenderer() {
+        sharedRenderer?.let {
+            it.onSurfaceStuck = null
+            it.stop()
+        }
+    }
 }

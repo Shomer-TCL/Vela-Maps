@@ -67,6 +67,8 @@ internal fun BoxScope.MapDpadTarget(
         )
     }
     val centerHeld = remember { booleanArrayOf(false) } // long-press fired for the held OK
+    val okPress = remember { arrayOfNulls<Triple<Int, Int, Long>>(1) }
+    val okWasEngaged = remember { booleanArrayOf(false) }
     Box(
         Modifier
             .align(Alignment.Center)
@@ -74,11 +76,30 @@ internal fun BoxScope.MapDpadTarget(
             .focusRequester(focusRequester)
             .onFocusChanged {
                 mapFocused = it.isFocused
-                if (!it.isFocused) mapEngaged = false
+                if (!it.isFocused) {
+                    okPress[0] = null
+                    centerHeld[0] = false
+                    mapEngaged = false
+                }
             }
             .onKeyEvent { ev ->
                 if (!mapFocused) return@onKeyEvent false
                 val isOk = ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter
+                if (isOk) {
+                    val n = ev.nativeKeyEvent
+                    val id = Triple(n.keyCode, n.deviceId, n.downTime)
+                    if (ev.type == KeyEventType.KeyDown && n.repeatCount == 0) {
+                        okPress[0] = id
+                        okWasEngaged[0] = mapEngaged
+                        centerHeld[0] = false
+                    } else if (okPress[0] != id || okWasEngaged[0] != mapEngaged) {
+                        return@onKeyEvent true
+                    }
+                    if (ev.type == KeyEventType.KeyUp) {
+                        okPress[0] = null
+                        if (n.isCanceled) return@onKeyEvent true
+                    }
+                }
                 if (!mapEngaged) {
                     // Plain focus stop: only OK does anything (engage); arrows fall
                     // through to normal focus traversal so the chrome is reachable.

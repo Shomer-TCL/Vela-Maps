@@ -56,6 +56,9 @@ import app.vela.ui.theme.isAppInDarkTheme
 // One row per entry, fixed height so the drag maths is simple integer swaps.
 private val ROW_HEIGHT = 56.dp
 
+// A route may visit the same Place twice. Each row owns one occurrence.
+private class StopOccurrence(val place: Place)
+
 /**
  * The dedicated stops editor (Google-style): origin at the top, each intermediate stop as a
  * draggable row (grab the handle, drag past a neighbor's midpoint to swap), the destination
@@ -78,16 +81,28 @@ fun StopsEditorSheet(
     val ink = SheetPalette.ink(dark)
     val dim = SheetPalette.dim(dark)
     val dpadMode = rememberDpadMode()
-    var order by remember(stops) { mutableStateOf(stops) }
+    val draft = remember(stops) { stops.map(::StopOccurrence) }
+    var order by remember(draft) { mutableStateOf(draft) }
     // Index of the row being dragged (-1 = none) and its finger offset within the gesture.
-    var dragIdx by remember { mutableStateOf(-1) }
-    var dragDy by remember { mutableStateOf(0f) }
+    var dragged by remember(draft) { mutableStateOf<StopOccurrence?>(null) }
+    var dragDy by remember(draft) { mutableStateOf(0f) }
     val rowHeightPx = with(LocalDensity.current) { ROW_HEIGHT.toPx() }
 
-    fun swap(a: Int, b: Int) {
+    fun move(row: StopOccurrence, step: Int): Boolean {
+        val from = order.indexOf(row)
+        val to = from + step
+        if (from < 0 || to !in order.indices) return false
         val list = order.toMutableList()
-        val t = list[a]; list[a] = list[b]; list[b] = t
+        list[from] = list[to]
+        list[to] = row
         order = list
+        return true
+    }
+
+    fun endDrag(row: StopOccurrence) {
+        if (dragged !== row) return
+        dragged = null
+        dragDy = 0f
     }
 
     Card(
@@ -122,11 +137,8 @@ fun StopsEditorSheet(
                 Spacer(Modifier.width(14.dp))
                 Text(originName, style = MaterialTheme.typography.bodyLarge, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            order.forEachIndexed { i, p ->
-                key(p.id) {
-                    // The row must read its CURRENT index inside the drag callbacks — the gesture
-                    // outlives recompositions while swaps shuffle the list underneath it.
-                    val idx by rememberUpdatedState(i)
+            order.forEachIndexed { i, row ->
+                key(row) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -134,10 +146,10 @@ fun StopsEditorSheet(
                             // One modifier chain for every row, dragged or not. Swapping the
                             // chain when the drag started cut the handle's gesture off after its
                             // first move: the row lifted and froze, and nothing could be reordered.
-                            .zIndex(if (i == dragIdx) 1f else 0f)
-                            .graphicsLayer { translationY = if (idx == dragIdx) dragDy else 0f }
+                            .zIndex(if (row === dragged) 1f else 0f)
+                            .graphicsLayer { translationY = if (row === dragged) dragDy else 0f }
                             .background(
-                                if (i == dragIdx) SheetPalette.row(dark) else androidx.compose.ui.graphics.Color.Transparent,
+                                if (row === dragged) SheetPalette.row(dark) else androidx.compose.ui.graphics.Color.Transparent,
                                 RoundedCornerShape(8.dp),
                             ),
                         verticalAlignment = Alignment.CenterVertically,
@@ -148,23 +160,25 @@ fun StopsEditorSheet(
                             tint = dim,
                             modifier = Modifier
                                 .size(24.dp)
-                                .pointerInput(Unit) {
+                                .pointerInput(row, rowHeightPx) {
                                     detectDragGestures(
-                                        onDragStart = { dragIdx = idx; dragDy = 0f },
-                                        onDrag = { change, delta ->
-                                            change.consume()
-                                            dragDy += delta.y
-                                            // Past a neighbor's midpoint → swap and carry the
-                                            // remainder, so a long drag walks multiple rows.
-                                            while (dragDy > rowHeightPx / 2 && dragIdx < order.lastIndex) {
-                                                swap(dragIdx, dragIdx + 1); dragIdx += 1; dragDy -= rowHeightPx
-                                            }
-                                            while (dragDy < -rowHeightPx / 2 && dragIdx > 0) {
-                                                swap(dragIdx, dragIdx - 1); dragIdx -= 1; dragDy += rowHeightPx
+                                        onDragStart = {
+                                            if (row in order) {
+                                                dragged = row
+                                                dragDy = 0f
                                             }
                                         },
-                                        onDragEnd = { dragIdx = -1; dragDy = 0f },
-                                        onDragCancel = { dragIdx = -1; dragDy = 0f },
+                                        onDrag = { change, delta ->
+                                            if (dragged === row) {
+                                                change.consume()
+                                                dragDy += delta.y
+                                                // Carry the remainder so one drag can move across several rows.
+                                                while (dragDy > rowHeightPx / 2 && move(row, 1)) dragDy -= rowHeightPx
+                                                while (dragDy < -rowHeightPx / 2 && move(row, -1)) dragDy += rowHeightPx
+                                            }
+                                        },
+                                        onDragEnd = { endDrag(row) },
+                                        onDragCancel = { endDrag(row) },
                                     )
                                 },
                         )
@@ -182,7 +196,7 @@ fun StopsEditorSheet(
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            p.name,
+                            row.place.name,
                             style = MaterialTheme.typography.bodyLarge,
                             color = ink,
                             maxLines = 1,
@@ -192,15 +206,18 @@ fun StopsEditorSheet(
                         // D-pad fallback: a drag handle has no key equivalent, so key-driven UIs
                         // get explicit up/down (hidden under touch to keep the rows clean).
                         if (dpadMode && order.size > 1) {
-                            if (i > 0) IconButton(onClick = { swap(i, i - 1) }, modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp))) {
+                            if (i > 0) IconButton(onClick = { move(row, -1) }, modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp))) {
                                 Icon(Sym.KeyboardArrowUp, contentDescription = stringResource(R.string.place_move_stop_up), tint = dim, modifier = Modifier.size(20.dp))
                             }
-                            if (i < order.lastIndex) IconButton(onClick = { swap(i, i + 1) }, modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp))) {
+                            if (i < order.lastIndex) IconButton(onClick = { move(row, 1) }, modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp))) {
                                 Icon(Sym.KeyboardArrowDown, contentDescription = stringResource(R.string.place_move_stop_down), tint = dim, modifier = Modifier.size(20.dp))
                             }
                         }
                         IconButton(
-                            onClick = { order = order.filterIndexed { j, _ -> j != i } },
+                            onClick = {
+                                endDrag(row)
+                                order = order.filterNot { it === row }
+                            },
                             modifier = Modifier.size(36.dp).dpadHighlight(RoundedCornerShape(6.dp)),
                         ) {
                             Icon(Sym.Close, contentDescription = stringResource(R.string.place_remove_stop), tint = dim, modifier = Modifier.size(18.dp))
@@ -226,7 +243,7 @@ fun StopsEditorSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .dpadHighlight(RoundedCornerShape(8.dp))
-                    .clickable { onApply(order); onAddStop() } // keeps a reorder or removal made first
+                    .clickable { onApply(order.map { it.place }); onAddStop() } // keeps a reorder or removal made first
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -236,7 +253,7 @@ fun StopsEditorSheet(
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { onApply(order) }) {
+                Button(onClick = { onApply(order.map { it.place }) }) {
                     Text(stringResource(R.string.nav_done))
                 }
             }

@@ -4,6 +4,25 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
+import java.nio.file.Files
+
+/** A fresh private cache path for one share, retaining its display filename. A later export must
+ *  never rewrite the file behind an earlier FileProvider grant. */
+internal fun writeShareSnapshot(directory: File, filename: String, write: (File) -> Unit): File {
+    require(filename.isNotEmpty() && File(filename).name == filename && filename != "." && filename != "..")
+    directory.mkdirs()
+    val snapshot = Files.createTempDirectory(directory.toPath(), "share-").toFile()
+    val file = File(snapshot, filename)
+    try {
+        write(file)
+        return file
+    } catch (error: Throwable) {
+        // Only this unpublished snapshot belongs to the failed write, never an earlier grant.
+        runCatching { file.delete() }
+        runCatching { snapshot.delete() }
+        throw error
+    }
+}
 
 /** The one way diagnostic files leave the phone: a FileProvider uri wrapped in a system
  *  share chooser. User-routed by design - Vela never uploads these itself. Shared by

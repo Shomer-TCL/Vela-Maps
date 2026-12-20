@@ -138,23 +138,45 @@ object PmtilesReader {
      */
     class HttpRangeReader(private val client: okhttp3.OkHttpClient, private val url: String) : RangeReader {
         @Volatile private var identity: Pair<Long?, String?>? = null
+        private val identityLock = Any()
+        internal val cacheIdentity: String get() = identity?.let { "${it.first}|${it.second}" }.orEmpty()
 
         @Volatile var replaced = false
             private set
 
         override fun read(offset: Long, length: Int): ByteArray? {
-            if (replaced) return null
+            if (replaced || offset < 0 || length <= 0 || offset > Long.MAX_VALUE - length) return null
+            val end = offset + length - 1
             return runCatching {
                 client.newCall(
-                    okhttp3.Request.Builder().url(url).header("Range", "bytes=$offset-${offset + length - 1}").build(),
+                    okhttp3.Request.Builder().url(url).header("Range", "bytes=$offset-$end").build(),
                 ).execute().use { r ->
                     if (r.code != 206) return@use null
-                    val total = r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    val range = r.header("Content-Range") ?: return@use null
+                    val extent = range.substringAfterLast('/')
+                    val total = extent.toLongOrNull()
+                    if (extent != "*" && total == null) return@use null
                     val etag = r.header("ETag")?.removePrefix("W/")?.trim('"')?.takeIf { it.isNotEmpty() }
-                    val seen = identity
-                    if (seen == null) identity = total to etag
-                    else if (differs(seen, total, etag)) { replaced = true; return@use null }
-                    r.body?.bytes()?.takeIf { it.size == length }
+                    synchronized(identityLock) {
+                        val seen = identity
+                        if (replaced || seen != null && differs(seen, total, etag)) {
+                            replaced = true
+                            return@use null
+                        }
+                    }
+                    if (range.substringBeforeLast('/') != "bytes $offset-$end" || total != null && end >= total) return@use null
+                    val source = r.body?.source() ?: return@use null
+                    val bytes = source.readByteArray(length.toLong())
+                    if (!source.exhausted()) return@use null
+                    synchronized(identityLock) {
+                        val seen = identity
+                        if (replaced || seen != null && differs(seen, total, etag)) {
+                            replaced = true
+                            return@use null
+                        }
+                        if (seen == null) identity = total to etag
+                    }
+                    bytes
                 }
             }.getOrNull()
         }
@@ -179,7 +201,10 @@ object PmtilesReader {
     class Archive(private val keyBase: String, private val reader: RangeReader, private val onClose: () -> Unit = {}) : java.io.Closeable {
         private val headBytes: ByteArray? by lazy { reader.read(0, HEADER_LEN) }
         val header: Header? by lazy { headBytes?.let(::parseHeader) }
-        private val key: String by lazy { keyBase + "|" + (headBytes?.contentHashCode() ?: 0) }
+        private val key: String by lazy {
+            val headerHash = headBytes?.contentHashCode() ?: 0
+            "$keyBase|$headerHash|${(reader as? HttpRangeReader)?.cacheIdentity.orEmpty()}"
+        }
 
         /** The file behind an HTTP address was replaced since this archive read its header: every
          *  read now answers null, and the owner opens the address again ([HttpRangeReader]). */

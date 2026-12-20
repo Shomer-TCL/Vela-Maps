@@ -9,6 +9,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,11 +38,13 @@ class ObfStore @Inject constructor(
     private fun readRevs(): org.json.JSONObject =
         runCatching { org.json.JSONObject(File(root, "revs.json").readText()) }.getOrDefault(org.json.JSONObject())
 
-    fun writeRev(id: String, rev: Int) = synchronized(revsLock) {
-        root.mkdirs()
-        app.vela.core.util.AtomicFiles.writeText(File(root, "revs.json"), readRevs().put(id, rev).toString())
+    private fun writeRev(id: String, rev: Int, folder: File = root) = synchronized(revsLock) {
+        folder.mkdirs()
+        val revsFile = File(folder, "revs.json")
+        val revs = runCatching { JSONObject(revsFile.readText()) }.getOrDefault(JSONObject())
+        app.vela.core.util.AtomicFiles.writeText(revsFile, revs.put(id, rev).toString())
     }
-    private val indexFile: File get() = File(root, "index.json")
+
     private val indexLock = Any()
 
     // Region files are hundreds of MB - the shared client's 12 s scrape cap would abort the body
@@ -51,50 +54,47 @@ class ObfStore @Inject constructor(
         .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
-    fun installedIds(): Set<String> =
-        readIndex().keys.filter { File(root, "$it.obf").let { f -> f.exists() && f.length() > 0 } }.toSet()
+    fun installedIds(): Set<String> {
+        val folder = root
+        return readIndex(folder).keys.filter { File(folder, "$it.obf").length() > 0 }.toSet()
+    }
 
-    /** Download [region]'s obf to `obf/<id>.obf` and register it. 0..100 progress. [active]
-     *  false mid-stream aborts quietly (the cancel button's hook, same contract as
-     *  the old graph download). */
-    suspend fun download(region: RoutingRegion, active: () -> Boolean = { true }, onProgress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        root.mkdirs()
-        val dest = File(root, "${region.id}.obf")
-        val tmp = File(root, "${region.id}.obf.tmp")
-        runCatching {
-            tmp.delete()
+    /** Download and register [region]. Cancellation or a broken response leaves the old file. */
+    internal suspend fun download(
+        region: RoutingRegion,
+        active: () -> Boolean = { true },
+        onProgress: (Int) -> Unit,
+    ): ObfDownloadResult = withContext(Dispatchers.IO) {
+        // Hold one storage path throughout; an SD card disappearing must not redirect the index.
+        val folder = root
+        val dest = File(folder, "${region.id}.obf")
+        if (!active()) return@withContext ObfDownloadResult.CANCELED
+        val received = try {
             downloadHttp.newCall(Request.Builder().url(region.url).build()).execute().use { resp ->
-                if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                val total = resp.body!!.contentLength()
-                resp.body!!.byteStream().use { input ->
-                    tmp.outputStream().use { out ->
-                        val buf = ByteArray(1 shl 16)
-                        var read = 0L
-                        var lastPct = -1
-                        while (true) {
-                            if (!active()) error("canceled")
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            read += n
-                            if (total > 0) {
-                                val pct = (100 * read / total).toInt()
-                                if (pct != lastPct) { lastPct = pct; onProgress(pct) }
-                            }
-                        }
-                    }
-                }
+                if (!resp.isSuccessful) return@use ObfDownloadResult.UNAVAILABLE
+                // We ask for the full asset, not a range. Its own length is not the region's length.
+                if (resp.code == 206 || resp.header("Content-Range") != null) return@use ObfDownloadResult.INTERRUPTED
+                val body = resp.body ?: return@use ObfDownloadResult.INTERRUPTED
+                ObfDownloadFile.install(dest, body.byteStream(), body.contentLength(), active, onProgress)
             }
-            // An obf leads with its version varint inside a protobuf frame; the cheap sanity check
-            // is size + the reader opening it, which the engine does lazily. Guard the obvious:
-            // a truncated/error body must not register as a region.
-            check(tmp.length() > 1024) { "downloaded obf is implausibly small" }
-            dest.delete()
-            check(tmp.renameTo(dest)) { "could not install obf (rename failed)" }
-            synchronized(indexLock) { writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e))) }
-            onProgress(100)
-            true
-        }.getOrElse { tmp.delete(); false }
+        } catch (_: IOException) {
+            if (active()) ObfDownloadResult.INTERRUPTED else ObfDownloadResult.CANCELED
+        } catch (_: IllegalArgumentException) {
+            ObfDownloadResult.UNAVAILABLE
+        }
+        if (received != ObfDownloadResult.SAVED) return@withContext received
+        try {
+            synchronized(indexLock) {
+                writeIndex(readIndex(folder) + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e)), folder)
+            }
+            writeRev(region.id, region.rev, folder)
+        } catch (_: IOException) {
+            return@withContext ObfDownloadResult.STORAGE
+        } catch (_: SecurityException) {
+            return@withContext ObfDownloadResult.STORAGE
+        }
+        onProgress(100)
+        ObfDownloadResult.SAVED
     }
 
     /** Install an obf already on disk (a grid cell's part, unpacked from its zip) as [id] over [box]
@@ -115,7 +115,8 @@ class ObfStore @Inject constructor(
         synchronized(indexLock) { writeIndex(readIndex() - id) }
     }
 
-    private fun readIndex(): Map<String, DoubleArray> = runCatching {
+    private fun readIndex(folder: File = root): Map<String, DoubleArray> = runCatching {
+        val indexFile = File(folder, "index.json")
         if (!indexFile.exists()) return emptyMap()
         val arr = JSONArray(indexFile.readText())
         (0 until arr.length()).associate { i ->
@@ -125,8 +126,9 @@ class ObfStore @Inject constructor(
         }
     }.getOrDefault(emptyMap())
 
-    private fun writeIndex(entries: Map<String, DoubleArray>) {
-        root.mkdirs()
+    private fun writeIndex(entries: Map<String, DoubleArray>, folder: File = root) {
+        folder.mkdirs()
+        val indexFile = File(folder, "index.json")
         val arr = JSONArray()
         entries.forEach { (id, b) ->
             arr.put(JSONObject().put("id", id).put("bbox", JSONArray().put(b[0]).put(b[1]).put(b[2]).put(b[3])))

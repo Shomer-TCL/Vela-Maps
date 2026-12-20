@@ -2,7 +2,9 @@ package app.vela.offline
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -56,23 +58,38 @@ class RegionCatalog @Inject constructor(
     private fun cacheFile(url: String) = java.io.File(context.filesDir, "catalog-${url.hashCode().toUInt()}.json")
 
     suspend fun manifest(manifestUrl: String): List<RoutingRegion> = withContext(Dispatchers.IO) {
-        runCatching {
-            val json = runCatching {
-                http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
-                    .also { fresh -> runCatching { app.vela.core.util.AtomicFiles.writeText(cacheFile(manifestUrl), fresh) } }
-            }.getOrElse { cacheFile(manifestUrl).takeIf { it.exists() }?.readText() ?: throw it }
-            val arr = JSONObject(json).getJSONArray("regions")
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                val b = o.getJSONArray("bbox") // [S, W, N, E]
-                RoutingRegion(
-                    o.getString("id"), o.getString("name"), o.getString("url"), o.optInt("sizeMb"),
-                    b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3),
-                    installedMb = o.optInt("installedMb"),
-                    rev = o.optInt("rev"),
-                )
-            }
-        }.getOrDefault(emptyList())
+        val cache = cacheFile(manifestUrl)
+        val fresh = try {
+            val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
+                .use { response ->
+                    if (!response.isSuccessful) error("HTTP ${response.code}")
+                    response.body?.string() ?: error("Missing catalog body")
+                }
+            val regions = parseManifest(json)
+            // A rejected or malformed response must not replace the last usable catalog.
+            ensureActive()
+            runCatching { app.vela.core.util.AtomicFiles.writeText(cache, json) }
+            regions
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        ensureActive()
+        fresh ?: runCatching { parseManifest(cache.readText()) }.getOrDefault(emptyList())
+    }
+
+    private fun parseManifest(json: String): List<RoutingRegion> {
+        val arr = JSONObject(json).getJSONArray("regions")
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val b = o.getJSONArray("bbox") // [S, W, N, E]
+            RoutingRegion(
+                o.getString("id"), o.getString("name"), o.getString("url"), o.optInt("sizeMb"),
+                b.getDouble(0), b.getDouble(1), b.getDouble(2), b.getDouble(3),
+                installedMb = o.optInt("installedMb"),
+                rev = o.optInt("rev"),
+            )
+        }
     }
 }

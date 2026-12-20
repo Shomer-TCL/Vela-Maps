@@ -29,6 +29,8 @@ object AutoParking {
     val bluetooth = mutableStateOf(false)
 
     private val watch = ParkWatch()
+    // Preference changes and Bluetooth receiver/location callbacks run on Main.
+    private var bluetoothPreferenceRevision = 0L
     private val _parked = MutableStateFlow(false)
     /** The car stands still after a drive: what the step feed waits for. */
     val parked: StateFlow<Boolean> = _parked.asStateFlow()
@@ -44,12 +46,14 @@ object AutoParking {
     }
 
     fun set(context: Context, value: Boolean) {
+        if (on.value != value) bluetoothPreferenceRevision++
         on.value = value
         prefs(context).edit().putBoolean(KEY, value).apply()
         if (!value) synchronized(watch) { watch.reset(); _parked.value = false }
     }
 
     fun setBluetooth(context: Context, value: Boolean) {
+        if (bluetooth.value != value) bluetoothPreferenceRevision++
         bluetooth.value = value
         prefs(context).edit().putBoolean(KEY_BT, value).apply()
     }
@@ -93,18 +97,32 @@ object AutoParking {
         val now = android.os.SystemClock.elapsedRealtimeNanos() / 1e9
         if (synchronized(watch) { watch.movingAt(now) }) { finish(); return }
         val lm = context.getSystemService(android.location.LocationManager::class.java)
-        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (lm == null || !fine) { finish(); return }
+        fun fineGranted(): Boolean = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (lm == null || !fineGranted()) { finish(); return }
+        val preferenceRevision = bluetoothPreferenceRevision
         fun usable(loc: android.location.Location?): Boolean {
             if (loc == null) return false
             val ageS = (android.os.SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1e9
-            return ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
+            return ageS >= 0 && ageS <= BT_LAST_FIX_MAX_S && (!loc.hasAccuracy() || loc.accuracy <= BT_MAX_ACC_M) &&
                 (!loc.hasSpeed() || loc.speed < ParkWatch.WALK_MAX_MPS)
         }
-        fun take(loc: android.location.Location?, why: String) {
-            if (usable(loc)) save(LatLng(loc!!.latitude, loc.longitude), why)
-            finish()
+        fun take(loc: android.location.Location?, why: String, terminal: Boolean = true) {
+            // An opt-out (even if since re-enabled) invalidates this disconnect's delayed fix.
+            if (preferenceRevision != bluetoothPreferenceRevision || !on.value || !bluetooth.value ||
+                SimLocation.point.value != null
+            ) { finish(); return }
+            val accepted = usable(loc)
+            // A rejected fresh callback leaves the existing timed fallback eligible.
+            if (!accepted && !terminal) return
+            if (!finished.compareAndSet(false, true)) return
+            try {
+                // The timeout owns a cached fix even if Android no longer delivers GPS results.
+                if (accepted && fineGranted()) save(LatLng(loc!!.latitude, loc.longitude), why)
+            } finally {
+                done()
+            }
         }
         @Suppress("MissingPermission")
         val last = runCatching { lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) }.getOrNull()
@@ -114,7 +132,9 @@ object AutoParking {
         main.postDelayed({ take(last, "car Bluetooth disconnected, last fix") }, BT_FIX_TIMEOUT_MS)
         // An explicit listener with all four callbacks: the lambda form crashes on Android 10 and below.
         val listener = object : android.location.LocationListener {
-            override fun onLocationChanged(location: android.location.Location) { take(location, "car Bluetooth disconnected, new fix") }
+            override fun onLocationChanged(location: android.location.Location) {
+                take(location, "car Bluetooth disconnected, new fix", terminal = false)
+            }
             @Deprecated("Deprecated in Java")
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
             override fun onProviderEnabled(provider: String) {}

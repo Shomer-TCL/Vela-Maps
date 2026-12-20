@@ -224,7 +224,8 @@ private fun SavedRoutesGroup(vm: MapViewModel, onOpen: (app.vela.core.model.Save
                     ).joinToString(" · ")
                     if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                var menu by remember { mutableStateOf(false) }
+                // This list can reorder on pinning. Never carry an open menu to a different route.
+                var menu by remember(r.id) { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
                         Icon(Sym.MoreVert, contentDescription = stringResource(R.string.exp_chooser_more))

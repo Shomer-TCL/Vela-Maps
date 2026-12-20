@@ -2,6 +2,7 @@ package app.vela.offline
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -78,7 +79,9 @@ object GlyphPackStore {
             // can be on the card, and a rename across volumes fails after the old pack is gone.
             val staging = File(root.parentFile, "glyphs.new")
             val old = File(root.parentFile, "glyphs.old")
-            if (!root.exists() && old.exists()) old.renameTo(root) // a swap that was cut short
+            // This may be the only usable pack after a process was stopped during a swap.
+            // If the filesystem will not restore it, leave it intact for another retry.
+            if (!root.exists() && old.exists() && !old.renameTo(root)) return@withLock false
             // A stale pack is replaced only when asked (the caller checks the connection); a failed
             // refresh leaves the old pack in place, which still draws every label.
             if (installed(context) && !(refresh && stale(context))) return@withLock true
@@ -92,6 +95,7 @@ object GlyphPackStore {
                 staging.deleteRecursively(); staging.mkdirs()
                 ZipInputStream(tmp.inputStream().buffered()).use { zip ->
                     while (true) {
+                        ensureActive()
                         val e = zip.nextEntry ?: break
                         if (e.isDirectory || !e.name.endsWith(".pbf")) { zip.closeEntry(); continue }
                         // "<stack>/<range>.pbf", possibly under a top folder in the archive
@@ -105,6 +109,7 @@ object GlyphPackStore {
                 }
                 check(File(staging, "Noto Sans Regular/0-255.pbf").isFile) { "pack has no Noto Sans Regular" }
                 File(staging, "version.txt").writeText(PACK_VERSION.toString())
+                ensureActive()
                 old.deleteRecursively()
                 if (root.exists()) check(root.renameTo(old)) { "could not set the old pack aside" }
                 if (!staging.renameTo(root)) { old.renameTo(root); error("rename failed") }
@@ -114,6 +119,7 @@ object GlyphPackStore {
                 true
             }.getOrElse {
                 tmp.delete(); staging.deleteRecursively()
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 android.util.Log.w("VelaBasemap", "glyph pack install failed", it); installed(context)
             }
         }

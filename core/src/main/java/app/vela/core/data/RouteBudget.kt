@@ -1,11 +1,15 @@
 package app.vela.core.data
 
 import app.vela.core.model.Route
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -108,7 +112,7 @@ object RerouteFallback {
         onDevice: (() -> List<Route>)?,
         budgetMs: Long,
         clock: () -> Long = System::nanoTime,
-    ): Outcome {
+    ): Outcome = coroutineScope {
         val t0 = clock()
         fun waited() = (clock() - t0) / 1_000_000L
         // (a) Google already answered: no reason to spin up a native compute at all.
@@ -119,8 +123,8 @@ object RerouteFallback {
         // run in several on a busy machine).
         var googleWasEmpty = false
         if (google.isCompleted) {
-            val g = runCatching { google.await() }.getOrDefault(emptyList())
-            if (g.isNotEmpty()) return Outcome(g, Source.GOOGLE_READY, waited(), onDeviceTried = false)
+            val g = awaitProvider(google)
+            if (g.isNotEmpty()) return@coroutineScope Outcome(g, Source.GOOGLE_READY, waited(), onDeviceTried = false)
             googleWasEmpty = true
         }
         val offline: Deferred<List<Route>>? = onDevice?.let { block ->
@@ -128,26 +132,38 @@ object RerouteFallback {
         }
         var g: List<Route>? = if (googleWasEmpty) emptyList() else null
         var o: List<Route>? = if (offline == null) emptyList() else null
-        withTimeoutOrNull(budgetMs.coerceAtLeast(0L)) {
-            while (g.isNullOrEmpty() && o.isNullOrEmpty() && (g == null || o == null)) {
-                select<Unit> {
-                    if (g == null) google.onAwait { g = it }
-                    if (o == null) offline?.onAwait { o = it }
+        // Selecting directly on an exceptional or canceled provider throws out of select and
+        // skips the offline fallback. Only the waiter is our child, not the provider's request.
+        val online = if (googleWasEmpty) null else async { awaitProvider(google) }
+        try {
+            withTimeoutOrNull(budgetMs.coerceAtLeast(0L)) {
+                while (g.isNullOrEmpty() && o.isNullOrEmpty() && (g == null || o == null)) {
+                    select<Unit> {
+                        if (g == null) online?.onAwait { g = it }
+                        if (o == null) offline?.onAwait { o = it }
+                    }
                 }
             }
-        }
-        val gr = g
-        val or = o
-        return when {
-            !or.isNullOrEmpty() && gr.isNullOrEmpty() -> Outcome(or, Source.ON_DEVICE, waited(), true)
-            !gr.isNullOrEmpty() -> {
-                offline?.cancel() // best effort; a native compute already running ignores it
-                Outcome(gr, Source.GOOGLE, waited(), offline != null)
+            val gr = g
+            val or = o
+            when {
+                !or.isNullOrEmpty() && gr.isNullOrEmpty() -> Outcome(or, Source.ON_DEVICE, waited(), true)
+                !gr.isNullOrEmpty() -> Outcome(gr, Source.GOOGLE, waited(), offline != null)
+                else -> Outcome(emptyList(), Source.NONE, waited(), offline != null)
             }
-            else -> {
-                offline?.cancel()
-                Outcome(emptyList(), Source.NONE, waited(), offline != null)
-            }
+        } finally {
+            online?.cancel()
+            offline?.cancel() // Best effort; a native compute already running ignores cancellation.
         }
+    }
+
+    private suspend fun awaitProvider(provider: Deferred<List<Route>>): List<Route> = try {
+        provider.await()
+    } catch (e: CancellationException) {
+        // A lost provider is an empty result. A canceled Directions request must still stop.
+        currentCoroutineContext().ensureActive()
+        emptyList()
+    } catch (_: Exception) {
+        emptyList()
     }
 }

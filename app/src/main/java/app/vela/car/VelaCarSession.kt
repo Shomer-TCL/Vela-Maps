@@ -22,7 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -46,7 +46,7 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
     }
 
     override fun onCreate(owner: LifecycleOwner) {
-        CarBridge.live = true
+        CarBridge.attach(deps.sessionOwner)
         ManeuverMapper.bannedNote = runCatching { carContext.getString(app.vela.R.string.nav_turn_may_be_banned_short) }.getOrDefault("")
         // Feed live GPS into NavSession while the car session is alive. Mirrors the phone's fix gate:
         // GPS fixes with accuracy ≤ 50 m drive guidance; coarser fixes are ignored for nav.
@@ -56,32 +56,37 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         // nothing of them, and the toast is the template's one transient surface.
         scope.launch {
             CarBridge.toasts.collect { msg ->
-                runCatching { CarToast.makeText(carContext, msg, CarToast.LENGTH_LONG).show() }
+                if (CarBridge.owns(deps.sessionOwner)) runCatching { CarToast.makeText(carContext, msg, CarToast.LENGTH_LONG).show() }
             }
         }
         // A drive started anywhere, on this screen or on the phone, opens the drive screen. This
         // is the only place that pushes it.
         scope.launch {
             deps.navSession.state.map { it.navigating && !it.arrived }.distinctUntilChanged().collect { on ->
-                if (on) showDriveScreen()
+                if (on && CarBridge.owns(deps.sessionOwner)) showDriveScreen()
             }
         }
         // A map surface left stuck by a dead Vela process: a moment off the map gets a new one.
         val renderer = deps.mapRenderer(carContext)
         renderer.onSurfaceStuck = {
-            carContext.getCarService(ScreenManager::class.java).push(MapReloadCarScreen(carContext, renderer))
+            if (CarBridge.owns(deps.sessionOwner)) {
+                carContext.getCarService(ScreenManager::class.java).push(MapReloadCarScreen(carContext, renderer))
+            }
         }
         CarLocationAccess.check(carContext)
         feedJob = scope.launch {
             // Wait for the permission: the landing screen asks for it when the car connected
             // before Vela was set up on the phone.
-            CarLocationAccess.granted.first { it }
-            deps.locationProvider.updates().collect { loc ->
-                // The simulated position counts as a fix. A demo drive's fixes do not: the phone
-                // feeds those to the session itself.
-                val gps = loc.provider == android.location.LocationManager.GPS_PROVIDER ||
-                    loc.provider == app.vela.core.location.SIM_PROVIDER
-                if (gps && (!loc.hasAccuracy() || loc.accuracy <= 50f)) carFix(loc)
+            CarLocationAccess.granted.collectLatest { granted ->
+                if (!granted) return@collectLatest
+                deps.locationProvider.updates().collect { loc ->
+                    // The simulated position counts as a fix. A demo drive's fixes do not: the phone
+                    // feeds those to the session itself.
+                    val gps = loc.provider == android.location.LocationManager.GPS_PROVIDER ||
+                        loc.provider == app.vela.core.location.SIM_PROVIDER
+                    if (CarBridge.owns(deps.sessionOwner) && gps && (!loc.hasAccuracy() || loc.accuracy <= 50f) &&
+                        CarLocationAccess.check(carContext)) carFix(loc)
+                }
             }
         }
     }
@@ -122,10 +127,14 @@ class VelaCarSession(private val deps: CarDeps) : Session(), DefaultLifecycleObs
         )
     }
 
+    override fun onStart(owner: LifecycleOwner) {
+        // A host or system permission panel may have changed the grant while this session was covered.
+        CarLocationAccess.check(carContext)
+    }
+
     override fun onDestroy(owner: LifecycleOwner) {
         // The car's screen going away with the car stopped after a drive: the driver is leaving it.
-        app.vela.ui.AutoParking.leave("car screen disconnected")
-        CarBridge.live = false
+        if (CarBridge.detach(deps.sessionOwner)) app.vela.ui.AutoParking.leave("car screen disconnected")
         feedJob?.cancel()
         scope.cancel()
         deps.stopMapRenderer() // the shared map renderer lives for the session; stop its collector here

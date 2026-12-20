@@ -2,7 +2,9 @@ package app.vela.ui.map
 
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,6 +49,27 @@ class SearchGatesTest {
     @Test fun `picking on the map keeps the crosshair even under a panel`() {
         val g = SearchGates.of(MapUiState(directionsOpen = true, pickOnMap = MapPick.DEST), false, false)
         assertFalse(g.mapTargetHidden)
+    }
+
+    @Test fun `whole search cover hides the map key target only while mounted`() {
+        val previous = MapCover.mapBounds
+        val search = Any()
+        val panel = Any()
+        try {
+            MapCover.setMapBounds(floatArrayOf(0f, 0f, 100f, 200f))
+            MapCover.set(panel, floatArrayOf(0f, 160f, 100f, 200f))
+            assertEquals(50f to 80f, MapCover.center())
+            MapCover.set(search, MapCover.WHOLE)
+            assertNull(MapCover.center())
+            MapCover.set(search, null)
+            assertEquals(50f to 80f, MapCover.center())
+            MapCover.setMapBounds(null)
+            assertNull(MapCover.center())
+        } finally {
+            MapCover.set(search, null)
+            MapCover.set(panel, null)
+            MapCover.setMapBounds(previous)
+        }
     }
 
     @Test fun `bare map and fab chrome`() {

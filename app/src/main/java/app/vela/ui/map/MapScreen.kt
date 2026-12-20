@@ -2362,7 +2362,7 @@ fun MapScreen(
                 ListsSheet(
                     lists = state.lists,
                     onOpenList = { listsSheetOpen = false; vm.openList(it) },
-                    onCreateList = { name -> vm.createList(name) },
+                    onCreateList = { name, icon, color, alert, onMap -> vm.createList(name, icon, color, alert, onMap) },
                     onUpdateList = vm::updateList,
                     onDeleteList = vm::deleteList,
                     onMoveList = vm::moveList,
@@ -2821,7 +2821,7 @@ private fun SearchResults(
     var openOnly by remember { mutableStateOf(false) }
     // The places picked in an open list (long press a card, or the header's select button); null
     // while not selecting. Forgotten when another list or a search takes the sheet.
-    var picked by remember(listName, bulk != null) { mutableStateOf<Set<String>?>(null) }
+    var picked by remember(bulk?.sourceKey, bulk != null) { mutableStateOf<Set<String>?>(null) }
     // 0 = off; else the max price level to show (1=$ … 4=$$$$). Tapping the chip cycles.
     var priceMax by remember { mutableStateOf(0) }
     val screenH = LocalConfiguration.current.screenHeightDp
@@ -2972,6 +2972,10 @@ private fun SearchResults(
                 else -> list
             }
         }
+    val selectable = if (bulk == null) emptySet() else shown.mapNotNull { place ->
+        val id = place.id
+        id.takeIf { !it.startsWith(MapViewModel.ROUTE_ROW_ID) && bulk.selectableIds?.contains(it) != false }
+    }.toSet()
     // Tell the map which pins survived (sort doesn't change membership, so it isn't a key).
     LaunchedEffect(openOnly, minRating, priceMax, accessibleOnly, results) {
         onShownChange(
@@ -3043,7 +3047,7 @@ private fun SearchResults(
                 val pickedNow = picked
                 if (bulk != null && pickedNow != null) BulkBar(
                     selection = pickedNow,
-                    all = shown.map { it.id }.toSet(),
+                    all = selectable,
                     bulk = bulk,
                     ink = SheetPalette.ink(dark),
                     onChange = { picked = it },
@@ -3081,7 +3085,7 @@ private fun SearchResults(
                     // STAYS: it's the discoverable expand affordance AND the D-pad path (the
                     // handle's tap detector isn't focusable) — removing it would orphan keypad
                     // users (user 2026-07-11).
-                    if (bulk != null && shown.isNotEmpty()) {
+                    if (selectable.isNotEmpty()) {
                         // The key path to selecting (a long press on a card is the touch one).
                         app.vela.ui.place.HeaderCircleButton(
                             SymOutlined.CheckCircle,
@@ -3259,16 +3263,22 @@ private fun SearchResults(
                 state = listState,
             ) {
                 items(shown) { place ->
+                    val canSelect = place.id in selectable
                     if (place === shown.firstOrNull()) Spacer(Modifier.fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFE8EAED)))
                     ResultPlaceCard(
                         place = place,
                         dark = dark,
                         showAddress = place.rating == null || place.name.trim().lowercase() in repeatedNames,
-                        selected = picked?.contains(place.id),
-                        onLongPress = if (bulk == null) null else { { picked = (picked ?: emptySet()) + place.id } },
+                        selected = if (canSelect) picked?.contains(place.id) else null,
+                        onLongPress = if (!canSelect) null else { { picked = (picked ?: emptySet()) + place.id } },
                         onPick = {
                             val now = picked
-                            if (now == null) onPick(place) else picked = if (place.id in now) now - place.id else now + place.id
+                            if (now == null || !canSelect) {
+                                picked = null
+                                onPick(place)
+                            } else {
+                                picked = if (place.id in now) now - place.id else now + place.id
+                            }
                         },
                         onActionDirections = { onActionDirections(place) },
                         onActionCall = { onActionCall(place) },
@@ -4364,11 +4374,15 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
             vm.pickLocalSuggestion(it)
         },
         querySuggestions = state.querySuggestions,
-        onPickQuery = {
-            focusManager.clearFocus()
-            vm.searchRecent(it)
+        onPickQuery = { q ->
+            if (q in vm.state.value.querySuggestions) {
+                focusManager.clearFocus()
+                vm.searchRecent(q)
+            }
         },
         onFillQuery = vm::fillQuery,
+        onFillSuggestedQuery = { q -> if (q in vm.state.value.querySuggestions) vm.fillQuery(q) },
+        onFillSuggestedPlace = { p -> if (p in vm.state.value.suggestions) vm.fillQuery(p.name) },
         onRemoveLocal = vm::removeLocalSuggestion,
         lists = state.lists,
         onAddToList = { place, listId -> vm.addPlaceToList(listId, place) },
@@ -4393,9 +4407,11 @@ private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: a
             else if (state.pickingDest) vm.chooseDestOnMap()
             else vm.chooseStopOnMap()
         },
-        onPickSuggestion = {
-            focusManager.clearFocus()
-            vm.selectPlace(it)
+        onPickSuggestion = { p ->
+            if (p in vm.state.value.suggestions) {
+                focusManager.clearFocus()
+                vm.selectPlace(p)
+            }
         },
         onPickSaved = {
             focusManager.clearFocus()
@@ -4604,6 +4620,8 @@ private fun SearchEntryContent(
     querySuggestions: List<String> = emptyList(),
     onPickQuery: (String) -> Unit = {},
     onFillQuery: (String) -> Unit = {},
+    onFillSuggestedQuery: (String) -> Unit,
+    onFillSuggestedPlace: (Place) -> Unit,
     onRemoveLocal: (app.vela.ui.map.LocalSuggestion) -> Unit,
     lists: List<app.vela.core.model.PlaceList> = emptyList(),
     onAddToList: (Place, String) -> Unit = { _, _ -> },
@@ -4702,7 +4720,7 @@ private fun SearchEntryContent(
                     // The primary line only (the name, or the street line of an address): the
                     // arrow is for refining, and a whole "name, city, state" left nothing to
                     // refine (user 2026-09-22). Google fills the full line; we do not.
-                    onFill = { onFillQuery(p.name) },
+                    onFill = { onFillSuggestedPlace(p) },
                     onLongClick = { menuOpen = true },
                     trailing = {
                         SuggestionOverflow(
@@ -4728,7 +4746,7 @@ private fun SearchEntryContent(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     label = q,
                     onClick = { onPickQuery(q) },
-                    onFill = { onFillQuery(q) },
+                    onFill = { onFillSuggestedQuery(q) },
                 )
                 Divider()
             }
@@ -5729,8 +5747,8 @@ private fun FasterRouteCard(
 private fun ListsSheet(
     lists: List<app.vela.core.model.PlaceList>,
     onOpenList: (String) -> Unit,
-    onCreateList: (String) -> String,
-    onUpdateList: (app.vela.core.model.PlaceList) -> Unit,
+    onCreateList: (String, String, Long, String?, Boolean) -> Unit,
+    onUpdateList: (app.vela.core.model.PlaceList, app.vela.core.model.PlaceList) -> Unit,
     onDeleteList: (String) -> Unit,
     onMoveList: (String, Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
@@ -5890,10 +5908,11 @@ private fun ListsSheet(
                                 all = st.saved.map { it.id }.toSet(),
                                 bulk = remember(lists) {
                                     ListBulk(
+                                        sourceKey = "saved-places",
                                         targets = lists.map { it.id to it.name },
                                         onRemove = { ids -> vm.removeSavedPlaces(ids) },
                                         onMove = { ids, to -> vm.moveSavedPlacesToList(ids, to) },
-                                        onCreateList = { name -> onCreateList(name) },
+                                        onCreateList = { name -> vm.createList(name) },
                                     )
                                 },
                                 ink = MaterialTheme.colorScheme.onSurface,
@@ -5946,8 +5965,7 @@ private fun ListsSheet(
             // The new list takes the icon, the color and the sound picked here: it used to be made
             // with the defaults whatever was chosen.
             onSave = { name, icon, color, alert, onMap ->
-                val id = onCreateList(name)
-                onUpdateList(app.vela.core.model.PlaceList(id, name.trim(), icon, color, alert = alert, onMap = onMap))
+                onCreateList(name, icon, color, alert, onMap)
                 creating = false
             },
             onDelete = null,
@@ -5958,7 +5976,10 @@ private fun ListsSheet(
     editing?.let { list ->
         ListEditorDialog(
             initial = list,
-            onSave = { name, icon, color, alert, onMap -> onUpdateList(list.copy(name = name, icon = icon, color = color, alert = alert, onMap = onMap)); editing = null },
+            onSave = { name, icon, color, alert, onMap ->
+                onUpdateList(list, list.copy(name = name, icon = icon, color = color, alert = alert, onMap = onMap))
+                editing = null
+            },
             onDelete = { onDeleteList(list.id); editing = null },
             onDismiss = { editing = null },
             onPreviewSound = { sound, n -> vm?.playListSound(sound, n) },
@@ -7033,6 +7054,8 @@ private fun listBulkOf(state: MapUiState, vm: MapViewModel): ListBulk? {
     return remember(listId, state.lists) {
         val list = state.lists.firstOrNull { it.id == listId }
         ListBulk(
+            sourceKey = "list:$listId",
+            selectableIds = list?.places?.map { it.id }?.toSet().orEmpty(),
             targets = state.lists.filter { it.id != listId }.map { it.id to it.name },
             onRemove = { ids -> vm.removePlacesFromList(listId, ids) },
             onMove = { ids, to -> vm.movePlacesToList(listId, ids, to) },

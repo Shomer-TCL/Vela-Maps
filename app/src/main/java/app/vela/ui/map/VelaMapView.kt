@@ -303,7 +303,6 @@ private fun basemapSrc(style: StyleLayers): String? = when {
 }
 private fun basemapSrc(style: Style): String? = basemapSrc(StyleHost(style))
 
-private val localBasemapLayerIds = HashSet<String>() // the JSON layers re-pointed at it, re-attached after load
 private const val AMBIENT_LAYER = "vela-ambient"
 private const val AMBIENT_DOT_LAYER = "vela-ambient-dots"
 // Fraction of viewport grid-sample points that must sit on an OSM building for the (redundant) MS
@@ -1192,6 +1191,7 @@ fun VelaMapView(
     val lastBrowse = remember { doubleArrayOf(Double.NaN, Double.NaN, Double.NaN) } // last applied [lat,lng,bearing] (skip no-op frames)
     val viewport = rememberUpdatedState(onViewport)
     val dpadHolder = rememberUpdatedState(dpadController)
+    val boundDpad = remember { arrayOfNulls<MapDpadController>(1) }
     val gestureMove = remember { booleanArrayOf(false) }
     // A key-driven move (MapKeys, the zoom buttons): its scrollBy or setZoom starts as an API move,
     // and the move-start listener's REASON_API_GESTURE test turned gestureMove back off before the
@@ -1448,6 +1448,8 @@ fun VelaMapView(
         }
     }
     var appliedStyleKey by remember { mutableStateOf<String?>(null) }
+    val styleRequest = remember { longArrayOf(0L) }
+    val mapDisposed = remember { booleanArrayOf(false) }
     // A map created on its start view (openZoom) is already framed where it should be. Three
     // things otherwise move the camera in the first second of every launch, each to the fix or
     // to the default zoom: the camera pass's first run of the recenter branch and of the target
@@ -4220,33 +4222,56 @@ fun VelaMapView(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        mapView.onStart()
-        mapView.onResume()
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                else -> {}
-            }
+    // The observer is owned by the current LifecycleOwner; the native view is owned by the
+    // composition. Rebinding the observer must not destroy a still-mounted, remembered view.
+    val nativeLifecycle = remember(mapView) { booleanArrayOf(false, false) } // started, resumed
+    fun setNativeLifecycle(started: Boolean, resumed: Boolean) {
+        if (nativeLifecycle[1] && !resumed) {
+            nativeLifecycle[1] = false
+            mapView.onPause()
         }
+        if (nativeLifecycle[0] && !started) {
+            nativeLifecycle[0] = false
+            mapView.onStop()
+        }
+        if (started && !nativeLifecycle[0]) {
+            nativeLifecycle[0] = true
+            mapView.onStart()
+        }
+        if (resumed && !nativeLifecycle[1]) {
+            nativeLifecycle[1] = true
+            mapView.onResume()
+        }
+    }
+
+    DisposableEffect(mapView, lifecycleOwner) {
+        fun syncOwner() {
+            if (mapDisposed[0]) return
+            val state = lifecycleOwner.lifecycle.currentState
+            setNativeLifecycle(state.isAtLeast(Lifecycle.State.STARTED), state.isAtLeast(Lifecycle.State.RESUMED))
+        }
+        val observer = LifecycleEventObserver { _, _ -> syncOwner() }
         lifecycleOwner.lifecycle.addObserver(observer)
-        // MapLibre keeps its tile, glyph and sprite caches in NATIVE memory, and the only way to ask
-        // it to shrink them is onLowMemory(). Nothing called it before (ported from vela-dpad,
-        // 2026-07-23), so the map held its full cache through every trim the OS sent. Registered in
-        // the map's own DisposableEffect so the listener can never outlive the MapView it points at.
+        syncOwner()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (!mapDisposed[0]) setNativeLifecycle(started = false, resumed = false)
+        }
+    }
+
+    DisposableEffect(mapView) {
+        // MapLibre keeps its tile, glyph and sprite caches in native memory.
         val trim = app.vela.ui.MemoryPressure.register { level ->
-            if (app.vela.ui.MemoryPressure.isSevere(level)) {
+            if (!mapDisposed[0] && app.vela.ui.MemoryPressure.isSevere(level)) {
                 runCatching { mapView.onLowMemory() }
             }
         }
         onDispose {
+            mapDisposed[0] = true
+            boundDpad[0]?.detach(mapView)
+            boundDpad[0] = null
             trim.close()
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onPause()
-            mapView.onStop()
+            setNativeLifecycle(started = false, resumed = false)
             mapView.onDestroy()
         }
     }
@@ -4262,7 +4287,8 @@ fun VelaMapView(
         }
         if (!mapInitRequested && mapRef == null) {
             mapInitRequested = true
-            mv.getMapAsync { map ->
+            mv.getMapAsync mapReady@{ map ->
+                if (mapDisposed[0]) return@mapReady
                 map.uiSettings.isLogoEnabled = false
                 // Hide the bottom-left attribution "ⓘ" — open-tile attribution lives
                 // in Settings → About instead, so the map stays clean (Google-style).
@@ -5168,6 +5194,7 @@ fun VelaMapView(
                 // SAME tap resolution, long-press, gesture-flag and nav-zoom-override paths
                 // the touch listeners use, so behavior is identical either way in.
                 dpadHolder.value?.let { c ->
+                    boundDpad[0] = c
                     c.mapView = mv
                     c.map = map
                     app.vela.ui.MapKeys.controller = c // the map keys (issue #694)
@@ -5566,14 +5593,15 @@ fun VelaMapView(
             // The Liberty-only passes follow the style that loads, not the look alone: offline,
             // the Liberty asset stands in for a look with no cache and is painted as the Vela look.
             val painted = offline?.painted ?: look.painted
+            val localBasemapLayerIds = HashSet<String>()
             val builder = if (offline != null) {
-                Style.Builder().fromJson(withLocalBasemap(context, offline.json, basemapArchive))
+                Style.Builder().fromJson(withLocalBasemap(context, offline.json, basemapArchive, localBasemapLayerIds))
             } else if (styleUri.startsWith("asset://")) {
                 // Bundled style JSON (Liberty re-pointed at Roboto glyphs). Its
                 // tile/sprite/glyph URLs are absolute, so it still loads keyless.
                 val json = context.assets.open(styleUri.removePrefix("asset://"))
                     .bufferedReader().use { it.readText() }
-                Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive))
+                Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive, localBasemapLayerIds))
             } else if (styleUri.startsWith("file://")) {
                 // MapFonts' patched Liberty (live style re-pointed at the Roboto
                 // glyph host). Read + fromJson rather than trusting native file://
@@ -5581,7 +5609,7 @@ fun VelaMapView(
                 val f = java.io.File(styleUri.removePrefix("file://"))
                 val json = runCatching { f.readText() }.getOrNull()
                 if (json.isNullOrBlank()) Style.Builder().fromUri(look.uri)
-                else Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive))
+                else Style.Builder().fromJson(withLocalBasemap(context, json, basemapArchive, localBasemapLayerIds))
             } else {
                 Style.Builder().fromUri(styleUri)
             }
@@ -5591,7 +5619,10 @@ fun VelaMapView(
             // too, so they re-ran in the load window against the stale reference. Null the ref
             // FIRST so every effect bails until the new style lands in the callback.
             styleRef = null
-            map.setStyle(builder) { style ->
+            val request = styleRequest[0] + 1L
+            styleRequest[0] = request
+            map.setStyle(builder) styleLoaded@{ style ->
+                if (mapDisposed[0] || mapRef !== map || styleRequest[0] != request) return@styleLoaded
                 styleRef = style
                 if (basemapArchive != null) {
                     // The local source goes in AFTER the style has loaded and the layers using it
@@ -9006,7 +9037,12 @@ private fun namesAgree(a: String, b: String): Boolean = app.vela.core.util.Place
 /** The style JSON with its `openmaptiles` vector source pointed at [archive] (a `pmtiles://file://`
  *  URI of a planetiler bake in the same OpenMapTiles schema OpenFreeMap serves), so an installed
  *  region draws from disk. Same layers, same look; only the source changes. Null = unchanged. */
-private fun withLocalBasemap(context: android.content.Context, json: String, archive: String?): String {
+private fun withLocalBasemap(
+    context: android.content.Context,
+    json: String,
+    archive: String?,
+    localBasemapLayerIds: MutableSet<String>,
+): String {
     if (archive == null) return json
     return runCatching {
         val root = org.json.JSONObject(json)
@@ -9017,7 +9053,6 @@ private fun withLocalBasemap(context: android.content.Context, json: String, arc
         root.getJSONObject("sources").remove("openmaptiles")
         val layers = root.getJSONArray("layers")
         var moved = 0
-        localBasemapLayerIds.clear()
         for (i in 0 until layers.length()) {
             val l = layers.getJSONObject(i)
             if (l.optString("source") == "openmaptiles") { l.put("source", LOCAL_BASEMAP_SRC); localBasemapLayerIds += l.getString("id"); moved++ }

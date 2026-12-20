@@ -51,10 +51,10 @@ requests are in [PRIVACY.md](../PRIVACY.md).
 ## Can I use Vela without Google at all?
 
 Yes. The first run asks, and **Settings > Privacy > "Use Vela without Google"** is the same
-switch afterward. It turns off every request to a Google host: places on the map come from Vela's own data, search uses OpenStreetMap and the regions
-you have downloaded, routes come from the open routers, and nothing else asks Google (no
-Street View, no traffic overlay, no satellite close-ups, no reviews or photos). Download the region you live in under Settings > Offline
-maps and the map, search, addresses, routing and navigation all work with no signal too.
+switch afterward. It turns off Google-powered places, search, routing, Street View, traffic,
+satellite close-ups, reviews and photos. While online, the map, search and directions can
+still use open-data services. Using no Google services on the device does not turn this
+setting on.
 
 What you keep: the map, search by name and address, turn-by-turn navigation with voice, speed
 limits, cameras, stop signs and lights, transit departure boards wherever Transitous covers the
@@ -73,6 +73,26 @@ satellite close-ups, and the businesses only Google knows about.
 The individual switches (Place icons on the map, Look up tapped places, Live traffic
 re-checks, the traffic overlay) still exist. This switch sits above them and does not change
 them.
+
+## How do I prepare for a trip with no signal?
+
+1. While online, open **Settings → Offline maps**. Download the region or available map and
+   routing/search data that cover your trip. Saving just the framed map area is not the same as
+   installing its routing or address data. Check the estimated size and wait for the download
+   to finish before heading out.
+2. Before leaving, turn off the network and try a search and a route through the area. Maps
+   and coverage depend on the files you actually installed; live traffic, new transit routes,
+   and Street View are not available offline. GPS location can still work with a clear view
+   of the sky.
+3. Under **Settings → Offline maps → Storage**, store downloaded regions internally or on a mounted removable SD
+   card. The app’s SD folder does not need a storage permission. Map and routing data on the card
+   are unavailable while it is out; new downloads use internal storage until it returns.
+   Voices and speech models stay internal. Keep room for the replacement routing file while
+   updating a region.
+
+If a routing download is interrupted, reconnect and retry the region. If storage cannot
+save the file, free some space or check the SD card. If you see **No offline route found**,
+check that you installed routing data, not just map tiles, for the trip’s start and destination.
 
 ## Why is a shop missing, or in the wrong place?
 

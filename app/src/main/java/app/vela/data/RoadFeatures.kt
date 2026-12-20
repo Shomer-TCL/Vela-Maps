@@ -59,6 +59,11 @@ object RoadFeatures {
     }
 
     private val mutex = Mutex()
+    private val writingOfflineRegion = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    // The existing mutex admits only one missing/stale region download at a time.
+    internal fun hasActiveOfflineWrite(): Boolean = writingOfflineRegion.get()
+
     @Volatile private var manifest: List<Region> = emptyList()
     @Volatile private var manifestAt = 0L
     @Volatile private var manifestFailedAt = 0L
@@ -113,19 +118,24 @@ object RoadFeatures {
         }
         if (!f.exists() || stale) {
             android.util.Log.i("VelaControls", "road-features ${region.id}: ${if (stale) "stale (stamp != ${region.updatedAt})" else "missing"}, downloading")
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val tmp = File(dir(context), "${region.id}.bin.tmp")
-                    http.newCall(Request.Builder().url(region.url).build()).execute().use { resp ->
-                        if (!resp.isSuccessful) return@runCatching false
-                        val bytes = resp.body?.bytes() ?: return@runCatching false
-                        if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return@runCatching false
-                        tmp.writeBytes(bytes)
-                    }
-                    if (!tmp.renameTo(f)) { tmp.copyTo(f, overwrite = true); tmp.delete() }
-                    stampOf(context, region.id).writeText(region.updatedAt)
-                    true
-                }.getOrDefault(false)
+            writingOfflineRegion.set(true)
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val tmp = File(dir(context), "${region.id}.bin.tmp")
+                        http.newCall(Request.Builder().url(region.url).build()).execute().use { resp ->
+                            if (!resp.isSuccessful) return@runCatching false
+                            val bytes = resp.body?.bytes() ?: return@runCatching false
+                            if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return@runCatching false
+                            tmp.writeBytes(bytes)
+                        }
+                        if (!tmp.renameTo(f)) { tmp.copyTo(f, overwrite = true); tmp.delete() }
+                        stampOf(context, region.id).writeText(region.updatedAt)
+                        true
+                    }.getOrDefault(false)
+                }
+            } finally {
+                writingOfflineRegion.set(false)
             }
             if (!ok && !f.exists()) return@withLock false
         }
