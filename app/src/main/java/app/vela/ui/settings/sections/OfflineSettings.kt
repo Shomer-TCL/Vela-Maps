@@ -450,7 +450,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                 }
                 out
             }
-            val catalogHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 160).coerceAtLeast(320).dp
+            val catalogHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 160).coerceAtLeast(200).dp
             SettingsGroup {
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(catalogHeight)) {
                     itemsIndexed(rows, key = { _, r -> r.key }) { ri, row ->

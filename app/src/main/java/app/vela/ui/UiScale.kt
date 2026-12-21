@@ -14,8 +14,11 @@ object UiScale {
 
     fun init(context: Context) {
         factor.value = context.getSharedPreferences("vela_settings", Context.MODE_PRIVATE)
-            .getFloat("ui_scale", 1f)
+            .getFloat("ui_scale", defaultFor(context))
     }
+
+    /** Keypad-first phones have tiny screens (240x320): start at the smallest offered size, 90%. */
+    private fun defaultFor(context: Context): Float = if (isDpadFirstDevice(context)) 0.9f else 1f
 
     fun set(context: Context, f: Float) {
         factor.value = f

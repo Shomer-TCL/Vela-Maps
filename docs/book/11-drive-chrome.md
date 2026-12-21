@@ -407,7 +407,9 @@ the same gate.
 
 ### Picture-in-picture
 
-Leaving the app during a drive shrinks it to a 3:4 mini map. All chrome is behind one `!pipUi`
+Leaving the app during a drive shrinks it to a 3:4 mini map. A keypad-first device
+(`isDpadFirstDevice`) never enters it, because a PiP window can't be focused, moved or closed
+with keys; the notification carries the drive there. All chrome is behind one `!pipUi`
 gate. "Turn card in the mini map" (on by default) shows the turn card across the top and the time
 left along the bottom. Off, one bar along the bottom carries the road, the distance to the turn
 and the arrival time. The compass and all gestures are off in the window, because the system's
