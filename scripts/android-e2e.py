@@ -66,6 +66,13 @@ def tap(label, scrolls=0):
             adb("shell", "input", "swipe", "540", "1460", "540", "650", "425")
             time.sleep(0.65)
             box = find(label, nodes())
+            if not box:
+                # The settings list did not move for a touch swipe on CI; step down it with the D-pad.
+                for _ in range(3):
+                    adb("shell", "input", "keyevent", "KEYCODE_DPAD_DOWN")
+                    time.sleep(0.2)
+                time.sleep(0.5)
+                box = find(label, nodes())
         if box:
             left, top, right, bottom = box
             adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
