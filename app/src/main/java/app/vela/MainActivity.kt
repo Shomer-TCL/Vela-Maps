@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 vm.state.collect { s ->
                     if (s.navigating != last) {
                         last = s.navigating
-                        runCatching { setPictureInPictureParams(pipParams(s.navigating)) }
+                        runCatching { setPictureInPictureParams(pipParams(s.navigating && !app.vela.ui.isDpadFirstDevice(this@MainActivity))) }
                             .onFailure { android.util.Log.w("VelaPip", "setPictureInPictureParams failed", it) }
                     }
                 }
@@ -186,8 +186,10 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         super.onUserLeaveHint()
         // Pre-Android-12 manual PiP entry (12+ auto-enters via the params above).
+        // No PiP on a keypad-first phone: with no touch screen a PiP window can't be focused,
+        // moved or closed with keys. The notification-only background nav covers it.
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S &&
-            vm.state.value.navigating
+            vm.state.value.navigating && !app.vela.ui.isDpadFirstDevice(this)
         ) {
             runCatching { enterPictureInPictureMode(pipParams(true)) }
                 .onFailure { android.util.Log.w("VelaPip", "enterPictureInPictureMode failed", it) }
