@@ -106,6 +106,12 @@ object MapKeys {
 
     fun init(context: Context) {
         val p = prefs(context)
+        // Nothing ever saved on a keypad-first phone: start with the keypad layout, so 1-9 work
+        // on the map without a trip to Settings. Saved as usual, so a user's later change is kept.
+        if (Action.entries.none { p.contains(it.pref) } && isDpadFirstDevice(context)) {
+            for ((a, s) in codes) s.intValue = KEYPAD[a] ?: 0
+            save(context)
+        }
         val used = mutableSetOf<Int>()
         for (a in Action.entries) {
             val code = try { p.getInt(a.pref, 0) } catch (_: ClassCastException) { 0 }
