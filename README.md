@@ -188,6 +188,38 @@ for voice input, and contacts only if you enable contact integration. Offline ro
 maps require previously downloaded region data. Android Auto additionally needs a
 compatible projection host; see [Android Auto notes](docs/ANDROID-AUTO.md).
 
+What the Flip 2 ROM (Android 11, 32-bit ARMv7) should still provide:
+
+- **32-bit APK.** Install the `armv7` split APK (or the all-in-one); the arm64 one does not run there.
+  In a 32-bit process Vela switches itself to its low-memory mode (smaller image cache, no speech
+  warm-up), because the limit is the 32-bit address space whatever the RAM. The manifest asks for
+  `largeHeap`, so keep the device's `dalvik.vm.heapsize` at its normal value rather than lowering it.
+- **A system text-to-speech engine.** Vela's own neural voice runs only in a 64-bit process, so on
+  the Flip 2 spoken directions come from Android's TextToSpeech. Without an installed engine,
+  navigation shows "No voice installed for spoken directions" and the directions stay silent.
+  Ship a TTS engine in the image (for example eSpeak NG or RHVoice as a prebuilt
+  `android_app_import`) and make it the default, for example from an init `.rc` once the phone has booted:
+
+  ```
+  on property:sys.boot_completed=1
+      exec - system system -- /system/bin/settings put secure tts_default_synth <engine package>
+  ```
+
+  Vela also lists every installed engine in its voice settings, so the user can pick another one.
+- **A network location provider (optional).** Vela uses Android's own `LocationManager` (no Google
+  Play Services), asking the `gps` and `network` providers at once. An Android 11 image without a
+  network provider gives GPS only: the first fix is slow and indoors may never come. To add one,
+  install a network location provider app as a system app. With Android 11's default
+  (`config_enableNetworkLocationOverlay` = true) any system app that offers the network location
+  service is used. To pin one package, set this in a framework overlay:
+
+  ```xml
+  <bool name="config_enableNetworkLocationOverlay" translatable="false">false</bool>
+  <string name="config_networkLocationProviderPackageName" translatable="false"><provider package></string>
+  ```
+
+  Without one, Vela still works on GPS alone.
+
 Launch activity: `app.vela.MainActivity`. Keep package ID and signing identity compatible
 when updating an installed APK. A debug APK is for a separate test device or emulator,
 not an update for a production-signed install.
