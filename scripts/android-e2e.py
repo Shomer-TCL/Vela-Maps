@@ -71,6 +71,10 @@ def tap(label, scrolls=0):
             adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
             print(f"Tapped {label}", flush=True)
             return
+    shown = [(n.get("text") or n.get("content-desc") or "")[:50] for n in nodes()]
+    print("screen labels:", [t for t in shown if t], flush=True)
+    print("resumed:", [l.strip() for l in adb("shell", "dumpsys", "activity", "activities").splitlines()
+                       if "ResumedActivity" in l][:1], flush=True)
     raise RuntimeError(f"Expected selectable app UI label: {label}")
 
 
