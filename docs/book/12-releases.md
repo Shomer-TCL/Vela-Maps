@@ -268,7 +268,7 @@ every release: a page of 100 is 25 MB and takes 9 s, at the edge of GitHub's 10 
 
 ### Local builds
 
-Without the CI properties a build is versionName `0.3.0`, versionCode 1. Keep a hand-set code below
+Without the CI properties a build is versionName `0.1.0`, versionCode 1. Keep a hand-set code below
 1000, so that a phone that ran a local build is never ahead of the release line.
 
 To test the updater without touching the installed app, build a second package with a high code
