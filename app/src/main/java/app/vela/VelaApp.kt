@@ -68,6 +68,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // The TCL Flip 2 puts an empty soft-key strip over the bottom of every window.
+        TclMenuBar.install(this)
         // A build's own data links (a local test server, -PobfManifestUrl= and the like), before
         // anything fetches. Blank means the compiled default in VelaLinks.
         app.vela.core.config.VelaLinks.compiled = mapOf(

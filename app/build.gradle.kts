@@ -36,8 +36,8 @@ android {
         // Overridable from CI: -PappVersionCode / -PappVersionName (ci.yml derives them from the
         // run number: 0.5.<run> / (2000+run)*10 since 2026-09-23 (0.4.<run> until 2026-10-08), the last digit being the chip
         // type in a per-chip build, see `splits` below). Defaults are local/dev only.
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -310,7 +310,7 @@ androidComponents {
                 .firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
                 ?.identifier ?: return@forEach
             val digit = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").indexOf(abi) + 1
-            val base = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+            val base = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
             output.versionCode.set(base + digit)
         }
     }
