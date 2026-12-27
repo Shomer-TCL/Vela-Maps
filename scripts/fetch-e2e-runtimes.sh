@@ -11,6 +11,10 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 install -d core/libs app/libs
 while read -r tag path digest; do
+  if printf '%s  %s\n' "$digest" "$path" | sha256sum --check --status; then
+    echo "Verified cached $path"
+    continue
+  fi
   file="$scratch/$(basename "$path")"
   curl --fail --location --silent --show-error --retry 3 -o "$file" "$base/$tag/$(basename "$path")"
   printf '%s  %s\n' "$digest" "$file" | sha256sum --check --strict
