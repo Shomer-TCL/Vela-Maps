@@ -136,8 +136,11 @@ def keypad_trial():
     global VIEWPORT
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "settings", "put", "global", "vela_force_dpad", "1")
-    adb("shell", "wm", "size", "240x320")
+    # Density first: shrinking the 420 dpi display first yields an impossible ~91dp
+    # launcher window. Quickstep on the stock API 30 emulator crashed and covered
+    # the app with its system error dialog in run 52153175540.
     adb("shell", "wm", "density", "160")
+    adb("shell", "wm", "size", "240x320")
     VIEWPORT = (240, 320)
     launch()
     wait_for("default compact map controls", lambda: find("Map controls", nodes()))
@@ -181,6 +184,16 @@ def main():
     installed = adb("install", str(variants[0]))
     if "Success" not in installed:
         raise RuntimeError(f"APK install failed: {installed}")
+    # The stock launcher is not under test. On the verified disposable AVD only,
+    # disable it so its workspace resize crash cannot cover the app. All Vela
+    # launches below are explicit activity starts, and app crashes still fail.
+    if RELEASE_TRIAL:
+        if not any(adb("shell", "getprop", key).strip() == "1" for key in ("ro.kernel.qemu", "ro.boot.qemu")):
+            raise RuntimeError("Release layout test requires a disposable emulator")
+        result = adb("shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
+        if "disabled-user" not in result:
+            raise RuntimeError("Could not disable the stock emulator launcher: " + result)
+        print("Disabled stock emulator launcher; explicit app launches and crash checks remain active.", flush=True)
     adb("shell", "wm", "size", "1080x1920")
     adb("shell", "wm", "density", "420")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
