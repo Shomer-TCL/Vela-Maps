@@ -89,7 +89,7 @@ private fun BoxScope.StreetViewThumb(state: MapUiState, vm: MapViewModel, sheetT
                 .offset { IntOffset(0, sheetTop.value - 64.dp.roundToPx() - 12.dp.roundToPx()) }
             )
             .size(width = 96.dp, height = 64.dp)
-            .dpadHighlight(shape)
+            .dpadHighlight(shape, surfaceColor = Color(0xFF3C4043))
             .clickable(onClickLabel = label) { vm.openStreetView(place) },
     ) {
         Box(Modifier.clip(shape).background(Color(0xFF3C4043))) {

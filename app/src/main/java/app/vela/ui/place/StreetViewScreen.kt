@@ -304,7 +304,7 @@ fun StreetViewScreen(
                         Modifier
                             .offset { IntOffset((c.x - half).roundToInt(), (c.y - half).roundToInt()) }
                             .size(box)
-                            .dpadHighlight(CircleShape)
+                            .dpadHighlight(CircleShape, surfaceColor = Color.Black)
                             .clip(CircleShape)
                             .clickable(onClickLabel = null) { walk(link) }
                             .semantics { contentDescription = moveLabel },
@@ -389,7 +389,7 @@ fun StreetViewScreen(
                                             open = false; runCatching { rTime.requestFocus() }; true
                                         } else false
                                     }
-                                    .dpadHighlight(RoundedCornerShape(20.dp)),
+                                    .dpadHighlight(RoundedCornerShape(20.dp), surfaceColor = if (isShown) null else Color.Black),
                             ) {
                                 Text(
                                     monthYear(t.year, t.month) ?: "",
@@ -412,7 +412,7 @@ fun StreetViewScreen(
                                     focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up); true
                                 } else ringKey(ev, rFull, rPano)
                             }
-                            .dpadHighlight(RoundedCornerShape(20.dp)),
+                            .dpadHighlight(RoundedCornerShape(20.dp), surfaceColor = Color.Black),
                     ) {
                         Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                             Icon(
@@ -434,7 +434,7 @@ fun StreetViewScreen(
                 modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp)
                     .focusRequester(rClose)
                     .onKeyEvent { ringKey(it, if (hasTime) rTime else rFull, rFull) }
-                    .dpadHighlight(CircleShape).size(44.dp),
+                    .dpadHighlight(CircleShape, surfaceColor = Color.Black).size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Sym.Close, contentDescription = stringResource(R.string.steps_close_cd), tint = Color.White)
@@ -449,7 +449,7 @@ fun StreetViewScreen(
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
                     .focusRequester(rFull)
                     .onKeyEvent { ringKey(it, rClose, if (hasTime) rTime else rPano) }
-                    .dpadHighlight(CircleShape).size(44.dp),
+                    .dpadHighlight(CircleShape, surfaceColor = Color.Black).size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

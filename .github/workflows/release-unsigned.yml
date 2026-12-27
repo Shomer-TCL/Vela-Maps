@@ -64,6 +64,18 @@ jobs:
             app/libs/cronet-155.0.8059.16.aar
           key: ${{ steps.vela_runtime_inputs.outputs.cache-primary-key }}
 
+      - name: Run source regression suites
+        run: ./gradlew :app:testDebugUnitTest :core:testDebugUnitTest --no-daemon
+      - name: Preserve exact unit-test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vela-unit-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            core/build/test-results/testDebugUnitTest/
+          if-no-files-found: error
+          retention-days: 7
       - name: Build the release APKs, one per chip
         run: |
           ./gradlew :app:assembleRelease -PabiSplits --no-daemon

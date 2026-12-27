@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +26,8 @@ import app.vela.R
 import app.vela.ui.VelaSwitch
 import app.vela.ui.dpadClickable // D-pad-only operation (docs/dpad.md)
 import app.vela.ui.dpadHighlight
+import app.vela.ui.dpadFocusPalette
+import app.vela.ui.rememberDpadMode
 import androidx.compose.foundation.shape.RoundedCornerShape as DpadShape
 
 // The shared row/heading vocabulary for every Settings page (the hub and each sub-screen).
@@ -253,9 +257,16 @@ internal fun ToggleRow(
  * multi-line ones.
  */
 @Composable
-internal fun settingsFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-)
+internal fun settingsFieldColors(): androidx.compose.material3.TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    val dpad = rememberDpadMode()
+    // Preserve the existing no-outline touch appearance and dark style. A light-mode
+    // keypad field needs a visible focus outline instead of the identical unfocused fill.
+    val lightKeypad = dpad && scheme.background.luminance() >= 0.5f
+    return androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = if (lightKeypad) dpadFocusPalette(scheme.background).ring else Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        unfocusedContainerColor = scheme.surfaceContainerHigh,
+    )
+}

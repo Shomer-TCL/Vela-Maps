@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +26,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -347,10 +350,25 @@ fun Modifier.dpadFieldEscape(): Modifier = composed {
     }
 }
 
-/** The D-pad focus-ring color: the Shomer store's blue (modern-1), drawn 2 dp over a lighter
- * fill ([DpadFocusFill]) so a blue-filled control still shows focus. Overridable per call via ringColor. */
-private val DpadFocusRing = androidx.compose.ui.graphics.Color(0xFF3D8BFF)
-private val DpadFocusFill = androidx.compose.ui.graphics.Color(0xFF1E2A3C)
+/** Theme-aware focus colors. Choose from the actual Compose UI scheme, never the map
+ * tiles or platform theme: the app and the map can independently select light/dark.
+ * The old dark palette remains unchanged; light mode keeps its normal dark text. */
+internal data class DpadFocusPalette(val fill: Color, val ring: Color)
+
+private val DarkDpadFocus = DpadFocusPalette(Color(0xFF1E2A3C), Color(0xFF3D8BFF))
+private val LightDpadFocus = DpadFocusPalette(Color(0xFFE7F0FF), Color(0xFF174C9C))
+
+/** Some controls (e.g. Street View) have white content over an expressly dark surface
+ * even in the light app. Don't introduce a pale fill underneath their translucent dark
+ * backgrounds. Give those controls a lighter ring to contrast with their dark surface.
+ * Always retain the existing dark-mode palette. */
+internal fun dpadFocusPalette(background: Color, surfaceColor: Color? = null): DpadFocusPalette =
+    when {
+        background.luminance() < 0.5f -> DarkDpadFocus
+        surfaceColor != null && surfaceColor.luminance() < 0.35f ->
+            DarkDpadFocus.copy(ring = Color(0xFFB4D3FF))
+        else -> LightDpadFocus
+    }
 
 /**
  * A clearly visible focus ring for D-pad traversal, drawn only while the element (or a
@@ -360,9 +378,10 @@ private val DpadFocusFill = androidx.compose.ui.graphics.Color(0xFF1E2A3C)
  */
 fun Modifier.dpadHighlight(
     shape: Shape = RoundedCornerShape(14.dp),
-    // The ring is the fixed blue DpadFocusRing by default (0xFF3D8BFF); pass a contrasting color only when a control's own fill
-    // would swallow it (the reason this param exists - VelaDialog's filled confirm, 2026-07-15).
-    ringColor: androidx.compose.ui.graphics.Color? = null,
+    // Override the themed ring only if a particular control needs a contrasting color.
+    ringColor: Color? = null,
+    // For an explicitly dark painted control with white ink, independent of the UI theme.
+    surfaceColor: Color? = null,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val dpadFirst = rememberDpadFirstDevice()
@@ -370,14 +389,15 @@ fun Modifier.dpadHighlight(
     // On a D-pad-first device the input mode may still read Touch until the first key
     // event, so honor dpadFirst directly - rings must be visible from the very start.
     val show = focused && (dpadFirst || inputModeManager.inputMode == InputMode.Keyboard)
+    val palette = dpadFocusPalette(MaterialTheme.colorScheme.background, surfaceColor)
     this
         .onFocusEvent { focused = it.hasFocus }
         .then(
             if (show) {
                 // Shomer modern look: a lighter fill behind the element plus a 2 dp blue ring.
                 Modifier
-                    .background(DpadFocusFill, shape)
-                    .border(2.dp, ringColor ?: DpadFocusRing, shape)
+                    .background(palette.fill, shape)
+                    .border(2.dp, ringColor ?: palette.ring, shape)
             } else {
                 Modifier
             },
@@ -392,8 +412,10 @@ fun Modifier.dpadHighlight(
  * (user 2026-07-19), and disagreed with Settings, where the ring hugs the switch pill. Track the
  * row's focus with `onFocusEvent` and hand it to this on a box around the trailing control.
  */
-fun Modifier.dpadRingWhen(active: Boolean, shape: Shape): Modifier =
-    if (active) this.background(DpadFocusFill, shape).border(2.dp, DpadFocusRing, shape) else this
+fun Modifier.dpadRingWhen(active: Boolean, shape: Shape): Modifier = composed {
+    val palette = dpadFocusPalette(MaterialTheme.colorScheme.background)
+    if (active) this.background(palette.fill, shape).border(2.dp, palette.ring, shape) else this
+}
 
 /**
  * `clickable` that drops Material's FOCUS state layer while a key user is driving, keeping the
