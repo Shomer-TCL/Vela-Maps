@@ -2,6 +2,7 @@ package app.vela.core.search
 
 import app.vela.core.model.LatLng
 import app.vela.core.model.Place
+import app.vela.core.model.distanceTo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext

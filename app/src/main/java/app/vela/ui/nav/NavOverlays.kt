@@ -305,7 +305,7 @@ fun ManeuverBanner(
                 }
                 val press = MapKeyPress(n)
                 when (ev.type) {
-                    KeyEventType.KeyDown -> if (n.repeatCount == 0) previewPress[0] = press
+                    KeyEventType.KeyDown -> { if (n.repeatCount == 0) previewPress[0] = press; Unit }
                     KeyEventType.KeyUp -> {
                         val matches = previewPress[0] == press
                         previewPress[0] = null
