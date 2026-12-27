@@ -190,12 +190,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadLongClick
 import app.vela.ui.dpadFieldEscape
 import app.vela.ui.rememberDpadMode
-import app.vela.ui.theme.isAppInDarkTheme
 import app.vela.ui.theme.isAppInAmoled
 import app.vela.ui.rememberDpadFirstDevice
 import app.vela.ui.VelaMenu // D-pad-first menu (docs/dpad.md)
@@ -322,6 +322,7 @@ fun MapScreen(
     onOpenVoiceSettings: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val keypadLayout = app.vela.ui.KeypadLayout.active()
     val darkTheme = isAppInDarkTheme()
     val amoled = isAppInAmoled()
     val hasMapTiler = USE_MAPTILER && BuildConfig.MAPTILER_KEY.isNotBlank()
@@ -460,12 +461,17 @@ fun MapScreen(
     var searchFocused by remember { mutableStateOf(false) }
     // The ribbon button's own menu: Your lists live here now, not inside the search page.
     var listsSheetOpen by remember { mutableStateOf(false) }
+    var compactLayersTick by remember { mutableStateOf(0) }
 
     // --- D-pad-only operation (docs/dpad.md) -------------------------------------
     // dpadMode = user is driving with keys right now (always true with no touchscreen);
     // the map gets a focusable center target (arrows pan, OK selects, hold-OK = pin) and
     // on-screen zoom buttons. mapDpad is the key→camera seam into VelaMapView.
-    val dpadMode = rememberDpadMode()
+    val dpadMode = rememberDpadMode() || keypadLayout
+    var fullKeypadPlanner by remember(state.directionsOpen, state.selected?.id) { mutableStateOf(false) }
+    val keypadRouteAvailable = keypadLayout && state.travelMode != app.vela.core.model.TravelMode.TRANSIT &&
+        app.vela.ui.place.LinkTrip.view.value == null
+    val keypadRoutePreview = keypadRouteAvailable && !fullKeypadPlanner
     val dpadFirst = rememberDpadFirstDevice()
     // What the nav bar's right slot carries. The step-list button shows whenever it was asked for
     // (Prefer buttons, or a keypad-first phone). Pause takes the slot too when "Pause in the bar"
@@ -582,6 +588,7 @@ fun MapScreen(
     // Expanded detent of the results bottom sheet, hoisted here so the BACK gesture can step it
     // one detent (expanded -> peek) before collapsing to the minimized bar (user 2026-07-09).
     var resultsExpanded by remember { mutableStateOf(false) }
+    val keypadResultMemory = remember(state.query, state.openListId) { KeypadResultMemory() }
     LaunchedEffect(state.results) { if (state.results.isEmpty()) resultsExpanded = false }
     // The results sheet minimized to its short bottom bar — the chrome shows again then, but
     // lifted above the bar so the FAB / scale bar / Search this area never sit on top of it.
@@ -676,7 +683,7 @@ fun MapScreen(
     // search overlay is up over an engaged map. Order: cancel map-pick → disengage map →
     // close search → peel nav/route/place/results.
     BackHandler(
-        enabled = mapEngaged || searchOpen || state.showSteps || state.navigating || state.transitNav != null || state.areaPicking ||
+        enabled = state.searching || mapEngaged || searchOpen || state.showSteps || state.navigating || state.transitNav != null || state.areaPicking ||
             state.directionsOpen || state.activeRoute != null || state.routes.isNotEmpty() ||
             state.selected != null || state.drawing != null ||
             state.results.isNotEmpty(),
@@ -690,11 +697,12 @@ fun MapScreen(
             altsOpen && state.directionsOpen && !searchOpen && !state.navigating && !state.showSteps && !state.editingStops -> altsOpen = false
             // Disengage map control only when nothing more prominent is open (a sheet /
             // search / route sitting on top should peel first).
+            state.searching && !searchOpen -> { resultsExpanded = false; vm.cancelPendingSearch() }
             mapEngaged && !searchOpen && !state.showSteps && !state.navigating &&
                 !state.directionsOpen && state.activeRoute == null && state.routes.isEmpty() &&
                 state.selected == null &&
                 (state.results.isEmpty() || state.resultsCollapsed) -> mapEngaged = false
-            searchOpen -> { searchExpanded = false; focusManager.clearFocus(); vm.cancelPickOrigin(); vm.cancelPickDestination(); vm.cancelPickStop() }
+            searchOpen -> { searchExpanded = false; focusManager.clearFocus(); vm.cancelPendingSearch(); vm.cancelPickOrigin(); vm.cancelPickDestination(); vm.cancelPickStop() }
             state.editingStops -> vm.closeStopsEditor()
             // During nav the sheet animates back into the bar first (StepsSheet closeTick).
             state.showSteps -> if (state.navigating) stepsCloseTick++ else vm.closeSteps()
@@ -703,6 +711,7 @@ fun MapScreen(
             state.navigating && state.results.isNotEmpty() -> vm.clearSearch()
             state.navigating && navSearchOpen -> { navSearchOpen = false; focusManager.clearFocus() }
             state.navigating -> confirmEndNav = true
+            fullKeypadPlanner && keypadRouteAvailable && state.directionsOpen && !state.showSteps && !state.editingStops -> fullKeypadPlanner = false
             state.directionsOpen || state.activeRoute != null || state.routes.isNotEmpty() ||
                 state.transit.isNotEmpty() || state.transitLoading -> vm.clearRoute()
             state.selected != null -> vm.clearSelection()
@@ -1014,7 +1023,9 @@ fun MapScreen(
         }
     }
     val onStartNav: () -> Unit = {
-        if (!fineGranted() && !vm.demoDriveOn()) showPreciseNeeded = true else proceedStartNav()
+        if (!vm.state.value.routePlanning) {
+            if (!fineGranted() && !vm.demoDriveOn()) showPreciseNeeded = true else proceedStartNav()
+        }
     }
     // Name-this-drive prompt (opt-in, Settings > Diagnostics). Shown on the MAP right after a
     // recorded drive ends, because that is when you remember what the drive was; a name applied
@@ -1047,14 +1058,16 @@ fun MapScreen(
     // location and notification gates still get their say - a one-tap Start must not be a way to
     // skip the permission prompts that the picker's Start button honors. Consumed once, so a
     // later refetch (mode change, added stop) cannot silently launch a drive.
-    LaunchedEffect(state.activeRoute, state.navigating) {
+    LaunchedEffect(state.activeRoute, state.navigating, state.routePlanning) {
         // The route's follow-up work (road features along it, the camera count and detours) runs
         // on the CPU right after the route lands; starting the fly-in on top of it dropped the map
         // to 5-7 fps on a 4a. From the chooser it has long finished by the time Start is tapped.
         // The flag is taken after the wait: the wait can end this effect, because the work it
         // waits for changes the route (a saved route, a camera re-rank, the naming), and a start
         // taken before it was then lost.
-        if (state.activeRoute != null && !state.navigating && vm.autoStartPending()) { vm.awaitRouteWork(); if (vm.consumeAutoStart()) onStartNav() }
+        if (state.activeRoute != null && !state.navigating && !state.routePlanning && vm.autoStartPending()) {
+            vm.awaitRouteWork(); if (!vm.state.value.routePlanning && vm.consumeAutoStart()) onStartNav()
+        }
     }
     if (showPreciseNeeded) {
         app.vela.ui.VelaDialog(
@@ -1290,7 +1303,9 @@ fun MapScreen(
         NavigationChromeTransition(state) { state ->
         if (state.navigating) {
             NavTurnBanner(state, vm, landscapeChrome, sidePanelWidthDp) { navBannerBottomPx = it }
-        } else if (state.pickOnMap == null && state.transitNav == null && !state.areaPicking) {
+        } else if (state.pickOnMap == null && state.transitNav == null && !state.areaPicking &&
+            (!keypadLayout || (searchOpen && (!pickingResults || state.resultsCollapsed)) ||
+                (state.directionsOpen && !pickingResults) || (state.selected == null && (!resultsShown || state.pendingImport != null)))) {
             // (Hidden during transit step-by-step guidance too — its bottom pane owns the screen
             // with the map above it, and a floating search bar over the guided map read as
             // browse-mode clutter once the pane stopped being full-screen, issue #232.)
@@ -1320,7 +1335,7 @@ fun MapScreen(
                 Column(
                     Modifier.statusBarsPadding()
                         .then(if (searchOpen && landscapeChrome) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start)) else Modifier)
-                        .padding(12.dp),
+                        .padding(if (keypadLayout) 4.dp else 12.dp),
                 ) {
                     // Landscape bare-map chrome collapses to one line (bar | chips) below. NB the
                     // condition must NOT include !searchOpen: focusing the bar flips searchOpen,
@@ -1328,14 +1343,14 @@ fun MapScreen(
                     // the field, which flipped searchOpen right back - the search page could
                     // never open. Instead the Row stays and only the MODIFIERS change (bar grows
                     // full width, chips drop out after it), so the field node never moves.
-                    val landscapeOneLine = landscapeChrome && state.selected == null &&
+                    val landscapeOneLine = !keypadLayout && landscapeChrome && state.selected == null &&
                         state.results.isEmpty() && !state.directionsOpen
                     // Directions mode: the search bar swaps for the Google-style endpoints card
                     // (origin / stops / destination, swap, back) — the rows that used to sit in
                     // the bottom chooser. Hidden while the search overlay is up (picking an
                     // origin/stop runs the normal search page) and while the steps preview or
                     // stops editor own the screen.
-                    if (state.directionsOpen && !searchOpen && state.pickOnMap == null && !state.showSteps && !state.editingStops) {
+                    if (state.directionsOpen && !keypadRoutePreview && !searchOpen && state.pickOnMap == null && !state.showSteps && !state.editingStops) {
                         app.vela.ui.place.RouteTopCard(
                             // Landscape: capped to the side-panel width and start-aligned, so the
                             // card sits ABOVE the chooser in the left column instead of spanning
@@ -1398,7 +1413,7 @@ fun MapScreen(
                             // a run search / a pick close it instead.
                             if (it) searchExpanded = true else if (!dpadMode) searchExpanded = false
                         },
-                        onBack = if (searchOpen) ({ searchExpanded = false; focusManager.clearFocus(); vm.cancelPickOrigin(); vm.cancelPickDestination(); vm.cancelPickStop() }) else null,
+                        onBack = if (searchOpen) ({ searchExpanded = false; focusManager.clearFocus(); vm.cancelPendingSearch(); vm.cancelPickOrigin(); vm.cancelPickDestination(); vm.cancelPickStop() }) else null,
                         offline = state.offline,
                         onOfflineTap = vm::recheckConnectivity,
                         dpadMode = dpadMode,
@@ -1457,7 +1472,7 @@ fun MapScreen(
                         // so the picker was BLANK and "Choose on map" was unreachable. Typing a query then
                         // fills the entry page with suggestions as usual.
                         searchOpen && (
-                            searchFocused || state.results.isEmpty() ||
+                            searchFocused || (keypadLayout && !pickingResults) || state.results.isEmpty() ||
                                 ((state.pickingOrigin || state.pickingDest || state.pickingStop) && state.query.isBlank())
                             ) -> SearchEntryHost(state, vm, focusManager)
 
@@ -1474,7 +1489,7 @@ fun MapScreen(
                     // Quiet offline marker: a small globe-with-a-slash chip tucked just under the category
                     // chips, near the search box (pairs with the grayed "Offline" in the bar). Only on the
                     // bare map — the same state the chips show in — so it never trails a results list.
-                    if (state.offline && !searchOpen && !state.navigating && !state.replaying &&
+                    if (!keypadLayout && state.offline && !searchOpen && !state.navigating && !state.replaying &&
                         state.selected == null && state.results.isEmpty()
                     ) {
                         Surface(
@@ -1574,7 +1589,7 @@ fun MapScreen(
         // (tunnel, garage, Location toggled off); a confident-looking frozen arrow with no hint
         // it's stale was the audit's "GPS loss is completely invisible" finding. The dot/puck
         // already grays via the same flag.
-        if (state.navigating && (state.myLocationStale || state.navStarved)) {
+        if (!keypadLayout && state.navigating && (state.myLocationStale || state.navStarved)) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -1664,7 +1679,7 @@ fun MapScreen(
                 searchOpen || app.vela.ui.place.RoutePanelState.minimized.value || (altsOpen && state.directionsOpen && !state.showSteps && !state.editingStops) ||
                 (mapEngaged && bottomFrame.overlay == BottomOverlay.RESULTS && state.resultsCollapsed)) null else when (bottomFrame.overlay) {
                 BottomOverlay.PLACE -> if (state.navigating) null else vm::clearSelection
-                BottomOverlay.DIRECTIONS, BottomOverlay.CLASSIC_DIRECTIONS -> vm::clearRoute
+                BottomOverlay.DIRECTIONS, BottomOverlay.CLASSIC_DIRECTIONS -> if (fullKeypadPlanner && keypadRouteAvailable) ({ fullKeypadPlanner = false }) else vm::clearRoute
                 // In a drive the list folds back into the bar by its own animation (StepsSheet's Back).
                 BottomOverlay.STEPS -> if (state.navigating) null else vm::closeSteps
                 BottomOverlay.TRIP_EDITOR, BottomOverlay.NAV_STOPS -> vm::closeStopsEditor
@@ -1718,6 +1733,7 @@ fun MapScreen(
                 // surface changing height; the chevron points down and closes.
                 header = if (state.navigating) { close ->
                     app.vela.ui.nav.NavBarTop(
+                        fixStatus = app.vela.ui.nav.keypadNavFixStatus(state),
                         remainingDistanceMeters = state.nav.remainingDistance,
                         remainingSeconds = state.nav.remainingDuration,
                         offRoute = state.nav.offRoute,
@@ -1821,6 +1837,7 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 NavControls(
+                    fixStatus = app.vela.ui.nav.keypadNavFixStatus(state),
                     remainingDistanceMeters = state.nav.remainingDistance,
                     remainingSeconds = state.nav.remainingDuration,
                     offRoute = state.nav.offRoute && !state.navPaused,
@@ -1900,7 +1917,15 @@ fun MapScreen(
             // instead of burying it at the bottom of the place sheet.
             // Hidden while the search overlay is up (e.g. picking a custom origin) so
             // the panel doesn't render over it.
-            BottomOverlay.DIRECTIONS -> {
+            BottomOverlay.DIRECTIONS, BottomOverlay.CLASSIC_DIRECTIONS -> if (keypadRoutePreview) {
+                app.vela.ui.nav.KeypadRoutePreview(
+                    state = state, vm = vm, onStartNav = onStartNav,
+                    onFullPlanner = { fullKeypadPlanner = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .onGloballyPositioned { dirPanelTopRaw = it.boundsInWindow().top.roundToInt() },
+                    onCollapsedChange = { dirMinimized = it }, minimizeTick = dirPanTick,
+                )
+            } else if (frame.overlay == BottomOverlay.DIRECTIONS) {
                 val shareCtx = LocalContext.current
                 val destLabel = if (state.directionsReversed) (state.directionsOrigin?.name ?: stringResource(R.string.mapscreen_your_location))
                 else (state.selected?.name ?: stringResource(R.string.mapscreen_destination))
@@ -1982,7 +2007,7 @@ fun MapScreen(
 
             // The classic panel (and the transit tab under the Google-style picker) lives in its own
             // composable: MapScreen is at ART's verifier limit, and this call was ~30 arguments.
-            BottomOverlay.CLASSIC_DIRECTIONS -> ClassicDirectionsHost(
+            else ClassicDirectionsHost(
                 state = state,
                 vm = vm,
                 onStartNav = onStartNav,
@@ -2058,7 +2083,7 @@ fun MapScreen(
                 // landscape layout, user 2026-07-20).
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
-                    .landscapeColumn(landscapeChrome, sidePanelWidthDp)
+                    .landscapeColumn(landscapeChrome && !keypadLayout, sidePanelWidthDp)
                     // Live top edge for the layers button's overlap gate (see placeSheetTopPx).
                     .then(sheetEdge.report),
             )
@@ -2081,13 +2106,15 @@ fun MapScreen(
                 focusManager = focusManager,
                 context = context,
                 resultsExpanded = resultsExpanded,
+                keypadMemory = keypadResultMemory,
+                onEditQuery = { searchExpanded = true },
                 onExpandedChange = { resultsExpanded = it },
                 onShownChange = { filteredResultIds = it },
                 minimizeTick = resultsPanTick,
                 // Landscape: left side panel like the place sheet (see its modifier note).
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
-                    .landscapeColumn(landscapeChrome, sidePanelWidthDp),
+                    .landscapeColumn(landscapeChrome && !keypadLayout, sidePanelWidthDp),
               )
             // Imported Google list preview: offer to save (nothing persisted until tapped).
             // A pill under the search bar, clear of the results sheet at the bottom.
@@ -2207,7 +2234,7 @@ fun MapScreen(
             state.selected == null && state.drawing == null && !state.directionsOpen && !state.showSteps &&
             state.activeRoute == null && state.routes.isEmpty() &&
             (state.results.isEmpty() || state.resultsCollapsed)
-        if (zoomButtonsVisible) {
+        if (zoomButtonsVisible && (!keypadLayout || state.areaPicking || state.pickOnMap != null)) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -2216,12 +2243,12 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 24.dp, bottom = chromeLift + 144.dp),
+                    .padding(end = if (keypadLayout) 4.dp else 24.dp, bottom = chromeLift + if (keypadLayout) 86.dp else 144.dp),
             ) {
-                Column(Modifier.width(40.dp)) {
+                Column(Modifier.width(if (keypadLayout) 32.dp else 40.dp)) {
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(if (keypadLayout) 32.dp else 40.dp)
                             .dpadHighlight(RoundedCornerShape(12.dp))
                             .clickable(onClick = { mapDpad.zoomBy(1.0) }),
                         contentAlignment = Alignment.Center,
@@ -2232,7 +2259,7 @@ fun MapScreen(
                     )
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(if (keypadLayout) 32.dp else 40.dp)
                             .dpadHighlight(RoundedCornerShape(12.dp))
                             .clickable(onClick = { mapDpad.zoomBy(-1.0) }),
                         contentAlignment = Alignment.Center,
@@ -2275,10 +2302,10 @@ fun MapScreen(
         // bottom-LEFT chrome (scale bar) yields to it and the attribution centers in the strip.
         val sidePanelUp = landscapeChrome &&
             (placeSheetUp || (state.results.isNotEmpty() && state.selected == null && !searchOpen))
-        if (fabChromeOk && (landscapeChrome || (state.selected == null && !resultsShown))) {
+        if (fabChromeOk && ((landscapeChrome && !keypadLayout) || (state.selected == null && !resultsShown))) {
             // Stock M3 FAB, deliberately: a Google-style flat circle was tried (2026-07-08)
             // and reverted — every surface tone melted into the dark tiles.
-            FloatingActionButton(
+            if (!keypadLayout) FloatingActionButton(
                 onClick = onRecenter,
                 shape = mapButtonShape,
                 containerColor = mapButtonColor(darkTheme), contentColor = mapButtonInk(darkTheme),
@@ -2293,7 +2320,11 @@ fun MapScreen(
                 LocateGlyph(darkTheme) // draws the ring itself
             }
             // The parking button, its menu and its history sheet (ParkingControl, below).
-            ParkingControl(state, vm, darkTheme, chromeLift)
+            ParkingControl(state, vm, darkTheme, chromeLift,
+                recenter = if (keypadLayout) onRecenter else null,
+                zoomBy = if (keypadLayout && zoomButtonsVisible) ({ delta -> mapDpad.zoomBy(delta) }) else null,
+                openLayers = if (keypadLayout && app.vela.ui.LayersButton.on.value && !state.replaying) ({ compactLayersTick++ }) else null,
+            )
             // (The live-traffic overlay toggle moved to Settings → Map — it's a
             // niche browse-only layer, and nav now shows per-segment route traffic,
             // so it no longer earns a spot on the map.)
@@ -2432,12 +2463,12 @@ fun MapScreen(
             // Not in driving mode either (issue #727): the mode's X is the way back to this button.
             if (app.vela.ui.LayersButton.on.value && !searchOpen && !state.directionsOpen && !state.areaPicking &&
                 !state.navigating && !state.replaying && !app.vela.ui.DrivingMode.on.value &&
-                (!resultsShown || landscapeChrome) &&
-                clearOfPlaceSheet
+                (!resultsShown || (landscapeChrome && !keypadLayout)) &&
+                (!keypadLayout || state.selected == null) && clearOfPlaceSheet
             ) {
                 // The button and its tile panel (LayersPanel.kt); the gate above is the one thing
                 // MapScreen keeps.
-                LayersCorner(vm, landscapeChrome, darkTheme)
+                LayersCorner(vm, landscapeChrome, darkTheme, requestOpenTick = compactLayersTick, hideButton = keypadLayout)
             }
 
         // Tap-through: the stop timeline for a route tapped on the departure board. It fills the
@@ -2794,6 +2825,11 @@ private fun Place.ownPin() = pinColor != null || pinIconUrl != null || id.starts
 @Composable
 private fun SearchResults(
     results: List<Place>,
+    keypadMemory: KeypadResultMemory,
+    offline: Boolean,
+    searching: Boolean,
+    allowCompact: Boolean = true,
+    resultActions: Boolean = true,
     collapsed: Boolean,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -2802,6 +2838,7 @@ private fun SearchResults(
     onExpand: () -> Unit,
     onClose: () -> Unit,
     listName: String? = null, // set when the results ARE an open list — shown as the sheet title
+    onEditQuery: (() -> Unit)? = null,
     query: String = "", // the search text — leads the minimized bar so it says WHAT the results are
     minimizeTick: Int = 0, // bumped when the user grabs the map — glide down, THEN flip collapsed
     onShownChange: (Set<String>?) -> Unit = {}, // filtered-surviving ids (null = no filter active)
@@ -2828,6 +2865,7 @@ private fun SearchResults(
     var picked by remember(bulk?.sourceKey, bulk != null) { mutableStateOf<Set<String>?>(null) }
     // 0 = off; else the max price level to show (1=$ … 4=$$$$). Tapping the chip cycles.
     var priceMax by remember { mutableStateOf(0) }
+    val compact = app.vela.ui.KeypadLayout.active() && allowCompact
     val screenH = LocalConfiguration.current.screenHeightDp
     // The list height is a hand-driven Animatable, the place sheet's physics: drags move it 1:1
     // with the finger, releases ride the throw's own decay to the nearest size (0 = the minimized
@@ -2857,7 +2895,7 @@ private fun SearchResults(
     // replay a stale pan as a fresh minimize (same guard as the place sheet).
     var seenTick by remember { mutableStateOf(minimizeTick) }
     LaunchedEffect(minimizeTick) {
-        if (minimizeTick == seenTick || collapsed) return@LaunchedEffect
+        if (minimizeTick == seenTick || collapsed || compact) return@LaunchedEffect
         seenTick = minimizeTick
         listH.animateTo(0f, resultsGlideSpec)
         onMinimize()
@@ -2976,6 +3014,18 @@ private fun SearchResults(
                 else -> list
             }
         }
+    // A result detail unmounts this list. Restore the remembered identity once on remount;
+    // filters/sorting/more pages afterward never force focus back to an older row.
+    val initialRestore = remember { keypadMemory.placeId }
+    var restoreId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(compact, collapsed) {
+        if (compact && !collapsed) {
+            val target = keypadMemory.placeId ?: initialRestore
+            val index = shown.indexOfFirst { it.id == target }.coerceAtLeast(0)
+            restoreId = shown.getOrNull(index)?.id
+            if (restoreId != null) listState.scrollToItem(index)
+        }
+    }
     val selectable = if (bulk == null) emptySet() else shown.mapNotNull { place ->
         val id = place.id
         id.takeIf { !it.startsWith(MapViewModel.ROUTE_ROW_ID) && bulk.selectableIds?.contains(it) != false }
@@ -2993,12 +3043,16 @@ private fun SearchResults(
     Card(
         // statusBarsPadding caps the sheet's growth below the status bar, so the handle pill
         // never slides under the clock / camera cutout when expanded (user 2026-07-09).
-        Modifier.statusBarsPadding().padding(top = 8.dp).coversMap().fillMaxWidth(),
+        Modifier.statusBarsPadding().padding(top = if (compact) 0.dp else 8.dp).coversMap().fillMaxWidth().onPreviewKeyEvent {
+            if (compact && it.type == KeyEventType.KeyDown) restoreId = null
+            false
+        }
+            .then(if (compact && !collapsed) Modifier.fillMaxSize() else Modifier),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         colors = CardDefaults.cardColors(containerColor = SheetPalette.bg(dark), contentColor = SheetPalette.ink(dark)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     ) {
-        Column(Modifier.navigationBarsPadding()) {
+        Column(Modifier.navigationBarsPadding().then(if (compact && !collapsed) Modifier.fillMaxSize() else Modifier)) {
             // Handle, the place sheet's exact grammar for a bottom sheet: TAP steps one
             // detent UP (minimized→peek, peek↔expanded). Drag UP grows a detent, drag
             // DOWN shrinks one (expanded→peek→minimized). No hide button; the minimized
@@ -3006,12 +3060,14 @@ private fun SearchResults(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .pointerInput(collapsed, expanded) {
+                    .pointerInput(collapsed, expanded, compact) {
+                        if (compact) return@pointerInput
                         detectTapGestures(onTap = {
                             if (collapsed) onExpand() else onExpandedChange(!expanded)
                         })
                     }
-                    .pointerInput(Unit) {
+                    .pointerInput(compact) {
+                        if (compact) return@pointerInput
                         // Same physics as the place sheet (the shared sheetDragGestures grammar).
                         sheetDragGestures(
                             dragBy = { dy ->
@@ -3025,7 +3081,7 @@ private fun SearchResults(
                 // The handle pill is a real focus stop under D-pad: OK steps the sheet up a
                 // detent (the tap grammar), BACK steps it down as always - the tap/drag gestures
                 // on the Column above have no key path of their own (docs/dpad.md).
-                Box(
+                if (!compact) Box(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp, bottom = 2.dp)
@@ -3059,7 +3115,7 @@ private fun SearchResults(
                 ) else Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
+                        .padding(start = if (compact) 6.dp else 16.dp, end = 4.dp, top = 2.dp, bottom = if (compact) 2.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The bar says WHAT you're looking at, not just how many: the list name or
@@ -3067,7 +3123,8 @@ private fun SearchResults(
                     // the inline "title · count" floated awkwardly against the right-side buttons
                     // (user 2026-07-10); stacked left-aligned lines read like a proper header.
                     val barTitle = listName ?: query.trim().ifBlank { null }
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).then(if (compact && onEditQuery != null && listName == null)
+                        Modifier.dpadHighlight(RoundedCornerShape(4.dp)).clickable { onEditQuery() } else Modifier)) {
                         if (barTitle != null) {
                             Text(
                                 barTitle,
@@ -3100,11 +3157,12 @@ private fun SearchResults(
                         Spacer(Modifier.width(8.dp))
                     }
                     app.vela.ui.place.HeaderCircleButton(
-                        if (!collapsed && expanded) Sym.KeyboardArrowDown else Sym.KeyboardArrowUp,
-                        if (!collapsed && expanded) stringResource(R.string.mapscreen_shrink_list) else stringResource(R.string.mapscreen_expand_list),
+                        if (!collapsed && (compact || expanded)) Sym.KeyboardArrowDown else Sym.KeyboardArrowUp,
+                        if (compact) stringResource(if (collapsed) R.string.keypad_show_results else R.string.keypad_show_map)
+                        else if (!collapsed && expanded) stringResource(R.string.mapscreen_shrink_list) else stringResource(R.string.mapscreen_expand_list),
                         tint = SheetPalette.ink(dark),
                         bg = SheetPalette.dim(dark),
-                    ) { if (collapsed) onExpand() else onExpandedChange(!expanded) }
+                    ) { if (collapsed) onExpand() else if (compact) onMinimize() else onExpandedChange(!expanded) }
                     Spacer(Modifier.width(8.dp))
                     app.vela.ui.place.HeaderCircleButton(
                         Sym.Close,
@@ -3120,7 +3178,17 @@ private fun SearchResults(
                 // flip removes nothing visible - they used to pop out at the flip while the
                 // sheet itself had already stopped moving (user 2026-07-11).
                 val chipsFraction: () -> Float = { (listH.value / 140f).coerceIn(0f, 1f) }
-                app.vela.ui.SheetFold(composed = !collapsed, fraction = chipsFraction) {
+                if (compact && !collapsed) {
+                    KeypadResultFilterBar(
+                        offline = offline, searching = searching, dark = dark, layers = mapLayers, localList = listName != null,
+                        businessFilters = !results.any { it.pinColor != null || it.pinIconUrl != null || it.mapLayer != null },
+                        openOnly = openOnly, sortMode = sortMode, minRating = minRating,
+                        priceMax = priceMax, accessibleOnly = accessibleOnly,
+                        onOpenOnly = { openOnly = it; app.vela.ui.SearchActions.openNow?.invoke(it) },
+                        onSort = { sortMode = it }, onRating = { minRating = it },
+                        onPrice = { priceMax = it }, onAccessible = { accessibleOnly = it },
+                    )
+                } else app.vela.ui.SheetFold(composed = !collapsed, fraction = chipsFraction) {
                 // Filter chips on their own horizontally-scrollable row, so a third (or
                 // future) chip never crowds the header or clips on a narrow screen. Filled pills
                 // (a subtle tint when off, solid teal when on) so they read modern on the sheet —
@@ -3257,17 +3325,37 @@ private fun SearchResults(
             if (!collapsed) {
             LazyColumn(
                 Modifier
-                    .nestedScroll(dismissConn)
+                    .then(if (compact) Modifier.weight(1f) else Modifier.nestedScroll(dismissConn)
                     .layout { measurable, constraints ->
                         // Layout-phase read: animation frames re-layout the list, never recompose it.
                         val maxHPx = listH.value.dp.roundToPx().coerceAtLeast(0)
                         val pl = measurable.measure(constraints.copy(maxHeight = minOf(constraints.maxHeight, maxHPx)))
                         layout(pl.width, pl.height) { pl.place(0, 0) }
-                    },
+                    }),
                 state = listState,
             ) {
-                items(shown) { place ->
+                if (compact && shown.isEmpty() && !searching) item {
+                    Text(stringResource(R.string.keypad_results_empty_filter), Modifier.padding(10.dp),
+                        color = SheetPalette.ink(dark), style = MaterialTheme.typography.bodyMedium)
+                }
+                items(shown, key = if (compact && shown.map { it.id }.toSet().size == shown.size) ({ place: Place -> place.id }) else null) { place ->
                     val canSelect = place.id in selectable
+                    if (compact) {
+                        KeypadResultRow(
+                            place, dark, if (canSelect) picked?.contains(place.id) else null,
+                            restore = place.id == restoreId, memory = keypadMemory,
+                            onFocusAcquired = { restoreId = null },
+                            onDirections = if (resultActions) ({ onActionDirections(place) }) else null,
+                            onCall = if (resultActions && place.phone != null) ({ onActionCall(place) }) else null,
+                            onShare = if (resultActions) ({ onActionShare(place) }) else null,
+                            onLongPress = if (!canSelect) null else { { picked = (picked ?: emptySet()) + place.id } },
+                            onPick = {
+                                val now = picked
+                                if (now == null || !canSelect) { picked = null; onPick(place) }
+                                else picked = if (place.id in now) now - place.id else now + place.id
+                            },
+                        )
+                    } else {
                     if (place === shown.firstOrNull()) Spacer(Modifier.fillMaxWidth().height(8.dp).background(if (dark) Color.Black else Color(0xFFE8EAED)))
                     ResultPlaceCard(
                         place = place,
@@ -3295,6 +3383,7 @@ private fun SearchResults(
                             .height(8.dp)
                             .background(if (dark) Color.Black else Color(0xFFE8EAED)),
                     )
+                    }
                 }
                 // Next pages of the same search, on demand (the first fetch is three pages).
                 if (moreAvailable) item {
@@ -3544,6 +3633,8 @@ private fun ResultsSheet(
     focusManager: androidx.compose.ui.focus.FocusManager,
     context: android.content.Context,
     resultsExpanded: Boolean,
+    keypadMemory: KeypadResultMemory,
+    onEditQuery: () -> Unit,
     onExpandedChange: (Boolean) -> Unit,
     onShownChange: (Set<String>?) -> Unit,
     minimizeTick: Int,
@@ -3551,6 +3642,11 @@ private fun ResultsSheet(
 ) {
               SearchResults(
                 results = state.results,
+                keypadMemory = keypadMemory,
+                offline = state.offline,
+                searching = state.searching,
+                allowCompact = state.pendingImport == null && !state.navigating,
+                resultActions = !state.pickingOrigin && !state.pickingDest && !state.pickingStop && state.alongRouteDest == null,
                 onShownChange = onShownChange,
                 collapsed = state.resultsCollapsed,
                 expanded = resultsExpanded,
@@ -3564,6 +3660,7 @@ private fun ResultsSheet(
                 onClose = vm::clearSearch,
                 listName = state.openListId?.let { id -> state.lists.firstOrNull { it.id == id }?.name },
                 query = state.query,
+                onEditQuery = if (!state.pickingOrigin && !state.pickingDest && !state.pickingStop && !state.navigating) onEditQuery else null,
                 minimizeTick = minimizeTick,
                 moreAvailable = state.resultsMoreQuery != null && state.resultsMoreQuery == state.query && state.openListId == null && state.pendingImport == null,
                 loadingMore = state.resultsLoadingMore,
@@ -4298,6 +4395,7 @@ private fun BoxScope.NavTurnBanner(
         if (s.isEmpty() || state.roadNameLatin.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, navUiLang, state.roadNameLatin)
     ManeuverBanner(
+        fixStatus = app.vela.ui.nav.keypadNavFixStatus(state),
         offRoute = state.nav.offRoute,
         backToRoute = state.nav.backToRoute,
         // The road inside the text is abbreviated the way the pill does it (issue #837); the
@@ -4368,6 +4466,14 @@ private fun BoxScope.NavTurnBanner(
 @Composable
 private fun SearchEntryHost(state: MapUiState, vm: MapViewModel, focusManager: androidx.compose.ui.focus.FocusManager) {
     CoversWholeMap() // docs/dpad.md, map keys
+    if (app.vela.ui.KeypadLayout.active()) {
+        Text(stringResource(when {
+            state.searching -> R.string.keypad_search_loading_status
+            state.offline -> R.string.keypad_search_offline_status
+            else -> R.string.keypad_search_online_status
+        }), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+    }
     SearchEntryContent(
         savedRoutes = state.savedRoutes.filter { it.pinned },
         onPickSavedRoute = { focusManager.clearFocus(); vm.openSavedRoute(it) },
@@ -4458,7 +4564,8 @@ private fun CategoryChips(onPick: (String) -> Unit, modifier: Modifier = Modifie
     // (Settings > Search > Quick search buttons, issue #779).
     val categories = app.vela.ui.QuickCategories.all().map { Triple(it.label, it.query, it.icon) }
     // Settings > Map "Category shortcuts" (issue #654): the row, one chip with a menu, or nothing.
-    when (app.vela.ui.CategoryChipsPref.mode.value) {
+    val categoryMode = app.vela.ui.CategoryChipsPref.mode.value
+    when (if (app.vela.ui.KeypadLayout.active() && categoryMode == app.vela.ui.CategoryChipsPref.Mode.ROW) app.vela.ui.CategoryChipsPref.Mode.BUTTON else categoryMode) {
         app.vela.ui.CategoryChipsPref.Mode.HIDDEN -> return
         app.vela.ui.CategoryChipsPref.Mode.BUTTON -> {
             var open by remember { mutableStateOf(false) }
@@ -4948,6 +5055,14 @@ private fun ShortcutPair(
     onAssign: (ShortcutKind) -> Unit,
     onClear: (ShortcutKind) -> Unit,
 ) {
+    if (app.vela.ui.KeypadLayout.active()) {
+        Column(Modifier.fillMaxWidth()) {
+            ShortcutRow(ShortcutKind.HOME, home, onPick, onAssign, onClear)
+            ShortcutRow(ShortcutKind.WORK, work, onPick, onAssign, onClear)
+        }
+        return
+    }
+
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -5054,12 +5169,14 @@ private fun ShortcutRow(
     // Fixed sheet palette (not the theme's on-surface, which renders dark/black on our
     // fixed gray under some Material-You themes / light mode).
     val dark = isAppInDarkTheme()
+    val compact = app.vela.ui.KeypadLayout.active()
+    var menu by remember(kind, place?.id) { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .dpadHighlight(RoundedCornerShape(6.dp))
-            .clickable { if (place != null) onPick(kind) else onAssign(kind) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable { if (place == null) onAssign(kind) else if (compact) menu = true else onPick(kind) }
+            .padding(horizontal = if (compact) 6.dp else 16.dp, vertical = if (compact) 5.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -5070,7 +5187,7 @@ private fun ShortcutRow(
             // (user 2026-07-11). Set rows keep the primary tint (they carry state).
             tint = if (place != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(if (compact) 6.dp else 16.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = SheetPalette.ink(dark))
             Text(
@@ -5083,9 +5200,9 @@ private fun ShortcutRow(
             )
         }
         if (place != null) {
-            var menu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menu = true }) {
+                if (compact) Icon(Sym.MoreVert, contentDescription = null, tint = SheetPalette.dim(dark))
+                else IconButton(onClick = { menu = true }) {
                     // Same ink as the row's text - the default LocalContentColor went near-black
                     // on the fixed sheet gray under some themes (user report).
                     Icon(
@@ -5095,6 +5212,7 @@ private fun ShortcutRow(
                     )
                 }
                 VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (compact) item(stringResource(R.string.keypad_saved_open)) { menu = false; onPick(kind) }
                     item(stringResource(R.string.mapscreen_menu_change)) { menu = false; onAssign(kind) }
                     item(stringResource(R.string.mapscreen_menu_remove)) { menu = false; onClear(kind) }
                 }
@@ -5114,8 +5232,10 @@ private fun SavedRow(
     onUnpin: (SavedPlace) -> Unit = {},
 ) {
     // Rename (issue #434): a saved lot named by its coordinates or road gets a name of yours.
-    var renaming by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(place.name) }
+    val compact = app.vela.ui.KeypadLayout.active()
+    var renaming by remember(place.id) { mutableStateOf(false) }
+    var draft by remember(place.id, place.name) { mutableStateOf(place.name) }
+    var menu by remember(place.id) { mutableStateOf(false) }
     if (renaming) {
         app.vela.ui.VelaDialog(
             onDismissRequest = { renaming = false },
@@ -5137,12 +5257,12 @@ private fun SavedRow(
         Modifier
             .fillMaxWidth()
             .dpadHighlight(RoundedCornerShape(6.dp))
-            .clickable { onPick(place) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable { if (compact) menu = true else onPick(place) }
+            .padding(horizontal = if (compact) 6.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Sym.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(if (compact) 6.dp else 16.dp))
         // Explicit colors: the search page is a background()-Box, not a Surface, so
         // LocalContentColor is unset and a colorless Text/Icon renders BLACK in dark
         // mode (same trap ShortcutRow documents). Match the SuggestionRow siblings.
@@ -5152,9 +5272,9 @@ private fun SavedRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        var menu by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { menu = true }) {
+            if (compact) Icon(Sym.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else IconButton(onClick = { menu = true }) {
                 Icon(
                     Sym.MoreVert,
                     contentDescription = stringResource(R.string.mapscreen_saved_place_options),
@@ -5162,6 +5282,7 @@ private fun SavedRow(
                 )
             }
             VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (compact) item(stringResource(R.string.keypad_saved_open)) { menu = false; onPick(place) }
                 item(stringResource(R.string.mapscreen_set_as_home)) { menu = false; onPinAs(place, ShortcutKind.HOME) }
                 item(stringResource(R.string.mapscreen_set_as_work)) { menu = false; onPinAs(place, ShortcutKind.WORK) }
                 item(stringResource(R.string.mapscreen_menu_rename)) { menu = false; renaming = true }
@@ -5327,22 +5448,23 @@ private fun SuggestionRow(
      *  searching, so a long address or a name can be finished by hand (user 2026-09-22). */
     onFill: (() -> Unit)? = null,
 ) {
+    val compact = app.vela.ui.KeypadLayout.active()
     val hasTrailing = onRemove != null || trailing != null || onFill != null
     Row(
         Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(6.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 16.dp, end = if (hasTrailing) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = if (compact) 5.dp else 16.dp, end = if (hasTrailing) 4.dp else if (compact) 5.dp else 16.dp, top = if (compact) 5.dp else 12.dp, bottom = if (compact) 5.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
-            Box(Modifier.padding(end = 12.dp)) { leading() }
+            Box(Modifier.padding(end = if (compact) 5.dp else 12.dp)) { leading() }
         } else {
-            Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 12.dp), tint = tint)
+            Icon(icon, contentDescription = null, modifier = Modifier.padding(end = if (compact) 5.dp else 12.dp), tint = tint)
         }
         if (sublabel == null) {
             Text(
                 label,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -5353,7 +5475,7 @@ private fun SuggestionRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -5366,7 +5488,7 @@ private fun SuggestionRow(
                 }
                 Text(
                     sublabel,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -5935,6 +6057,7 @@ private fun ListsSheet(
                             SavedSheetRow(
                                 icon = when (isPicked) { null -> Sym.Star; true -> Sym.CheckCircle; false -> SymOutlined.RadioButtonUnchecked },
                                 title = sp.name, sub = sp.address, pinned = sp.pinned,
+                                allowMenu = pickedNow == null,
                                 onOpen = {
                                     if (pickedNow == null) { screenFocus.clearFocus(); onDismiss(); vm.selectSaved(sp) }
                                     else pickedSaved = if (sp.id in pickedNow) pickedNow - sp.id else pickedNow + sp.id
@@ -6249,14 +6372,19 @@ private fun PlaceIconDialog(
  * By keys the button is a focus stop and OK is the tap. Keys have no long press here, so with no
  * spot set and a history to open, OK asks which (docs/dpad.md, rule 3).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkTheme: Boolean, chromeLift: androidx.compose.ui.unit.Dp) {
+private fun BoxScope.ParkingControl(
+    state: MapUiState, vm: MapViewModel, darkTheme: Boolean, chromeLift: androidx.compose.ui.unit.Dp,
+    recenter: (() -> Unit)? = null, zoomBy: ((Double) -> Unit)? = null, openLayers: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val parkingSavedMsg = stringResource(R.string.map_parking_saved)
     val parkingNoFixMsg = stringResource(R.string.map_parking_no_fix)
     val parkingMovedMsg = stringResource(R.string.map_parking_moved)
     val parkingClearedMsg = stringResource(R.string.map_parking_cleared)
     val parkedCarLabel = stringResource(R.string.map_parked_car)
+    val compact = app.vela.ui.KeypadLayout.active()
     val parkingSet = state.parkingSpot != null
     val hasHistory = state.parkingHistory.isNotEmpty()
     var showParkingHistory by remember { mutableStateOf(false) }
@@ -6265,10 +6393,11 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
         val msg = if (vm.saveParkingSpot()) parkingSavedMsg else parkingNoFixMsg
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
-    val onTap = { if (parkingSet) showParkingMenu = true else save() }
+    val parkingAvailable = app.vela.ui.ParkingButton.on.value || parkingSet
+    val onTap = { if (compact || parkingSet) showParkingMenu = true else save() }
     val onOk = { if (!parkingSet && hasHistory) showParkingMenu = true else onTap() }
     // Settings > Map can hide it (issue #626); a saved spot keeps it, the way back to the car.
-    if (app.vela.ui.ParkingButton.on.value || parkingSet) {
+    if (compact || parkingAvailable) {
         Surface(
             shape = mapButtonShape,
             // Same surface as the locate button, saved spot or not; the glyph carries the state.
@@ -6279,35 +6408,32 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = chromeLift + 92.dp)
+                .padding(end = if (compact) 5.dp else 20.dp, bottom = chromeLift + if (compact) 5.dp else 92.dp)
                 .dpadHighlight(mapButtonShape),
         ) {
             Box(
                 Modifier
-                    .size(48.dp)
-                    .onKeyEvent { ev ->
-                        val ok = ev.key == androidx.compose.ui.input.key.Key.DirectionCenter || ev.key == androidx.compose.ui.input.key.Key.Enter
-                        if (ok && ev.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { onOk(); true } else false
-                    }
-                    .focusable()
-                    .pointerInput(parkingSet, state.parkingHistory.size) {
-                        detectTapGestures(
-                            onTap = { onTap() },
-                            onLongPress = { if (hasHistory) showParkingHistory = true },
-                        )
-                    },
+                    .size(if (compact) 38.dp else 48.dp)
+                    .dpadLongClick(onClick = onOk, onLongClick = { if (compact) onOk() else if (hasHistory) showParkingHistory = true })
+                    .combinedClickable(onClick = onTap, onLongClick = { if (compact) onTap() else if (hasHistory) showParkingHistory = true }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Sym.LocalParking,
+                    if (compact) Sym.MoreVert else Sym.LocalParking,
                     contentDescription = stringResource(
-                        if (parkingSet) R.string.map_parked_car else R.string.map_parking_save,
+                        if (compact) R.string.keypad_map_controls else if (parkingSet) R.string.map_parked_car else R.string.map_parking_save,
                     ),
                 )
                 // VelaMenu, not a bare DropdownMenu: a popup cannot be focused before the first
                 // key press, so a key-first device gets the chooser that opens focused.
                 app.vela.ui.VelaMenu(expanded = showParkingMenu, onDismissRequest = { showParkingMenu = false }) {
-                    if (parkingSet) {
+                    if (recenter != null) item(stringResource(R.string.mapscreen_recenter), Sym.MyLocation) { showParkingMenu = false; recenter() }
+                    if (zoomBy != null) {
+                        item(stringResource(R.string.mapscreen_zoom_in), Sym.Add) { showParkingMenu = false; zoomBy(1.0) }
+                        item(stringResource(R.string.mapscreen_zoom_out), Sym.Remove) { showParkingMenu = false; zoomBy(-1.0) }
+                    }
+                    if (openLayers != null) item(stringResource(R.string.map_layers), SymOutlined.Layers) { showParkingMenu = false; openLayers() }
+                    if (parkingAvailable && parkingSet) {
                         item(stringResource(R.string.map_parking_find), Sym.DirectionsCar) {
                             showParkingMenu = false; vm.showParkedCar(parkedCarLabel)
                         }
@@ -6330,7 +6456,7 @@ private fun BoxScope.ParkingControl(state: MapUiState, vm: MapViewModel, darkThe
                             vm.clearParkingSpot()
                             Toast.makeText(context, parkingClearedMsg, Toast.LENGTH_SHORT).show()
                         }
-                    } else {
+                    } else if (parkingAvailable) {
                         // Reached by keys only: the long press's key path.
                         item(stringResource(R.string.map_parking_save), Sym.LocalParking) {
                             showParkingMenu = false; save()
@@ -6879,13 +7005,18 @@ private fun SavedSheetRow(
     onOpen: () -> Unit,
     onPin: () -> Unit,
     onLongPress: (() -> Unit)? = null,
+    allowMenu: Boolean = true,
 ) {
+    val compact = app.vela.ui.KeypadLayout.active()
+    val compactMenu = compact && allowMenu
+    var menu by remember(title, sub) { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .dpadHighlight(RoundedCornerShape(8.dp))
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
-            .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            .then(if (compactMenu) Modifier.dpadLongClick(onClick = { menu = true }, onLongClick = onLongPress ?: { menu = true }) else Modifier)
+            .combinedClickable(onClick = if (compactMenu) ({ menu = true }) else onOpen, onLongClick = onLongPress)
+            .padding(start = if (compact) 6.dp else 20.dp, end = 8.dp, top = if (compact) 5.dp else 10.dp, bottom = if (compact) 5.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -6894,7 +7025,15 @@ private fun SavedSheetRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        IconButton(onClick = onPin, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+        if (compactMenu) Box {
+            Icon(if (pinned) Sym.PushPin else SymOutlined.PushPin, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                item(stringResource(R.string.keypad_saved_open)) { menu = false; onOpen() }
+                item(stringResource(if (pinned) R.string.saved_unpin else R.string.saved_pin)) { menu = false; onPin() }
+                if (onLongPress != null) item(stringResource(R.string.bulk_select)) { menu = false; onLongPress() }
+            }
+        } else if (!compact) IconButton(onClick = onPin, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
             Icon(
                 if (pinned) Sym.PushPin else SymOutlined.PushPin,
                 contentDescription = stringResource(if (pinned) R.string.saved_unpin else R.string.saved_pin),

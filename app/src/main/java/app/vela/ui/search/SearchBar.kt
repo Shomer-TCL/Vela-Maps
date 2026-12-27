@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.vela.ui.dpadHighlight
+import app.vela.ui.item
 import app.vela.ui.map.coversMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -90,6 +91,8 @@ fun SearchBar(
     // soft IME holds an active InputConnection that SWALLOWS the BACK key — reproduced
     // on-device as the "can't get out of search" trap. Hiding it lets BACK reach the app
     // and close the overlay in one press.
+    val compact = app.vela.ui.KeypadLayout.active()
+    var menuOpen by remember { mutableStateOf(false) }
     var fieldArmed by remember { mutableStateOf(false) }
     // Android 8.x (API 26 and 27) hands focus to the first focusable view when the window opens and
     // whenever focus is cleared, in touch mode too, and on the map this field is the only one: every
@@ -124,19 +127,19 @@ fun SearchBar(
     val dark = app.vela.ui.theme.isAppInDarkTheme()
     Card(
         modifier.coversMap(withOthersOnly = true).fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(if (compact) 10.dp else 28.dp),
         colors = CardDefaults.cardColors(containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 0.dp else 6.dp),
         border = if (dark) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(if (compact) 42.dp else 52.dp).padding(horizontal = if (compact) 3.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A back arrow while the full-screen search page is open, else the
             // search glyph.
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(if (compact) 30.dp else 40.dp).dpadHighlight(CircleShape)) {
                     Icon(
                         Sym.ArrowBack,
                         contentDescription = stringResource(R.string.search_close_cd),
@@ -162,11 +165,11 @@ fun SearchBar(
                         if (dpadMode) {
                             Modifier
                                 .dpadHighlight(DpadRoundedCornerShape(20.dp))
-                                .clickable { fieldArmed = true }
+                                .clickable(enabled = !compact || !fieldArmed) { fieldArmed = true }
                                 // Inset the text INSIDE the focus ring - with none, the first
                                 // letter started at the Box edge and the 2dp ring stroke drew
                                 // straight through it (keypad phones see this on every search).
-                                .padding(horizontal = 10.dp)
+                                .padding(horizontal = if (compact) 3.dp else 10.dp)
                         } else if (armFirst) {
                             // Touch on Android 8.x: the tap arms the field (see [armFirst]). No
                             // inset, so the bar looks as it does everywhere else; the ring shows
@@ -194,6 +197,7 @@ fun SearchBar(
                 // on [fillTick]: a suggestion's fill-in arrow or voice input set the text from
                 // outside, and typing continues after it rather than in the middle (2026-09-22).
                 var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+                val submitPress = remember { arrayOfNulls<Triple<Int, Int, Long>>(1) }
                 LaunchedEffect(fillTick) {
                     if (fillTick > 0) field = TextFieldValue(query, TextRange(query.length))
                 }
@@ -238,6 +242,17 @@ fun SearchBar(
                                     if (ev.type == KeyEventType.KeyDown) onBack()
                                     true
                                 }
+                                compact && query.isNotBlank() && (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter) -> {
+                                    val native = ev.nativeKeyEvent
+                                    val id = Triple(native.keyCode, native.deviceId, native.downTime)
+                                    if (ev.type == KeyEventType.KeyDown && native.repeatCount == 0) submitPress[0] = id
+                                    if (ev.type == KeyEventType.KeyUp) {
+                                        val matched = submitPress[0] == id && !native.isCanceled
+                                        submitPress[0] = null
+                                        if (matched) onSearch()
+                                    }
+                                    true
+                                }
                                 // DOWN moves focus OUT of the field into the entry rows /
                                 // suggestions below. A single-line BasicTextField otherwise
                                 // swallows DOWN (cursor move), trapping focus on the field so
@@ -258,11 +273,32 @@ fun SearchBar(
                             // keyboard then turns dpadMode on: unarmed, the field was disabled
                             // under the cursor, focus fell to the back arrow and the rest of
                             // the word was lost.
+                            if (!it.isFocused) submitPress[0] = null
                             fieldArmed = it.isFocused
                             onFocusChange(it.isFocused)
                         },
                 )
             }
+            if (compact) {
+                if (offline && !searching) Icon(Sym.PublicOff, contentDescription = stringResource(R.string.search_offline), modifier = Modifier.size(15.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (searching) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp).dpadHighlight(CircleShape)) {
+                        Icon(Sym.MoreVert, contentDescription = stringResource(R.string.keypad_search_options))
+                    }
+                    app.vela.ui.VelaMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (query.isNotBlank()) {
+                            item(stringResource(R.string.keypad_search_submit)) { menuOpen = false; onSearch() }
+                            item(stringResource(R.string.search_clear_cd)) { menuOpen = false; onClear() }
+                        }
+                        if (onOpenLists != null) item(stringResource(R.string.mapscreen_section_lists)) { menuOpen = false; onOpenLists() }
+                        if (onMic != null) item(stringResource(R.string.search_voice_cd)) { menuOpen = false; onMic() }
+                        if (offline && onOfflineTap != null) item(stringResource(R.string.search_offline_recheck)) { menuOpen = false; onOfflineTap() }
+                        item(stringResource(R.string.search_settings_cd)) { menuOpen = false; onOpenSettings() }
+                    }
+                }
+            } else {
             if (query.isNotEmpty()) {
                 IconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -340,6 +376,7 @@ fun SearchBar(
                     )
                 }
             }
+            } // full touch search controls
         }
     }
 }

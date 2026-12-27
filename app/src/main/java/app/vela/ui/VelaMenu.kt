@@ -22,7 +22,19 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import app.vela.dpad.okKeys
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Switch
@@ -35,17 +47,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
 /** Scope for [VelaMenu] content — call [item] once per menu entry (same order as it should show). */
-class VelaMenuScope internal constructor(internal val dpad: Boolean) {
+class VelaMenuScope internal constructor(internal val dpad: Boolean, internal val userInput: MutableState<Boolean>? = null) {
     internal var index = 0
 }
 
@@ -57,10 +66,11 @@ class VelaMenuScope internal constructor(internal val dpad: Boolean) {
  */
 @Composable
 fun VelaMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable VelaMenuScope.() -> Unit) {
-    val dpadFirst = rememberDpadFirstDevice()
+    val dpadFirst = rememberDpadFirstDevice() || KeypadLayout.active()
     if (dpadFirst) {
         if (expanded) {
             Dialog(onDismissRequest = onDismissRequest) {
+                val userInput = remember { mutableStateOf(false) }
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
                     // Cap to 85% of the screen and scroll — a long menu (many items) must not run off
                     // a small screen with the bottom items unreachable. Focus follows into view as
@@ -69,10 +79,16 @@ fun VelaMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composab
                         Modifier
                             .width(IntrinsicSize.Max)
                             .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.85f).dp)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown) userInput.value = true
+                                false
+                            }
+                            .dpadContainVertical()
+                            .dpadSwallowHorizontal()
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 8.dp),
                     ) {
-                        VelaMenuScope(dpad = true).content()
+                        VelaMenuScope(dpad = true, userInput = userInput).content()
                     }
                 }
             }
@@ -103,48 +119,38 @@ fun VelaMenuScope.toggleItem(text: String, checked: Boolean, onToggle: (Boolean)
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .dpadHighlight(RoundedCornerShape(8.dp))
-                .clickable { onToggle(!checked) }
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onToggle)
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .fillMaxWidth(),
         ) {
             Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(16.dp))
-            Switch(checked = checked, onCheckedChange = onToggle)
+            Switch(checked = checked, onCheckedChange = null)
         }
         return
     }
-    val autoFocus = index == 0
-    index++
-    val fr = remember { FocusRequester() }
-    val dpadFirst = rememberDpadFirstDevice()
-    if (autoFocus) {
-        LaunchedEffect(dpadFirst) {
-            if (dpadFirst) repeat(30) {
-                if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect
-                kotlinx.coroutines.delay(50)
-            }
-        }
-    }
+    val autoFocus = remember { index++ == 0 }
+    val focusModifier = initialMenuFocus(autoFocus)
+    val activate = rememberUpdatedState { onToggle(!checked) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .focusRequester(fr)
+            .then(focusModifier)
             .dpadHighlight(RoundedCornerShape(8.dp))
-            .onKeyEvent { ev ->
-                if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                    onToggle(!checked); true
-                } else {
-                    false
-                }
+            .semantics {
+                role = Role.Switch
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                this.onClick { activate.value(); true }
             }
+            .okKeys(onClick = { activate.value() })
             .focusable()
-            .pointerInput(checked) { detectTapGestures { onToggle(!checked) } }
+            .pointerInput(Unit) { detectTapGestures { userInput?.value = true; activate.value() } }
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(16.dp))
-        Switch(checked = checked, onCheckedChange = onToggle)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -163,36 +169,25 @@ fun VelaMenuScope.item(text: String, icon: ImageVector? = null, onClick: () -> U
         )
         return
     }
-    val autoFocus = index == 0
-    index++
-    val fr = remember { FocusRequester() }
-    val dpadFirst = rememberDpadFirstDevice()
-    if (autoFocus) {
-        LaunchedEffect(dpadFirst) {
-            if (dpadFirst) repeat(30) {
-                if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect
-                kotlinx.coroutines.delay(50)
-            }
-        }
-    }
+    val autoFocus = remember { index++ == 0 }
+    val focusModifier = initialMenuFocus(autoFocus)
+    val activate = rememberUpdatedState(onClick)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .focusRequester(fr)
+            .then(focusModifier)
             .dpadHighlight(RoundedCornerShape(8.dp))
             // Single focus target = the explicit .focusable() (the only thing requestFocus lands
             // on in a raw Dialog); OK fires the action; touch tap via pointerInput (not .clickable,
             // which would add a 2nd focus target).
-            .onKeyEvent { ev ->
-                if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                    onClick(); true
-                } else {
-                    false
-                }
+            .semantics {
+                role = Role.Button
+                this.onClick { activate.value(); true }
             }
+            .okKeys(onClick = { activate.value() })
             .focusable()
-            .pointerInput(Unit) { detectTapGestures { onClick() } }
+            .pointerInput(Unit) { detectTapGestures { userInput?.value = true; activate.value() } }
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         if (icon != null) {
@@ -205,4 +200,22 @@ fun VelaMenuScope.item(text: String, icon: ImageVector? = null, onClick: () -> U
             color = MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+
+/** Confirm focus actually landed, rather than treating a non-throwing request as success.
+ *  Stop on any manual input, so a retry never pulls focus from a user navigating the menu. */
+@Composable
+private fun VelaMenuScope.initialMenuFocus(first: Boolean): Modifier {
+    if (!first) return Modifier
+    val requester = remember { FocusRequester() }
+    val landed = remember { mutableStateOf(false) }
+    LaunchedEffect(requester) {
+        repeat(40) {
+            if (landed.value || userInput?.value == true) return@LaunchedEffect
+            runCatching { requester.requestFocus() }
+            kotlinx.coroutines.delay(50)
+        }
+    }
+    return Modifier.focusRequester(requester).onFocusEvent { if (it.isFocused) landed.value = true }
 }

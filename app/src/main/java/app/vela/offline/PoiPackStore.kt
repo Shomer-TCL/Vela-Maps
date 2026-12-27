@@ -121,8 +121,8 @@ class PoiPackStore @Inject constructor(
             check(tmp.length() > 16 && tmp.inputStream().use { s ->
                 val magic = ByteArray(15); s.read(magic); String(magic) == "SQLite format 3"
             }) { "downloaded pack is not a SQLite db" }
-            dest.delete()
-            check(tmp.renameTo(dest)) { "could not install pack (rename failed)" }
+            check(active()) { "canceled" }
+            OfflineFileTransaction.replace(tmp, dest)
             writeRev(region.id, region.rev)
             registerPacks()
             onProgress(100)
@@ -228,15 +228,15 @@ class PoiPackStore @Inject constructor(
             val magic = ByteArray(15); s.read(magic); String(magic) == "SQLite format 3"
         }) { "not a SQLite db" }
         val dest = File(packsRoot, "$id.db")
-        dest.delete()
-        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        OfflineFileTransaction.replace(tmp, dest)
         writeRev(id, rev)
         registerPacks()
         true
-    }.getOrElse { tmp.delete(); false }
+    }.getOrElse { false }
 
     fun delete(id: String) {
-        File(packsRoot, "$id.db").delete()
+        val file = File(packsRoot, "$id.db")
+        check(!file.exists() || file.delete()) { "cannot remove places pack" }
         synchronized(revsLock) {
             packsRoot.mkdirs()
             app.vela.core.util.AtomicFiles.writeText(File(packsRoot, "revs.json"), readRevs().apply { remove(id) }.toString())

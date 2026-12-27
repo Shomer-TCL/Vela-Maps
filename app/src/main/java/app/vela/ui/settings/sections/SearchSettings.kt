@@ -60,6 +60,9 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
             // The top focusable control: Back routes its DOWN here, UP from here goes back to Back.
             switchModifier = topRow,
         )
+        GroupDivider()
+        VoiceInputTest(vm, state)
+        GroupDivider()
         OtherLocationsRow()
         // Contacts-in-search (issue #243): READ_CONTACTS is asked HERE, at the point of use —
         // flipping the toggle on — never at install/onboarding. A denial leaves it off.
@@ -90,11 +93,6 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
         GroupDivider()
         QuickChipsRow(onOpenQuickChips)
         }
-
-        // What the mic and the search bar understand as commands (discussion #365), in the app
-        // language, straight from the phrase list the parser is tested against.
-        Spacer(Modifier.height(8.dp))
-        VoiceCommandList()
 
         // On-device voice search (tier-1): a PER-ENGINE picker (upstream 5d2a6636 + 137beea9).
         // Whisper (multilingual, smallest, the default) plus opt-in SenseVoice / Moonshine.
@@ -248,6 +246,8 @@ internal fun SearchSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onOpenQu
             }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        VoiceCommandList()
         Spacer(Modifier.height(24.dp))
     }
 }

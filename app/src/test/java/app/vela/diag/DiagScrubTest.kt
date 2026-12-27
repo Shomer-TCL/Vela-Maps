@@ -32,6 +32,20 @@ class DiagScrubTest {
         assertEquals("load hl=en cid=[redacted]", DiagScrub.summary("load hl=en cid=123", redact = true))
     }
 
+    @Test fun queryOnlyAndFragmentOnlyUrlsDoNotLeakSearchParameters() {
+        assertEquals("https://example.org/[redacted] failed",
+            DiagScrub.summary("https://example.org?q=private+destination failed", redact = true))
+        assertEquals("https://example.org/[redacted]",
+            DiagScrub.summary("https://example.org#private-destination", redact = true))
+    }
+
+    @Test fun credentialsAndPortsDoNotSurviveHostOnlyRedaction() {
+        assertEquals("https://example.org/[redacted]",
+            DiagScrub.summary("HTTPS://private-user:private-pass@example.org:8443/path?q=private", redact = true))
+        assertEquals("[redacted URL]",
+            DiagScrub.summary("https://invalid_host?q=private", redact = true))
+    }
+
     @Test fun reviewsProbesDropTheirDetailWhenRedacting() {
         assertEquals("[redacted]", DiagScrub.detail("reviews", "page text with a business name", redact = true))
         assertEquals("page text with a business name", DiagScrub.detail("reviews", "page text with a business name", redact = false))

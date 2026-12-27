@@ -1,4 +1,5 @@
 """Fresh-install emulator E2E. Deliberately does not exercise external map or search services."""
+import os
 import pathlib
 import re
 import subprocess
@@ -9,6 +10,8 @@ PACKAGE = "com.shomer.maps"
 ACTIVITY = PACKAGE + "/app.vela.MainActivity"
 DUMP = "/sdcard/vela-e2e.xml"
 OUT = pathlib.Path("smoke-out")
+RELEASE_TRIAL = os.environ.get("VELA_RELEASE_TRIAL") == "1"
+VIEWPORT = (1080, 1920)
 
 
 def adb(*args, check=True):
@@ -63,7 +66,8 @@ def tap(label, scrolls=0):
                     break
                 time.sleep(0.7)
         else:
-            adb("shell", "input", "swipe", "540", "1460", "540", "650", "425")
+            w, h = VIEWPORT
+            adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5), str(w // 2), str(h // 3), "425")
             time.sleep(0.65)
             box = find(label, nodes())
             if not box:
@@ -106,20 +110,74 @@ def google_free_saved():
     return item is not None and item.get("value") == "true"
 
 
-def check_privacy_screen():
+def open_settings():
+    # Compact has one search-options menu; Classic retains the direct gear.
+    surface = wait_for("map Settings entry", lambda: "compact" if find("Search options", nodes())
+                       else ("classic" if find("Settings", nodes()) else None))
+    if surface == "compact":
+        tap("Search options")
     tap("Settings")
+
+
+def check_privacy_screen():
+    open_settings()
     tap("Privacy", scrolls=8)
     # Conditional content: this control exists only when Google-free mode is active.
     wait_for("the Google-free privacy controls",
              lambda: find("Open shared Google Maps links", nodes()))
-    wait_for("persisted Google-free preference", google_free_saved)
+    if not RELEASE_TRIAL:
+        wait_for("persisted Google-free preference", google_free_saved)
+    # A non-debuggable trial cannot use run-as. The conditional Privacy UI after force-stop
+    # and relaunch above independently demonstrates the persisted setting.
 
+
+def keypad_trial():
+    """Exercise both layouts of the same optimized candidate at Flip 2 size."""
+    global VIEWPORT
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "settings", "put", "global", "vela_force_dpad", "1")
+    adb("shell", "wm", "size", "240x320")
+    adb("shell", "wm", "density", "160")
+    VIEWPORT = (240, 320)
+    launch()
+    wait_for("default compact map controls", lambda: find("Map controls", nodes()))
+    tap("Map controls")
+    wait_for("reachable Zoom in action", lambda: find("Zoom in", nodes()))
+    adb("shell", "input", "keyevent", "KEYCODE_DPAD_DOWN")
+    wait_for("menu focus", lambda: any(n.get("package") == PACKAGE and n.get("focused") == "true" for n in nodes()))
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for("map controls after Back", lambda: find("Map controls", nodes()))
+    open_settings()
+    tap("Appearance")
+    tap("Classic", scrolls=4)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for("original direct Settings gear", lambda: find("Settings", nodes()))
+    assert not find("Search options", nodes()), "Classic still shows Compact search options"
+    assert not find("Map controls", nodes()), "Classic still shows Compact map controls"
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    wait_for("Classic direct Settings gear after restart", lambda: find("Settings", nodes()))
+    assert not find("Map controls", nodes()), "Classic did not persist"
+    open_settings()
+    tap("Appearance", scrolls=4)
+    tap("Compact", scrolls=5)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for("Compact map layout after switching back", lambda: find("Map controls", nodes()))
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    wait_for("Compact map layout after restart", lambda: find("Map controls", nodes()))
+    open_settings()
+    tap("Offline maps", scrolls=8)
+    wait_for("Compact offline map landing", lambda: find("Download near me", nodes()))
+    print("PASS: optimized regular APK at 240x320; Compact default, D-pad menu and Back, Classic original gear persisted after restart, switch back to Compact persisted, compact offline maps landing.", flush=True)
 
 def main():
     OUT.mkdir(exist_ok=True)
-    variants = list(pathlib.Path("app/build/outputs/apk/debug").glob("*x86_64*.apk"))
+    variants = list(pathlib.Path("app/build/outputs/apk/" + ("release" if RELEASE_TRIAL else "debug")).glob("*x86_64*.apk"))
     if len(variants) != 1:
-        raise RuntimeError(f"Expected exactly one x86_64 debug APK; found {variants}")
+        raise RuntimeError(f"Expected exactly one x86_64 APK; found {variants}")
     installed = adb("install", str(variants[0]))
     if "Success" not in installed:
         raise RuntimeError(f"APK install failed: {installed}")
@@ -148,6 +206,10 @@ def main():
     check_privacy_screen()
     if not offline():
         raise RuntimeError("Default network reappeared during the offline test")
+    if RELEASE_TRIAL:
+        keypad_trial()
+        if not offline():
+            raise RuntimeError("Default network reappeared during the keypad trial")
     crashes = adb("logcat", "-b", "crash", "-d")
     if re.search(r"Process:\s+" + re.escape(PACKAGE) + r"(?:[^a-zA-Z0-9_.]|$)", crashes):
         raise RuntimeError(f"Vela crashed during the flow:\n{crashes}")

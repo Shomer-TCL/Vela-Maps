@@ -363,33 +363,65 @@ object OfflineMaps {
         }
     }
 
-    fun delete(region: OfflineRegion, onDone: () -> Unit) {
-        region.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
-            override fun onDelete() = onDone()
-            override fun onError(error: String) = onDone()
-        })
+    fun deleteResult(region: OfflineRegion, onDone: (Boolean) -> Unit) {
+        val operation = observeNativeDatabaseMove()
+        val once = java.util.concurrent.atomic.AtomicBoolean()
+        fun done(ok: Boolean) {
+            if (once.compareAndSet(false, true)) {
+                operation.finishBody()
+                onDone(ok)
+            }
+        }
+        runCatching {
+            region.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
+                override fun onDelete() { noteAreaDeleted(region); done(true) }
+                override fun onError(error: String) = done(false)
+            })
+        }.onFailure { done(false) }
     }
 
-    /** Give the space back. MapLibre keeps saved areas and the browsing cache in ONE SQLite file,
-     *  and deleting a region removes its rows, not the bytes: the file keeps its size until it is
-     *  packed (VACUUM). A phone that had saved and deleted a few big areas showed 5 GB of "map
-     *  data" with nothing left to delete (issue #601). Called after every area delete and by the
-     *  delete-everything path; always completes (an error is reported as done). */
-    fun packDatabase(context: Context, onDone: () -> Unit = {}) {
+    /** Packing can reclaim space, but a failed native callback is not success. */
+    fun packDatabaseResult(context: Context, onDone: (Boolean) -> Unit) {
+        val operation = observeNativeDatabaseMove()
+        val once = java.util.concurrent.atomic.AtomicBoolean()
+        fun done(ok: Boolean) {
+            if (once.compareAndSet(false, true)) {
+                operation.finishBody()
+                onDone(ok)
+            }
+        }
         runCatching {
             OfflineManager.getInstance(context).packDatabase(object : OfflineManager.FileSourceCallback {
-                override fun onSuccess() = onDone()
-                override fun onError(message: String) = onDone()
+                override fun onSuccess() = done(true)
+                override fun onError(message: String) = done(false)
             })
-        }.onFailure { onDone() }
+        }.onFailure { done(false) }
     }
 
-    /** Delete every saved area and the map along the route, then pack the database. */
-    fun deleteAll(context: Context, onDone: () -> Unit) {
-        all(context) { regions ->
-            var left = regions.size
-            if (left == 0) { packDatabase(context, onDone); return@all }
-            regions.forEach { r -> delete(r) { if (--left == 0) packDatabase(context, onDone) } }
+    /** Delete every saved area and the map along the route, then pack the database.
+     * A failed list read is not an empty database. Count completion and report any failed row. */
+    fun deleteAllResult(context: Context, onDone: (Boolean) -> Unit) {
+        val operation = observeNativeDatabaseMove()
+        val once = java.util.concurrent.atomic.AtomicBoolean()
+        fun done(ok: Boolean) {
+            if (once.compareAndSet(false, true)) {
+                operation.finishBody()
+                onDone(ok)
+            }
+        }
+        allResult(context) { result ->
+            val regions = result.getOrElse { done(false); return@allResult }
+            val left = java.util.concurrent.atomic.AtomicInteger(regions.size)
+            val allDeleted = java.util.concurrent.atomic.AtomicBoolean(true)
+            if (regions.isEmpty()) { packDatabaseResult(context, ::done); return@allResult }
+            regions.forEach { r ->
+                deleteResult(r) { ok ->
+                    if (!ok) allDeleted.set(false)
+                    if (left.decrementAndGet() == 0) {
+                        packDatabaseResult(context) { packed -> done(allDeleted.get() && packed) }
+                    }
+                }
+            }
         }
     }
 

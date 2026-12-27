@@ -10,15 +10,15 @@ import java.io.File
  */
 object AtomicFiles {
     fun writeText(file: File, text: String) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        java.io.FileOutputStream(tmp).use { out ->
-            out.write(text.toByteArray(Charsets.UTF_8))
-            out.fd.sync()
-        }
-        if (!tmp.renameTo(file)) {
-            // Some filesystems refuse to rename over an existing file: replace in two steps.
-            file.delete()
-            if (!tmp.renameTo(file)) { tmp.delete(); throw java.io.IOException("could not replace $file") }
+        val tmp = File.createTempFile(".atomic-", ".tmp", file.parentFile)
+        try {
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(text.toByteArray(Charsets.UTF_8))
+                out.fd.sync()
+            }
+            if (!tmp.renameTo(file)) throw java.io.IOException("could not replace $file atomically")
+        } finally {
+            tmp.delete()
         }
     }
 }

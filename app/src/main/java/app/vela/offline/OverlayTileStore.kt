@@ -132,7 +132,8 @@ class OverlayTileStore @Inject constructor(
     }
 
     fun delete(id: String) {
-        fileFor(id).delete()
+        val file = fileFor(id)
+        check(!file.exists() || file.delete()) { "cannot remove overlay archive" }
         synchronized(indexLock) { writeIndex(readIndex() - id) }
     }
 

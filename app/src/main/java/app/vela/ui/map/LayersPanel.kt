@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,8 +76,15 @@ import app.vela.ui.theme.isMapDark
  * the gate that decides when the button shows.
  */
 @Composable
-internal fun BoxScope.LayersCorner(vm: MapViewModel, landscapeChrome: Boolean, darkTheme: Boolean) {
+internal fun BoxScope.LayersCorner(
+    vm: MapViewModel, landscapeChrome: Boolean, darkTheme: Boolean,
+    requestOpenTick: Int = 0, hideButton: Boolean = false,
+) {
     var open by remember { mutableStateOf(false) }
+    var seen by remember { mutableStateOf(requestOpenTick) }
+    LaunchedEffect(requestOpenTick) {
+        if (requestOpenTick != seen) { seen = requestOpenTick; open = true }
+    }
     // The button takes the accent while something beyond the default map is on. 3D buildings are
     // on by default, so they do not count.
     val anyLayerOn = SatelliteLayer.on.value || Traffic.on.value || TransitLayer.on.value || Topography.on.value
@@ -92,7 +100,7 @@ internal fun BoxScope.LayersCorner(vm: MapViewModel, landscapeChrome: Boolean, d
             // this 42 dp button's center on the line the other map buttons share (#778).
             .padding(top = if (landscapeChrome) 74.dp else 128.dp, end = 23.dp),
     ) {
-        Surface(
+        if (!hideButton) Surface(
             color = mapButtonColor(darkTheme),
             shape = CircleShape,
             border = mapButtonRing(darkTheme),
@@ -247,6 +255,22 @@ private fun GroupTitle(text: String) {
 /** The tiles in rows of [COLUMNS], left to right then down, which is also the arrow-key order. */
 @Composable
 private fun TileRows(tiles: List<Tile>) {
+    if (app.vela.ui.KeypadLayout.active()) {
+        Column(Modifier.fillMaxWidth()) {
+            tiles.forEach { tile ->
+                Row(Modifier.fillMaxWidth()
+                    .then(if (tile.focus != null) Modifier.focusRequester(tile.focus) else Modifier)
+                    .dpadHighlight(RoundedCornerShape(5.dp)).dpadClickable(onClick = tile.onClick)
+                    .padding(horizontal = 5.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (tile.on) Sym.CheckCircle else SymOutlined.RadioButtonUnchecked, contentDescription = null,
+                        modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(7.dp))
+                    Text(tile.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         tiles.chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalAlignment = Alignment.Top) {

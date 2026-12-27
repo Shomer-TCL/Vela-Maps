@@ -103,15 +103,15 @@ class ObfStore @Inject constructor(
         root.mkdirs()
         check(tmp.length() > 1024) { "obf is implausibly small" }
         val dest = File(root, "$id.obf")
-        dest.delete()
-        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        OfflineFileTransaction.replace(tmp, dest)
         synchronized(indexLock) { writeIndex(readIndex() + (id to box)) }
         writeRev(id, rev)
         true
-    }.getOrElse { tmp.delete(); false }
+    }.getOrElse { false }
 
     fun delete(id: String) {
-        File(root, "$id.obf").delete()
+        val file = File(root, "$id.obf")
+        check(!file.exists() || file.delete()) { "cannot remove routing data" }
         synchronized(indexLock) { writeIndex(readIndex() - id) }
     }
 

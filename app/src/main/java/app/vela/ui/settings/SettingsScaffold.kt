@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -90,7 +91,8 @@ internal fun SettingsScaffold(
     // ring and all), so exactly one press is spent, like the bare map. Once ANY focus has existed
     // in the session, this loop lands Back on open and re-lands it when the soft-key bar teardown's
     // window churn steals it.
-    val dpadFirst = app.vela.ui.rememberDpadFirstDevice()
+    val compact = app.vela.ui.KeypadLayout.active()
+    val dpadFirst = app.vela.ui.rememberDpadFirstDevice() || compact
     if (autoFocusBack && dpadFirst && LocalSettingsPageActive.current) {
         androidx.compose.runtime.LaunchedEffect(Unit) {
             // No fixed horizon: a 2s window LOST the race when the soft-key bar teardown's focus
@@ -109,17 +111,7 @@ internal fun SettingsScaffold(
     // into the bar as you scroll), in the Settings font. Transparent over the page background like
     // the Pixel Settings app - the old always-elevated pinned bar read dated (user 2026-07-23).
     val scrollBehavior = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            androidx.compose.material3.LargeTopAppBar(
-                title = { Text(title) },
-                scrollBehavior = scrollBehavior,
-                colors = androidx.compose.material3.TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                navigationIcon = {
+    val navIcon: @Composable () -> Unit = {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
@@ -136,7 +128,21 @@ internal fun SettingsScaffold(
                     ) {
                         Icon(Sym.ArrowBack, contentDescription = stringResource(R.string.settings_back))
                     }
-                },
+                }
+    Scaffold(
+        modifier = if (compact) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            if (compact) TopAppBar(
+                title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+                navigationIcon = navIcon,
+            ) else androidx.compose.material3.LargeTopAppBar(
+                title = { Text(title) },
+                scrollBehavior = scrollBehavior,
+                colors = androidx.compose.material3.TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                navigationIcon = navIcon,
             )
         },
     ) { padding ->
@@ -144,6 +150,10 @@ internal fun SettingsScaffold(
             Modifier
                 .padding(padding)
                 .onFocusEvent { contentHasFocus = it.hasFocus }
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown) userDrove = true
+                    false
+                }
                 .dpadSwallowHorizontal()
                 // A DOWN past the last control (or stray UP) must never CLEAR focus - the vertical
                 // edge trap audit_dynamic caught on the short Saved places page (docs/dpad.md).
@@ -156,7 +166,7 @@ internal fun SettingsScaffold(
                     } else false
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (compact) 8.dp else 16.dp),
         ) {
             // 44dp minimum interactive size for every Material control on Settings pages: the
             // default 48dp box is most of the "weird empty space" around radios, buttons and

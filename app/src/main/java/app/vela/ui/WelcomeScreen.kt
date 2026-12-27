@@ -39,6 +39,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import app.vela.dpad.okKeys
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,11 +56,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -133,12 +134,13 @@ private fun WelcomeIntro(onNext: () -> Unit) {
     // centring the content on tall screens; on short ones the column grows and scrolls.
     val scroll = rememberScrollState()
     val minH = LocalConfiguration.current.screenHeightDp.dp
+    val compact = KeypadLayout.active()
     // D-pad-first (docs/dpad.md): reveal the Get-started button (below the fold on a tiny screen)
     // so it can hold focus + be seen on open. scrollTo(maxValue) is a no-op on a normal phone
     // where it already fits (maxValue 0). No-op under touch.
     val dpadFirst = rememberDpadFirstDevice()
-    LaunchedEffect(dpadFirst) {
-        if (dpadFirst) repeat(20) {
+    LaunchedEffect(dpadFirst, compact) {
+        if (dpadFirst && !compact) repeat(20) {
             if (scroll.maxValue > 0) { scroll.scrollTo(scroll.maxValue); return@LaunchedEffect }
             kotlinx.coroutines.delay(50)
         }
@@ -149,21 +151,25 @@ private fun WelcomeIntro(onNext: () -> Unit) {
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .verticalScroll(scroll)
-                .heightIn(min = minH)
-                .padding(horizontal = 28.dp, vertical = 20.dp),
+                .heightIn(min = if (compact) 0.dp else minH)
+                .padding(horizontal = if (compact) 10.dp else 28.dp, vertical = if (compact) 8.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(24.dp))
-            VelaMark(84.dp)
-            Spacer(Modifier.height(16.dp))
-            Text("Vela Maps", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
+            VelaMark(if (compact) 44.dp else 84.dp)
+            Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
+            Text(stringResource(R.string.app_name), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(R.string.welcome_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(40.dp))
+            if (compact) {
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.debug_welcome_optional_downloads), style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.height(if (compact) 4.dp else 40.dp))
             WelcomeFeature(
                 SymOutlined.VisibilityOff,
                 stringResource(R.string.welcome_feature_no_tracking_title),
@@ -179,7 +185,7 @@ private fun WelcomeIntro(onNext: () -> Unit) {
                 stringResource(R.string.welcome_feature_open_source_title),
                 stringResource(R.string.welcome_feature_open_source_body),
             )
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 40.dp))
             WelcomeButton(stringResource(R.string.welcome_get_started), onGetStarted = onNext)
             Spacer(Modifier.height(8.dp))
         }
@@ -207,19 +213,21 @@ private fun GoogleChoice(
     var useGoogle by rememberSaveable { mutableStateOf(true) }
     val scroll = rememberScrollState()
     val minH = LocalConfiguration.current.screenHeightDp.dp
+    val compact = KeypadLayout.active()
+    val context = LocalContext.current
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .verticalScroll(scroll)
-                .heightIn(min = minH)
-                .padding(horizontal = 28.dp, vertical = 20.dp),
+                .heightIn(min = if (compact) 0.dp else minH)
+                .padding(horizontal = if (compact) 10.dp else 28.dp, vertical = if (compact) 8.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(24.dp))
-            VelaMark(56.dp)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (compact) 2.dp else 24.dp))
+            VelaMark(if (compact) 32.dp else 56.dp)
+            Spacer(Modifier.height(if (compact) 4.dp else 20.dp))
             Text(
                 stringResource(R.string.welcome_google_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -232,7 +240,7 @@ private fun GoogleChoice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 28.dp))
             ChoiceCard(
                 selected = useGoogle,
                 title = stringResource(R.string.welcome_google_on_title),
@@ -252,7 +260,21 @@ private fun GoogleChoice(
             CameraChoices(avoidCameras, warnCameras, onAvoidCameras, onWarnCameras)
             Spacer(Modifier.height(12.dp))
             TripChoices(saveTrips, clearTrips, onSaveTrips, onClearTrips)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 24.dp))
+            // Keep privacy choices intact. Interface mode is separate and can be changed later.
+            Text(stringResource(R.string.keypad_layout_title), style = MaterialTheme.typography.titleMedium)
+            app.vela.ui.settings.SettingsGroup {
+                listOf(
+                    KeypadLayout.Mode.COMPACT to R.string.keypad_layout_keypad,
+                    KeypadLayout.Mode.CLASSIC to R.string.keypad_layout_touch,
+                ).forEach { (mode, label) ->
+                    app.vela.ui.settings.SelectableRow(stringResource(label), KeypadLayout.mode.value == mode,
+                        onClick = { KeypadLayout.set(context, mode) })
+                }
+            }
+            Text(stringResource(R.string.keypad_layout_summary), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
             WelcomeButton(stringResource(R.string.welcome_continue)) { onContinue(useGoogle) }
             // Only with Google on: with it off there is nothing left to choose.
             if (useGoogle) {
@@ -352,7 +374,8 @@ private fun CameraSwitch(label: String, checked: Boolean, onChange: (Boolean) ->
  *  one focus stop, and the radio inside is display only. */
 @Composable
 private fun ChoiceCard(selected: Boolean, title: String, gives: String, sends: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val compact = KeypadLayout.active()
+    val shape = RoundedCornerShape(if (compact) 10.dp else 20.dp)
     Surface(
         shape = shape,
         color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
@@ -367,7 +390,7 @@ private fun ChoiceCard(selected: Boolean, title: String, gives: String, sends: S
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(
-            Modifier.padding(start = 8.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
+            Modifier.padding(start = if (compact) 0.dp else 8.dp, end = if (compact) 8.dp else 18.dp, top = if (compact) 6.dp else 14.dp, bottom = if (compact) 6.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(horizontal = 10.dp))
@@ -422,10 +445,13 @@ private fun VelaMark(size: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun WelcomeButton(label: String, autoFocus: Boolean = true, onGetStarted: () -> Unit) {
     val fr = remember { FocusRequester() }
-    val dpadFirst = rememberDpadFirstDevice()
-    LaunchedEffect(dpadFirst) {
+    val dpadFirst = rememberDpadFirstDevice() || KeypadLayout.active()
+    val landed = remember { mutableStateOf(false) }
+    val activate = rememberUpdatedState(onGetStarted)
+    LaunchedEffect(dpadFirst, autoFocus) {
         if (dpadFirst && autoFocus) repeat(40) {
-            if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect
+            if (landed.value) return@LaunchedEffect
+            runCatching { fr.requestFocus() }
             kotlinx.coroutines.delay(50)
         }
     }
@@ -434,18 +460,14 @@ private fun WelcomeButton(label: String, autoFocus: Boolean = true, onGetStarted
             .fillMaxWidth()
             .height(52.dp)
             .focusRequester(fr)
+            .onFocusEvent { if (it.isFocused) landed.value = true }
             .dpadHighlight(RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.primary)
-            .onKeyEvent { ev ->
-                if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                    onGetStarted(); true
-                } else {
-                    false
-                }
-            }
+            .semantics { role = Role.Button; onClick { activate.value(); true } }
+            .okKeys(onClick = { activate.value() })
             .focusable()
-            .pointerInput(Unit) { detectTapGestures { onGetStarted() } },
+            .pointerInput(Unit) { detectTapGestures { activate.value() } },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -458,13 +480,14 @@ private fun WelcomeButton(label: String, autoFocus: Boolean = true, onGetStarted
 
 @Composable
 private fun WelcomeFeature(icon: ImageVector, title: String, body: String) {
+    val compact = KeypadLayout.active()
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(18.dp))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 20.dp else 30.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(if (compact) 8.dp else 18.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

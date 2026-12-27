@@ -7,6 +7,8 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -56,8 +58,19 @@ internal fun BoxScope.MapDpadTarget(
     focusRequester: FocusRequester,
     engagedState: MutableState<Boolean>,
 ) {
+    val compact = app.vela.ui.KeypadLayout.active()
     var mapEngaged by engagedState
     var mapFocused by remember { mutableStateOf(false) }
+    if (compact && state.pickOnMap == null && !state.navigating) {
+        // A non-interactive mode label leaves the map controls and focus order untouched.
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(bottom = if (state.resultsCollapsed) 100.dp else 38.dp).widthIn(max = 190.dp)) {
+            Text(stringResource(if (mapEngaged) R.string.keypad_map_hint_engaged else R.string.keypad_map_hint_controls),
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+        }
+    }
     if (mapEngaged) {
         // Screen-edge ring: unmistakable "the MAP has the keys now" signal.
         Box(
@@ -72,7 +85,7 @@ internal fun BoxScope.MapDpadTarget(
     Box(
         Modifier
             .align(Alignment.Center)
-            .size(140.dp)
+            .size(if (compact) 94.dp else 140.dp)
             .focusRequester(focusRequester)
             .onFocusChanged {
                 mapFocused = it.isFocused
@@ -186,7 +199,7 @@ internal fun BoxScope.MapDpadTarget(
                 Text(
                     stringResource(R.string.mapscreen_dpad_engage),
                     style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = if (compact) 6.dp else 14.dp, vertical = if (compact) 4.dp else 8.dp),
                 )
             }
         }

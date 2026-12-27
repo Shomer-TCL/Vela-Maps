@@ -127,7 +127,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -170,6 +169,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadHighlight
+import app.vela.ui.dpadLongClick
 import app.vela.ui.dpadFieldEscape
 import app.vela.ui.rememberDpadAutoFocus // D-pad-first initial focus (docs/dpad.md)
 import app.vela.ui.VelaMenu // D-pad-first menu (docs/dpad.md)
@@ -329,6 +329,19 @@ fun PlaceSheet(
     // The star and the Save pill are filled for a place in any list, not only a quick-saved one
     // (issue #792). The star's menu is declared here so the pill can reach the chooser beside it.
     val marked = isSaved || inAnyList
+    val compact = app.vela.ui.KeypadLayout.active()
+    var richDetails by remember(sheetKey) { mutableStateOf(initialTab != null && initialTab != "Overview") }
+    if (compact && !richDetails) {
+        KeypadPlaceSummary(
+            place = place, loading = resolving || detailsLoading, marked = isSaved,
+            onDirections = onDirections, onStart = onStartNavigation, onClose = onClose,
+            onDetails = { richDetails = true }, onToggleSave = onToggleSave,
+            onStreetView = onStreetView, onClearParking = onClearParking,
+            modifier = modifier,
+        )
+        return
+    }
+    if (compact) androidx.activity.compose.BackHandler { richDetails = false }
     var saveMenu by remember(sheetKey) { mutableStateOf(false) }
     // The listing's details fade in when a tap resolves, instead of popping in all at once.
     // While the tap is looked up, whatever the map's own data already knows shows at once (the
@@ -352,7 +365,7 @@ fun PlaceSheet(
     // swipe dismisses, and a big/fast swipe dismisses outright. So the first gentle pull minimizes
     // instead of closing. expandedState stays the reviews driver; minimizedState is only ever set from
     // peek, so the two are never both true.
-    val expandedState = remember(sheetKey) { mutableStateOf(false) }
+    val expandedState = remember(sheetKey, compact) { mutableStateOf(compact) }
     val minimizedState = remember(sheetKey) { mutableStateOf(false) }
     val screenH = LocalConfiguration.current.screenHeightDp
     // The sheet height is a hand-driven Animatable (dp), not animateDpAsState: dragging moves it
@@ -365,7 +378,7 @@ fun PlaceSheet(
     // fixed height, so a drag can't shrink it and hide the actions (user 2026-07-10). All three
     // detents equal that height, so every detent computation resolves to it and the drag can't
     // resize the sheet.
-    val singleDetent = isParking
+    val singleDetent = isParking && !compact
     // Transit stops expand FULL-SCREEN like any other place (the short-lived peek cap from earlier
     // today blocked maximizing a stop entirely - reported independently by the user and issue #71's
     // reporter within hours; with real multi-route boards the full detent has plenty to show).
@@ -385,10 +398,12 @@ fun PlaceSheet(
     val minH = if (singleDetent) screenH * 0.30f
     else if (landscapeSheet) maxOf(screenH * 0.26f, 200f).coerceAtMost(screenH * 0.55f)
     else screenH * 0.26f
-    val peekH = if (singleDetent) screenH * 0.30f
+    val peekH = if (compact) screenH * 0.86f
+    else if (singleDetent) screenH * 0.30f
     else if (landscapeSheet) landscapeExpH
     else screenH * 0.56f
-    val expH = if (singleDetent) screenH * 0.30f
+    val expH = if (compact) screenH.toFloat()
+    else if (singleDetent) screenH * 0.30f
     else if (landscapeSheet) landscapeExpH
     else screenH * 0.92f
     fun detentFor(expanded: Boolean, minimized: Boolean) = when {
@@ -418,7 +433,7 @@ fun PlaceSheet(
     // place opened pre-minimized (user 2026-07-10). Only a bump AFTER mount glides.
     var seenTick by remember { mutableStateOf(minimizeTick) }
     LaunchedEffect(minimizeTick) {
-        if (minimizeTick == seenTick) return@LaunchedEffect
+        if (minimizeTick == seenTick || compact) return@LaunchedEffect
         seenTick = minimizeTick
         // Flip the states FIRST so the extras' shrink-and-fade (SheetFold) runs CONCURRENTLY
         // with the height glide - one continuous motion, same order the drag-release path uses.
@@ -638,6 +653,7 @@ fun PlaceSheet(
     Card(
         modifier
             .coversMap() // docs/dpad.md, map keys
+            .then(if (compact) Modifier.statusBarsPadding() else Modifier)
             .fillMaxWidth()
             .layout { measurable, constraints ->
                 // Layout-phase read (see the note above): recompose-free height animation.
@@ -671,7 +687,12 @@ fun PlaceSheet(
             // Drag the handle UP to expand (reviews), DOWN to shrink, down again to dismiss.
             // TAP toggles expand/peek. The touch target is a tall (36dp) invisible strip — the
             // 4dp handle is just the visual; a fat hit-area makes it easy to grab.
-            Box(
+            if (compact) {
+                TextButton(onClick = { richDetails = false },
+                    modifier = Modifier.fillMaxWidth().focusRequester(sheetAutoFocus).dpadHighlight(RoundedCornerShape(6.dp))) {
+                    Text(stringResource(R.string.keypad_place_summary))
+                }
+            } else Box(
                 Modifier
                     .fillMaxWidth()
                     .focusRequester(sheetAutoFocus)
@@ -706,7 +727,7 @@ fun PlaceSheet(
             Box(Modifier.onGloballyPositioned { bodyY = it.positionInWindow().y }) {
             Column(
                 Modifier
-                    .nestedScroll(dismissConn)
+                    .then(if (compact) Modifier else Modifier.nestedScroll(dismissConn))
                     .verticalScroll(bodyScroll)
                     // Minimized, the skeleton fits inside the floor height, so the scrollable
                     // above has no range and never engages a drag - nothing reached dismissConn
@@ -723,7 +744,7 @@ fun PlaceSheet(
                     // Inert (enabled=false) whenever the full body is showing.
                     .dpadHighlight(RoundedCornerShape(20.dp))
                     .clickable(enabled = minimizedState.value && !singleDetent) { minimizedState.value = false }
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    .padding(start = if (compact) 6.dp else 20.dp, end = if (compact) 6.dp else 20.dp, bottom = if (compact) 6.dp else 20.dp),
             ) {
             // spacedBy keeps the circled header buttons from touching now that they carry
             // visible backgrounds (Google's circles have the same small gaps).
@@ -753,7 +774,7 @@ fun PlaceSheet(
                     place.name,
                     // titleLarge (22sp) not headlineSmall (24sp) so a longer name ("Starbucks Coffee
                     // Company") fits two lines beside the Save/Share/⋮/✕ icons instead of ellipsizing.
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     // Medium weight, a step under bold, as Google's place sheet sets the name: bold
                     // read heavy next to the rating and category lines, regular read thin.
                     fontWeight = FontWeight.Medium,
@@ -763,12 +784,8 @@ fun PlaceSheet(
                     modifier = Modifier
                         .weight(1f)
                         .dpadHighlight(RoundedCornerShape(8.dp))
+                        .dpadLongClick(onClick = { nameExpanded = !nameExpanded }, onLongClick = { copyName() })
                         .focusable()
-                        .onKeyEvent { ev ->
-                            if (ev.type == KeyEventType.KeyDown &&
-                                (ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter)
-                            ) { nameExpanded = !nameExpanded; true } else false
-                        }
                         .pointerInput(place.id) {
                             detectTapGestures(
                                 onTap = { nameExpanded = !nameExpanded },
@@ -973,11 +990,7 @@ fun PlaceSheet(
             // Website, right under the identity block so Directions is reachable WITHOUT scrolling
             // (Google's order). The actual phone number / website domain are tappable detail rows
             // lower down (below the hours), out of the way of the primary action.
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            val placeActions: @Composable () -> Unit = {
                 ActionPill(Sym.Directions, stringResource(R.string.place_directions), emphasized = true, onClick = onDirections)
                 // START, right beside Directions (issue #272). Directions opens the picker, whose
                 // own Start sits BELOW the route list - with three routes on a large-font screen
@@ -1044,6 +1057,14 @@ fun PlaceSheet(
                 if (!app.vela.ui.GoogleFree.on.value) {
                     ActionPill(Sym.Streetview, stringResource(R.string.place_street_view), onClick = onStreetView)
                 }
+            }
+            if (compact) {
+                Column(Modifier.fillMaxWidth().padding(top = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) { placeActions() }
+            } else {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) { placeActions() }
             }
 
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
@@ -4174,6 +4195,26 @@ private fun PlaceTabRow(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (app.vela.ui.KeypadLayout.active()) {
+        var menu by remember { mutableStateOf(false) }
+        val labels = tabs.map { key -> when (key) {
+            "Overview" -> stringResource(R.string.place_tab_overview)
+            "Reviews" -> stringResource(R.string.place_tab_reviews)
+            "Updates" -> stringResource(R.string.place_updates)
+            else -> key
+        } }
+        Box(modifier.fillMaxWidth()) {
+            TextButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth().dpadHighlight(RoundedCornerShape(6.dp))) {
+                Text(stringResource(R.string.keypad_place_sections) + ": " + labels[selected])
+            }
+            VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                tabs.forEachIndexed { index, key ->
+                    item((if (index == selected) "✓ " else "") + labels[index]) { menu = false; onSelect(key) }
+                }
+            }
+        }
+        return
+    }
     val tabFocus = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     val tabContent: @Composable () -> Unit = {
         tabs.forEachIndexed { i, key ->

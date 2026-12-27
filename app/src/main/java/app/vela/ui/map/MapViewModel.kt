@@ -276,6 +276,8 @@ data class MapUiState(
     val transitRoutePref: Int = 0, // 0 best, 2 fewer transfers, 3 less walking (Google's numbering)
     val transit: List<TransitItinerary> = emptyList(),
     val transitLoading: Boolean = false,
+    // Route preview is not ready to start until the current endpoint/mode request succeeds.
+    val routePlanning: Boolean = false,
     // One time per travel mode for the chooser's mode chips ("25 min" under the car glyph), the
     // way Google's chips read. The current mode's entry is its own route set; the others are
     // prefetched in the background by [MapViewModel.prefetchModeEtas]. Missing = not known yet.
@@ -402,6 +404,7 @@ data class MapUiState(
     val notices: List<Notice> = emptyList(), // pushed via the signed calibration channel
     // Offline routing (downloadable per-region CH graphs — Settings → Offline routing)
     val routingRegions: List<app.vela.offline.RoutingRegion> = emptyList(),
+    val routingCatalogLoading: Boolean = false,
     val routingInstalledIds: Set<String> = emptySet(), // region ids whose graphs are on disk
     val routingOffer: app.vela.offline.RoutingRegion? = null, // one-time "download routing for your area" prompt
     val regionExtrasMb: Map<String, Int> = emptyMap(), // places + offline map MB a region download adds, by routing region id
@@ -1377,8 +1380,13 @@ class MapViewModel @Inject constructor(
         // Invalidate publishers even if a provider catches a cancellation and returns anyway.
         routeRequestOwner = null
         routeJob?.cancel()
+        if (_state.value.routePlanning) _state.update { it.copy(routePlanning = false) }
         savedRoutesJob?.cancel()
         noTollJob?.cancel()
+        namingJob?.cancel()
+        flockRouteJob?.cancel()
+        roadFeaturesJob?.cancel()
+        routesEpoch++
     }
 
     private var modeEtaJob: Job? = null
@@ -1459,6 +1467,8 @@ class MapViewModel @Inject constructor(
      *  Best-effort, and a stale response is dropped if the query moved on. */
     fun onQueryChange(q: String) {
         val term = q.trim()
+        // An edit supersedes a submitted search, even before the next Enter.
+        if (_state.value.query.trim() != term && _state.value.searching) cancelPendingSearch()
         _state.update { st ->
             if (st.query.trim() == term) st.copy(query = q)
             else st.copy(query = q, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList())
@@ -1772,8 +1782,8 @@ class MapViewModel @Inject constructor(
      *  browse instead returns to the trip it belongs to (restore the destination + panel) —
      *  the user was hunting for a stop, not abandoning the drive. */
     fun clearSearch() {
-        openDirectionsOnResult = false
         linkMode = null
+        autoStartOnRoute = false
         suggestJob?.cancel()
         cancelSearchWork()
         narrowToView = null
@@ -1911,6 +1921,7 @@ class MapViewModel @Inject constructor(
     /** Download every region in [regions] that is not installed yet, one after another (a whole
      *  country from its state or province pieces). */
     fun downloadRoutingGraphs(regions: List<app.vela.offline.RoutingRegion>) {
+        if (storageRootRemovalBusy()) return
         if (_state.value.routingDownloadingId != null) return
         val todo = regions.filter { it.id !in _state.value.routingInstalledIds }
         if (todo.isEmpty()) return
@@ -2120,6 +2131,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun selectSaved(sp: SavedPlace) {
+        if (_state.value.searching) cancelPendingSearch()
         if (consumeAssign(sp)) return
         // A contact's address from history opens as it was saved: the person's name and the address.
         // So does a saved pin or address (discussion #681): searching "505 2nd Street" on its own
@@ -2203,16 +2215,20 @@ class MapViewModel @Inject constructor(
     // the fallback) reads the shape; anything it does not recognize runs as a plain search, so a
     // business called "Home Depot" still searches. Rule-based and on-device: no server, no model.
 
-    /** One-shot: the next search result set opens the route chooser on its top hit. */
-    @Volatile private var openDirectionsOnResult = false
-
     /** True when [q] was an intent and has been acted on; false = run it as a search. */
     private fun handleQueryIntent(q: String, near: LatLng?): Boolean {
         val lang = app.vela.ui.AppLocale.effective().language
         val intent = app.vela.core.search.QueryIntents.parse(q, lang) ?: return false
         diag.record("search", "intent ${intent::class.simpleName} for \"$q\" ($lang)")
+        val current = _state.value
+        // Do not replace a live drive or insert a stop without the user's explicit selection.
+        if ((intent is app.vela.core.search.QueryIntent.Home || intent is app.vela.core.search.QueryIntent.Work ||
+                intent is app.vela.core.search.QueryIntent.NavigateTo || intent is app.vela.core.search.QueryIntent.Route) &&
+            (current.navigating || current.pickingOrigin || current.pickingDest || current.pickingStop ||
+                current.alongRouteDest != null || current.assigningShortcut != null)) return false
         when (intent) {
             is app.vela.core.search.QueryIntent.Home -> {
+                cancelPendingSearch()
                 val home = _state.value.home ?: run { showStatus(appContext.getString(R.string.intent_home_unset)); return true }
                 _state.update { it.copy(query = q, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
                 // A BARE place under the shortcut's own name, with no lookup, as the chip opens it:
@@ -2220,14 +2236,14 @@ class MapViewModel @Inject constructor(
                 selectPlace(Place(id = home.id, name = appContext.getString(R.string.shortcut_home), location = home.location, address = home.address), lookup = false); routeToSelected()
             }
             is app.vela.core.search.QueryIntent.Work -> {
+                cancelPendingSearch()
                 val work = _state.value.work ?: run { showStatus(appContext.getString(R.string.intent_work_unset)); return true }
                 _state.update { it.copy(query = q, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
                 selectPlace(Place(id = work.id, name = appContext.getString(R.string.shortcut_work), location = work.location, address = work.address), lookup = false); routeToSelected()
             }
             is app.vela.core.search.QueryIntent.NavigateTo -> {
-                openDirectionsOnResult = true
                 _state.update { it.copy(query = intent.query) }
-                runSearch(intent.query, near)
+                runSearch(intent.query, near, openDirections = true)
             }
             is app.vela.core.search.QueryIntent.Search -> {
                 _state.update { it.copy(query = intent.query) }
@@ -2246,47 +2262,35 @@ class MapViewModel @Inject constructor(
         return true
     }
 
-    /** "A to B": the destination becomes the selected place with the chooser open, then the
-     *  origin is geocoded and set as a custom From (which re-routes). Best-effort; a miss on
-     *  either end says so instead of silently routing from the wrong place. */
+    /** "A to B": resolve both endpoints before opening the chooser, and route only once
+     *  from the exact intended From. Back or a new search cancels this same search owner. */
     private fun routeBetween(from: String, to: String, near: LatLng?) {
-        _state.update { it.copy(query = "$from → $to", searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
-        viewModelScope.launch {
-            val bias = rankBias(near)
-            // GUARD: a name that merely contains "to" ("Road to Hana", "Flights to Denver") is a
-            // place, not a trip. If the whole phrase matches a real listing by name, show the
-            // plain results instead of routing between its halves.
-            val whole = runCatching { dataSource.search("$from to $to", near, rankFrom = bias).places }.getOrDefault(emptyList())
-            if (whole.any { it.name.contains("$from to $to", ignoreCase = true) }) {
-                _state.update { it.copy(query = "$from to $to", results = whole, searching = false, resultsCollapsed = false, selected = null) }
-                return@launch
+        cancelPendingSearch()
+        val query = "$from → $to"
+        _state.update { it.copy(query = query, searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), status = null) }
+        searchJob = viewModelScope.launch {
+            val result = app.vela.core.search.RouteIntentResolver.resolve(from, to, near, rankBias(near)) { q, at, rank ->
+                if (isOnline()) dataSource.search(q, at, rankFrom = rank).places else offlineSearch(q, at)
             }
-            // A route ENDPOINT is usually a town or an address, not the nearest business whose
-            // name contains the word (on-device test: "Davis" picked "Davis Built Homes" next to
-            // the phone). Prefer an exact name match, then a result with no rating (a locality or
-            // an address), then whatever ranked first.
-            // ...and among equally exact matches, the NEAREST to the other end of the trip. A
-            // province and its capital share a name ("Montréal à Québec" drove to the label point
-            // of the province, hundreds of km past the city, discussion #365), and the label point
-            // of a region is not a place anyone drives to.
-            fun endpoint(q: String, places: List<Place>, anchor: LatLng?): Place? {
-                val exact = places.filter { it.name.equals(q, ignoreCase = true) }
-                if (exact.isNotEmpty()) {
-                    return if (anchor == null) exact.first() else exact.minByOrNull { anchor.distanceTo(it.location) }
-                }
-                return places.firstOrNull { it.rating == null && it.category == null } ?: places.firstOrNull()
-            }
-            // The ORIGIN is resolved first so it can anchor the destination: with the start known,
-            // Google ranks the destination around it too, which is what a person means by "A to B".
-            val origin = runCatching { endpoint(from, dataSource.search(from, near, rankFrom = bias).places, bias ?: near) }.getOrNull()
-            val destNear = origin?.location ?: near
-            val dest = runCatching { endpoint(to, dataSource.search(to, destNear, rankFrom = origin?.location ?: bias).places, origin?.location) }.getOrNull()
-            if (dest == null) { _state.update { it.copy(searching = false) }; showStatus(appContext.getString(R.string.intent_place_not_found, to)); return@launch }
+            ensureActive()
+            val current = _state.value
+            if (current.query != query) return@launch
             _state.update { it.copy(searching = false) }
-            selectPlace(dest)
-            routeToSelected()
-            if (origin != null) setDirectionsOrigin(origin)
-            else showStatus(appContext.getString(R.string.intent_place_not_found, from))
+            when (result) {
+                is app.vela.core.search.RouteIntentResolver.Result.PlainResults -> {
+                    if (current.directionsOpen) clearRoute()
+                    _state.update { it.copy(query = result.query, results = result.places, resultsCollapsed = false, selected = null) }
+                }
+                is app.vela.core.search.RouteIntentResolver.Result.Missing ->
+                    showStatus(appContext.getString(R.string.intent_place_not_found, result.text))
+                is app.vela.core.search.RouteIntentResolver.Result.Trip -> {
+                    if (current.navigating || current.pickingOrigin || current.pickingDest || current.pickingStop ||
+                        current.alongRouteDest != null || current.assigningShortcut != null) return@launch
+                    selectPlace(result.destination)
+                    // From is committed before the first request. No speculative route from GPS.
+                    routeToSelectedFrom(result.origin)
+                }
+            }
         }
     }
 
@@ -2404,6 +2408,15 @@ class MapViewModel @Inject constructor(
     private var moreJob: Job? = null
     private var branchFocus: Place? = null
     private var branchStripped = false
+
+    /** Back out of a lookup without changing the query or already-displayed results. */
+    fun cancelPendingSearch() {
+        suggestJob?.cancel()
+        // An explicit search exit must not leave a pending launch for another route.
+        autoStartOnRoute = false
+        linkMode = null
+        cancelSearchWork()
+    }
 
     private fun cancelSearchWork() {
         searchJob?.cancel()
@@ -2721,10 +2734,12 @@ class MapViewModel @Inject constructor(
         return false
     }
 
-    private fun runSearch(q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true) {
+    private fun runSearch(
+        q: String, near: LatLng?, remember: Boolean = true, expand: Boolean = true,
+        openDirections: Boolean = false, requestedLinkMode: TravelMode? = null, startOnResult: Boolean = false,
+    ) {
         if (q.isEmpty()) return
-        cancelSearchWork()
-        suggestJob?.cancel()
+        cancelPendingSearch()
         // Pasted coordinates ("37.77, -122.42" or a geo: string) drop a reverse-geocoded pin
         // there instead of going to the search endpoint as text - same handling a bare external
         // geo: link gets. Strict whole-string match, so addresses with numbers still search.
@@ -2761,6 +2776,19 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(recents = recentStore.recent()) }
         }
         searchJob = viewModelScope.launch {
+            // Capture the intent in THIS coroutine. No global one-shot can leak into a later
+            // ordinary search when a navigate-to or a named link is canceled.
+            fun routeHit(top: Place?) {
+                if (!openDirections || top == null) return
+                ensureActive()
+                val current = _state.value
+                if (current.navigating || current.pickingOrigin || current.pickingDest || current.pickingStop ||
+                    current.alongRouteDest != null || current.assigningShortcut != null) return
+                selectPlace(top)
+                linkMode = requestedLinkMode
+                autoStartOnRoute = startOnResult
+                routeToSelected()
+            }
             // A fresh typed search leaves any along-route browse: picks open places normally again.
             _state.update { it.copy(openListId = null, searching = true, suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList(), showSearchThisArea = false, resultsCollapsed = if (expand) false else it.resultsCollapsed, alongRouteDest = null) }
             // A pasted Google Maps SHARE LINK: try the shared-list import (issue #1). The link
@@ -2881,6 +2909,7 @@ class MapViewModel @Inject constructor(
                             it.copy(results = emptyList(), status = appContext.getString(R.string.mapvm_offline_no_data), searching = false)
                     }
                 }
+                routeHit(offline.firstOrNull())
                 return@launch
             }
             try {
@@ -2961,6 +2990,7 @@ class MapViewModel @Inject constructor(
                 // name, ask once around YOU; a close name match there replaces the far results.
                 // Category words never trigger it ("coffee" over Tokyo means Tokyo's coffee).
                 val homeHits = homeNameHits(q, near, res.places)
+                ensureActive()
                 if (homeHits.isNotEmpty()) {
                     android.util.Log.i("VelaSearch", "far view: ${homeHits.size} name match(es) near you replace ${res.places.size} far result(s)")
                     _state.update {
@@ -2970,10 +3000,7 @@ class MapViewModel @Inject constructor(
                         )
                     }
                     moreSearch = null
-                    if (openDirectionsOnResult) {
-                        openDirectionsOnResult = false
-                        homeHits.first().let { top -> selectPlace(top); routeToSelected() }
-                    }
+                    routeHit(homeHits.firstOrNull())
                     return@launch
                 }
                 if (res.places.isNotEmpty() || geocoded.isNotEmpty()) {
@@ -3014,6 +3041,7 @@ class MapViewModel @Inject constructor(
                             .take(20)
                     } else emptyList()
                     // Only for the search that asked: a failed one must not narrow a later search.
+                    ensureActive()
                     val viewBox = narrowToView.takeIf { android.os.SystemClock.elapsedRealtime() - narrowAskedMs < 30_000 }.also { narrowToView = null }
                     val shownPlaces = app.vela.core.search.AreaNarrow.inView(res.places, viewBox)
                     val shownExtra = if (viewBox == null) ambientExtra else app.vela.core.search.AreaNarrow.inView(ambientExtra, viewBox).takeIf { shownPlaces.size < res.places.size || it.size < ambientExtra.size } ?: ambientExtra
@@ -3035,16 +3063,13 @@ class MapViewModel @Inject constructor(
                     }
                     moreSearch = Triple(q, near, spanM); moreFromPage = 3; branchFocus = res.focus; branchStripped = res.strippedFocus
                     // "Navigate to X": the top hit is the destination, straight into the chooser.
-                    if (openDirectionsOnResult) {
-                        openDirectionsOnResult = false
-                        (localAddrs + addressFirst(geocoded, res.places, near, ::carries)).firstOrNull()?.let { top -> selectPlace(top); routeToSelected() }
+                    if (openDirections) {
+                        routeHit((localAddrs + addressFirst(geocoded, shownPlaces, near, ::carries)).firstOrNull())
                     } else landmarkTop?.let { top ->
                         val s = _state.value
                         if (!s.pickingOrigin && !s.pickingDest && !s.pickingStop) selectPlace(top)
                     }
                 } else {
-                    openDirectionsOnResult = false
-                    linkMode = null
                     // Online SUCCEEDED but found nothing. Don't leave a blank screen (the "POI list just
                     // isn't showing up" report): try the on-device OSM index (it may hold a small local
                     // place Google misses), and if that's empty too, say "No results" plainly.
@@ -3056,6 +3081,7 @@ class MapViewModel @Inject constructor(
                         else
                             it.copy(results = emptyList(), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = appContext.getString(R.string.mapvm_no_results, q), searching = false, offline = false)
                     }
+                    routeHit(offline.firstOrNull())
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // superseded by a newer search — don't run the fallback/error update on a dead job
@@ -3070,12 +3096,14 @@ class MapViewModel @Inject constructor(
                 ensureActive()
                 if (offline.isNotEmpty()) {
                     _state.update { it.copy(results = shownFromYou(it, offline), selected = if (it.pickingOrigin || it.pickingDest || it.pickingStop) it.selected else null, status = null, searching = false) }
+                    routeHit(offline.firstOrNull())
                 } else if (isConnectivityError(e)) {
                     // A dead connection: if there's a downloaded area the query just didn't match it, else
                     // point the user at the offline download instead of a raw "Unable to resolve host".
                     val haveArea = withContext(Dispatchers.IO) {
                         runCatching { offlinePoiStore.count() > 0 || addressStore.count() > 0 || addressStore.streetCount() > 0 }.getOrDefault(false)
                     }
+                    ensureActive()
                     val msg = if (haveArea) appContext.getString(R.string.mapvm_offline_no_match, q) else appContext.getString(R.string.mapvm_offline_no_data)
                     _state.update { it.copy(status = msg, searching = false) }
                 } else {
@@ -3250,8 +3278,10 @@ class MapViewModel @Inject constructor(
 
     fun openDeepLink(link: MapLink) {
         externalOpenOwner = Any()
+        cancelPendingSearch()
         launchLink = true
         linkMode = null
+        autoStartOnRoute = false
         // A trip still being looked up from an earlier link gives way to this one.
         linkTripJob?.cancel()
         clearLinkTrip()
@@ -3265,9 +3295,8 @@ class MapViewModel @Inject constructor(
         val action = app.vela.ui.LinkAction.mode.value
         val hasTarget = (link.lat != null && link.lng != null) || !link.query.isNullOrBlank()
         if (link.directions || (action != app.vela.ui.LinkAction.PLACE && hasTarget)) {
-            if (action == app.vela.ui.LinkAction.START) autoStartOnRoute = true
             diag.record("search", "link: ${if (link.directions) "directions" else "location"}, action $action")
-            openDirectionsLink(link)
+            openDirectionsLink(link, startOnResult = action == app.vela.ui.LinkAction.START)
             return
         }
         // A place link with no coordinate carries its feature id, whose first half is an S2 cell
@@ -3370,9 +3399,8 @@ class MapViewModel @Inject constructor(
     private class LinkPlan(val points: List<LatLng>, val dest: LatLng, val origin: LatLng?)
     @Volatile private var linkPlan: LinkPlan? = null
 
-    private fun openDirectionsLink(link: MapLink) {
+    private fun openDirectionsLink(link: MapLink, startOnResult: Boolean) {
         val me = _state.value.myLocation
-        linkMode = link.mode
         // A start at (or near) where the user is means "from here", which is the chooser's default.
         val start = link.origin?.takeUnless { o ->
             val la = o.lat; val ln = o.lng
@@ -3384,13 +3412,17 @@ class MapViewModel @Inject constructor(
         diag.record("search", "directions link: dest ${if (link.lat != null) "point" else "name"}, " +
             "start ${if (start == null) "here" else "given"}, ${stops.count { !it.via }} stop(s), ${stops.count { it.via }} dragged point(s), mode ${link.mode ?: "sticky"}")
         // A trip, not just a place to go: every place of it is shown and looked up at once.
-        if (start != null || stops.isNotEmpty()) { openTripLink(link, start, stops); return }
+        if (start != null || stops.isNotEmpty()) {
+            if (!_state.value.navigating) autoStartOnRoute = startOnResult
+            openTripLink(link, start, stops)
+            return
+        }
         val la = link.lat; val ln = link.lng
         if (la != null && ln != null) {
             val pt = LatLng(la, ln)
-            _state.update { it.copy(center = pt, centerZoom = link.zoom) }
+            _state.update { it.copy(center = pt, centerZoom = link.zoom, searching = true) }
             val owner = externalOpenOwner
-            viewModelScope.launch {
+            searchJob = viewModelScope.launch {
                 // Only a directions link pairs a name with that place's own coordinate. A place
                 // or geo: link's point can be the sharer's map center or a "near here" hint.
                 val place = (if (link.directions) linkPin(link) else null)
@@ -3398,14 +3430,18 @@ class MapViewModel @Inject constructor(
                     ?: Place(id = "pin:$la,$ln", name = appContext.getString(R.string.mapvm_dropped_pin), location = pt)
                 ensureActive()
                 if (externalOpenOwner !== owner) return@launch
+                val current = _state.value
+                _state.update { it.copy(searching = false) }
+                if (current.navigating || current.pickingOrigin || current.pickingDest || current.pickingStop) return@launch
                 selectPlace(place)
+                linkMode = link.mode
+                autoStartOnRoute = startOnResult
                 routeToSelected()
             }
         } else {
             val q = link.query ?: return
-            openDirectionsOnResult = true
             _state.update { it.copy(query = q) }
-            runSearch(q, me ?: _state.value.center)
+            runSearch(q, me ?: _state.value.center, openDirections = true, requestedLinkMode = link.mode, startOnResult = startOnResult)
         }
     }
 
@@ -3503,7 +3539,6 @@ class MapViewModel @Inject constructor(
         // the turn banner. It says so instead.
         if (_state.value.navigating) { flashStatus(appContext.getString(R.string.link_trip_while_navigating)); return }
         linkTripJob?.cancel(); cancelRouteRequest(); cancelSearchWork(); suggestJob?.cancel()
-        openDirectionsOnResult = false
         linkPlan = null
         val mids = all.filter { !it.via }
         LinkTrip.view.value = LinkTrip.View(start?.let { LinkTrip.Row(it.label) }, mids.map { LinkTrip.Row(it.label) }, LinkTrip.Row(link.label))
@@ -3591,6 +3626,7 @@ class MapViewModel @Inject constructor(
 
     /** Open [p]. [lookup] false opens it as it is, asking nothing about it (Home and Work). */
     fun selectPlace(p: Place, lookup: Boolean = true) {
+        if (_state.value.searching) cancelPendingSearch()
         // A custom map's planned route, picked from the list: its line's own sheet.
         if (p.id.startsWith(ROUTE_ROW_ID)) {
             shapeForRow(p)?.let { openShape(it, p.location); _state.update { s -> s.copy(center = p.location) } }
@@ -4597,6 +4633,7 @@ class MapViewModel @Inject constructor(
     /** Back out of the directions preview to the place sheet: drop the route,
      *  keep the place selected (so back peels one layer at a time). */
     fun clearRoute() {
+        if (_state.value.searching) cancelPendingSearch()
         _state.update { it.copy(openSavedRouteId = null) }
         // Backing out of a GPX track's trip unloads the track: a later bike trip to the same place
         // is routed as usual, and the track is no longer drawn.
@@ -5537,7 +5574,9 @@ class MapViewModel @Inject constructor(
         if (!picking) routeToSelected()
     }
 
-    fun routeToSelected() {
+    fun routeToSelected() = routeToSelectedFrom(null)
+
+    private fun routeToSelectedFrom(origin: Place?) {
         // A fresh trip is no longer the saved route it may have been opened from (openSavedRoute
         // sets the id again after calling this).
         _state.update { it.copy(routeTrafficRequested = false, openSavedRouteId = null) }
@@ -5550,7 +5589,7 @@ class MapViewModel @Inject constructor(
         voice.neural?.warmUp()
         // Start each directions session clean — don't inherit a custom origin, stops, or
         // pick-mode left over from a previous place's directions.
-        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = null, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
+        _state.update { it.copy(directionsOpen = true, directionsReversed = false, directionsOrigin = origin, pickingOrigin = false, pickingDest = false, directionsWaypoints = emptyList(), pickingStop = false) }
         // Walking back to the car is the parking spot's whole point — default to WALK there.
         // Otherwise every session opens on the STICKY last-used mode (user 2026-07-11).
         val (avTolls, avHighways, avFerries) = stickyAvoid()
@@ -6138,6 +6177,7 @@ class MapViewModel @Inject constructor(
     // still in state, so the picker's first keystroke flipped the overlay off the entry page,
     // the field lost focus after one character, and a stale list sat under the picker.
     private fun openRoutePicker(change: (MapUiState) -> MapUiState) {
+        cancelPendingSearch()
         routePickerOwner = Any()
         _state.update(change)
     }
@@ -6532,13 +6572,22 @@ class MapViewModel @Inject constructor(
     /** Pick one of the alternate routes (drawn grayed on the map / listed in the
      *  directions panel) as the active one. A provisional Google alternate (polyline + ETA only) is
      *  NAMED here — the moment you pick it — so its turn-by-turn is ready by the time you hit Start. */
+    /** A menu row refers to the exact route it displayed, not a potentially re-ranked index. */
+    fun selectRouteCandidate(candidate: Route) {
+        if (_state.value.routePlanning) return
+        val index = _state.value.routes.indexOfFirst { it === candidate }
+        if (index >= 0) selectRoute(index)
+    }
+
     fun selectRoute(index: Int) {
+        if (_state.value.routePlanning) return
         val picked = _state.value.routes.getOrNull(index) ?: return
         _state.update { it.copy(activeRoute = picked) }
         if (!picked.provisional) return
         namingJob?.cancel()
         namingJob = viewModelScope.launch {
             val named = nameIfNeeded(picked)
+            ensureActive()
             _state.update { st ->
                 val routes = st.routes.toMutableList()
                 // By identity, not index: a saved route moved to the top shifts the others (#622).
@@ -6643,8 +6692,19 @@ class MapViewModel @Inject constructor(
         // The "from" endpoint: a custom origin if set, else your live location.
         val fromPoint = s.directionsOrigin?.location ?: s.myLocation
         // reversed → from the place back to the from-point; else → from-point to the place.
-        val origin = (if (s.directionsReversed) place else fromPoint) ?: return
-        val dest = (if (s.directionsReversed) fromPoint else place) ?: return
+        if (fromPoint == null) {
+            cancelRouteRequest()
+            modeEtaJob?.cancel(); modeEtaKey = null
+            autoStartOnRoute = false
+            _state.update {
+                it.copy(routes = emptyList(), activeRoute = null, transit = emptyList(),
+                    transitLoading = false, modeEtas = emptyMap())
+            }
+            showStatus(appContext.getString(R.string.keypad_route_waiting_for_location))
+            return
+        }
+        val origin = if (s.directionsReversed) place else fromPoint
+        val dest = if (s.directionsReversed) fromPoint else place
         destination = dest
         // A Google place is asked for as the place, so the route ends at its entrance point
         // (DestinationPlaces); reroutes and rechecks to the same point ask the same way.
@@ -6678,6 +6738,9 @@ class MapViewModel @Inject constructor(
             routeTransit(origin, dest, s.directionsTimeMode, s.directionsTimeEpochSec, etaKey, ::stillWanted)
             return
         }
+        // Keep the old map line visible while fetching, but mark its figures as stale so
+        // neither the compact picker nor Start treats it as the new route.
+        _state.update { it.copy(routePlanning = true, status = null, transit = emptyList(), transitLoading = false) }
         routeJob = viewModelScope.launch {
             try {
                 val routes = if (plan == null) dataSource.directions(origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
@@ -6691,6 +6754,7 @@ class MapViewModel @Inject constructor(
                     it.copy(
                         routes = routes,
                         activeRoute = routes.firstOrNull(),
+                        routePlanning = false,
                         flockOnRoute = emptyList(), // recomputed below when the alert's on
                         transit = emptyList(), transitLoading = false,
                         status = routeFailure,
@@ -6721,13 +6785,18 @@ class MapViewModel @Inject constructor(
                 throw e // superseded by a newer route()/cleared — don't touch state on a dead job
             } catch (e: CalibrationNeededException) {
                 ensureActive()
-                if (stillWanted()) _state.update { it.copy(status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message)) }
+                if (stillWanted()) {
+                    autoStartOnRoute = false
+                    _state.update { it.copy(routePlanning = false, routes = emptyList(), activeRoute = null,
+                        status = appContext.getString(R.string.mapvm_directions_need_recalibration, e.message)) }
+                }
             } catch (e: Exception) {
                 ensureActive()
                 if (stillWanted()) {
                     autoStartOnRoute = false
                     val message = if (offlineNow()) R.string.mapvm_offline_route_missing else R.string.mapvm_route_provider_failed
-                    _state.update { it.copy(status = appContext.getString(message)) }
+                    _state.update { it.copy(routePlanning = false, routes = emptyList(), activeRoute = null,
+                        status = appContext.getString(message)) }
                 }
             }
         }
@@ -7458,6 +7527,10 @@ class MapViewModel @Inject constructor(
      *  drives the planned line from the chosen start (issue #835). */
     fun startNav() {
         val s = _state.value
+        if (s.routePlanning) {
+            showStatus(appContext.getString(R.string.place_finding_route))
+            return
+        }
         val start = if (s.directionsReversed) null else s.directionsOrigin
         val me = s.myLocation
         val demo = settingsPrefs.getBoolean("demo_drive", false)
@@ -9180,12 +9253,19 @@ class MapViewModel @Inject constructor(
         val loc = app.vela.offline.StorageLocation
         val s = _state.value
         if (s.storageMovePct != null) return
-        if (s.routingDownloadingId != null || s.poiPackDownloadingId != null || s.regionUpdatingId != null || s.navigating) {
+        if (s.routingDownloadingId != null || s.poiPackDownloadingId != null || s.regionUpdatingId != null ||
+            s.areaDownloadPct != null || s.navigating || offlineCellRemovalBusy() || areaPlacesRemovalBusy() ||
+            areaBasemapRemovalBusy() || offlineExtrasRemovalBusy() || routingGraphRemovalBusy() ||
+            regionArchiveTailRemovalBusy() || packTransferRemovalBusy() || automaticArchiveRemovalBusy() ||
+            offlineDataFileRemovalBusy() || app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext)) {
             flashStatus(appContext.getString(R.string.settings_storage_busy)); return
         }
         val from = loc.root(appContext)
         val to = loc.rootFor(appContext, target) ?: run { flashStatus(appContext.getString(R.string.settings_storage_no_card)); return }
-        if (from.absolutePath == to.absolutePath) { loc.set(appContext, target); return }
+        if (from.absolutePath == to.absolutePath) {
+            if (runCatching { loc.set(appContext, target) }.isFailure) flashStatus(appContext.getString(R.string.settings_storage_failed))
+            return
+        }
         storageMoveCancel.set(false)
         _state.update { it.copy(storageMovePct = 0) }
         downloadLaunch(appContext.getString(R.string.settings_storage)) {
@@ -9202,58 +9282,107 @@ class MapViewModel @Inject constructor(
                 delay(600) // let the map drop its archive sources
                 val rootMove = StorageRootMove(from.absolutePath, to.absolutePath)
                 synchronized(storageRootMoves) { storageRootMoves.add(rootMove) }
+                var move: app.vela.offline.OfflineFileTransaction.PreparedMove? = null
+                var dbMove: app.vela.offline.OfflineFileTransaction.PreparedMove? = null
+                var oldPath: String? = null
+                var park: java.io.File? = null
+                var databaseMove: app.vela.offline.OfflineMaps.NativeDatabaseMove? = null
+                val pathPending = java.util.concurrent.atomic.AtomicBoolean(false)
                 try {
-                    ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        loc.move(from, to, active = { !storageMoveCancel.get() }) { pct ->
+                    move = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        loc.prepareMove(from, to, active = { !storageMoveCancel.get() }) { pct ->
                             _state.update { st -> if (st.storageMovePct == pct) st else st.copy(storageMovePct = pct) }
                         }
                     }
-                    if (ok) loc.set(appContext, target)
-                } finally {
-                    synchronized(storageRootMoves) { storageRootMoves.remove(rootMove) }
-                }
-                if (ok) {
-                    // MapLibre's path change opens a new database and carries nothing over, so its
-                    // saved areas move in two steps: park it in a temp folder (which closes the old
-                    // file), copy the file, then open it at the destination.
-                    val databaseMove = app.vela.offline.OfflineMaps.observeNativeDatabaseMove()
-                    try {
-                        suspend fun setPath(path: String) = kotlinx.coroutines.withTimeoutOrNull(60_000) {
-                            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
-                                val finishPath = databaseMove.beginPathSwitch()
-                                val done = {
-                                    finishPath()
-                                    if (cont.isActive) cont.resumeWith(Result.success(Unit))
-                                }
-                                try {
-                                    org.maplibre.android.storage.FileSource.setResourcesCachePath(appContext, path,
-                                        object : org.maplibre.android.storage.FileSource.ResourcesCachePathChangeCallback {
-                                            override fun onSuccess(path: String) = done()
-                                            override fun onError(message: String) { android.util.Log.w("VelaStorage", "map database: $message"); done() }
-                                        })
-                                } catch (error: Throwable) {
-                                    finishPath()
-                                    throw error
-                                }
+                    checkNotNull(move) { "offline files not copied" }
+                    check(!storageMoveCancel.get())
+                    oldPath = org.maplibre.android.storage.FileSource.getResourcesCachePath(appContext)
+                    databaseMove = app.vela.offline.OfflineMaps.observeNativeDatabaseMove()
+                    suspend fun setPath(path: String): Boolean = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                        kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                            val finishPath = checkNotNull(databaseMove).beginPathSwitch()
+                            pathPending.set(true)
+                            fun done(ok: Boolean) {
+                                pathPending.set(false)
+                                finishPath()
+                                if (cont.isActive) cont.resumeWith(Result.success(ok))
                             }
+                            try {
+                                org.maplibre.android.storage.FileSource.setResourcesCachePath(appContext, path,
+                                    object : org.maplibre.android.storage.FileSource.ResourcesCachePathChangeCallback {
+                                        override fun onSuccess(path: String) = done(true)
+                                        override fun onError(message: String) = done(false)
+                                    })
+                            } catch (_: Exception) { done(false) }
                         }
-                        val oldDb = java.io.File(org.maplibre.android.storage.FileSource.getResourcesCachePath(appContext), "mbgl-offline.db")
-                        val park = java.io.File(appContext.cacheDir, "mbgl-park").apply { mkdirs() }
-                        setPath(park.absolutePath)
-                        kotlinx.coroutines.withContext(Dispatchers.IO) {
-                            runCatching {
-                                if (oldDb.isFile && oldDb.parentFile?.absolutePath != to.absolutePath) {
-                                    val newDb = java.io.File(to, "mbgl-offline.db")
-                                    oldDb.copyTo(newDb, overwrite = true)
-                                    if (newDb.length() == oldDb.length()) oldDb.delete()
+                    } ?: false
+                    val oldFolder = java.io.File(checkNotNull(oldPath))
+                    if (oldFolder.canonicalFile != to.canonicalFile) {
+                        val parking = java.io.File(appContext.cacheDir, "mbgl-park-" + java.util.UUID.randomUUID())
+                        check(parking.mkdirs())
+                        park = parking
+                        check(setPath(parking.absolutePath)) { "unable to close saved-area database" }
+                        dbMove = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            val transaction = app.vela.offline.OfflineFileTransaction.PreparedMove(oldFolder, to)
+                            try {
+                                // SQLite WAL may hold committed pages. Preserve it together with the base file.
+                                // A leftover journal at the destination must not be replayed against a new DB.
+                                check(!java.io.File(oldFolder, "mbgl-offline.db-journal").exists())
+                                check(!java.io.File(to, "mbgl-offline.db-journal").exists())
+                                check(!java.io.File(to, "mbgl-offline.db-shm").exists())
+                                for (name in listOf("mbgl-offline.db", "mbgl-offline.db-wal")) {
+                                    val source = java.io.File(oldFolder, name)
+                                    val dest = java.io.File(to, name)
+                                    if (source.isFile) transaction.stage(source, dest, { !storageMoveCancel.get() })
+                                    else check(!dest.exists()) { "destination database contains unrelated data" }
                                 }
-                            }
+                                transaction
+                            } catch (e: Exception) { transaction.rollback(); throw e }
                         }
-                        setPath(to.absolutePath)
-                        kotlinx.coroutines.withContext(Dispatchers.IO) { park.deleteRecursively() }
-                    } finally {
-                        databaseMove.finishBody()
+                        check(!storageMoveCancel.get())
+                        check(setPath(to.absolutePath)) { "unable to open destination saved-area database" }
                     }
+                    check(!storageMoveCancel.get())
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        checkNotNull(move).verifyAll { !storageMoveCancel.get() }
+                    }
+                    loc.set(appContext, target)
+                    ok = true
+                    _state.update { it.copy(storageMovePct = 100) }
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        // Source is now a redundant copy. Never delete it before activation.
+                        move?.cleanupSource()
+                        dbMove?.cleanupSource()
+                    }
+                } catch (failure: Exception) {
+                    android.util.Log.w("VelaStorage", "offline storage move failed", failure)
+                    // Never remove the old database; even a failed callback may have closed it.
+                    val path = oldPath
+                    if (!ok && path != null && databaseMove != null && !pathPending.get()) {
+                        val restored = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                                kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                                    val finish = checkNotNull(databaseMove).beginPathSwitch()
+                                    fun done(restored: Boolean) { finish(); if (cont.isActive) cont.resumeWith(Result.success(restored)) }
+                                    try {
+                                        org.maplibre.android.storage.FileSource.setResourcesCachePath(appContext, path,
+                                            object : org.maplibre.android.storage.FileSource.ResourcesCachePathChangeCallback {
+                                                override fun onSuccess(path: String) = done(true)
+                                                override fun onError(message: String) = done(false)
+                                            })
+                                    } catch (_: Exception) { done(false) }
+                                }
+                            } ?: false
+                        }
+                        if (restored) dbMove?.rollback()
+                    }
+                    if (!ok && !pathPending.get()) move?.rollback()
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                } finally {
+                    databaseMove?.finishBody()
+                    synchronized(storageRootMoves) { storageRootMoves.remove(rootMove) }
+                    // A parking database is safe to retain if the switch could not be confirmed.
+                    if (ok) kotlinx.coroutines.withContext(Dispatchers.IO) { park?.deleteRecursively() }
                 }
                 flashStatus(appContext.getString(if (ok) R.string.settings_storage_moved else R.string.settings_storage_failed))
             } finally {
@@ -9270,11 +9399,12 @@ class MapViewModel @Inject constructor(
 
     fun cancelStorageMove() = storageMoveCancel.set(true)
 
+    private val offlineEraseInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun storageRootRemovalBusy(): Boolean {
         val moves = synchronized(storageRootMoves) { storageRootMoves.toList() }
-        if (moves.isEmpty()) return false
         val root = app.vela.offline.StorageLocation.root(appContext).absolutePath
-        val busy = moves.any { it.from == root || it.to == root }
+        val busy = offlineEraseInProgress.get() || _state.value.storageMovePct != null || moves.any { it.from == root || it.to == root }
         if (busy) {
             android.widget.Toast.makeText(appContext, R.string.mapvm_offline_storage_removal_busy, android.widget.Toast.LENGTH_LONG).show()
         }
@@ -9287,71 +9417,94 @@ class MapViewModel @Inject constructor(
         return true
     }
 
+    fun canRemoveOfflineArea(region: org.maplibre.android.offline.OfflineRegion): Boolean =
+        !storageRootRemovalBusy() && !app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext, region)
+
     fun deleteAllOfflineData() {
         if (storageRootRemovalBusy() || offlineCellRemovalBusy() || areaPlacesRemovalBusy() || areaBasemapRemovalBusy() ||
             offlineExtrasRemovalBusy() || routingGraphRemovalBusy() || regionArchiveTailRemovalBusy() ||
             packTransferRemovalBusy() || automaticArchiveRemovalBusy() || offlineDataFileRemovalBusy() ||
             app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext)
         ) return
-        viewModelScope.launch {
-            kotlinx.coroutines.withContext(Dispatchers.IO) {
-                runCatching { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
-                runCatching { app.vela.core.data.StreetViewCache.clear(svCacheDir()) }
-                runCatching { obfStore.installedIds().forEach { obfStore.delete(it) } }
-                runCatching { poiPackStore.installedIds().forEach { poiPackStore.delete(it) } }
-                runCatching { placesStore.installedIds().forEach { placesStore.delete(it) } }
-                runCatching { basemapStore.installedIds().forEach { basemapStore.delete(it) } }
-                runCatching { overlayStore.installedIds().forEach { overlayStore.delete(it) } }
+        if (!offlineEraseInProgress.compareAndSet(false, true)) return
+        val removal = app.vela.offline.OfflineMaps.observeNativeDatabaseMove()
+        val job = viewModelScope.launch {
+            val dataDeleted = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                var success = true
+                fun attempt(operation: () -> Unit) { if (runCatching(operation).isFailure) success = false }
+                attempt { app.vela.core.data.PlaceCache.clear(placeCacheDir()) }
+                attempt { app.vela.core.data.StreetViewCache.clear(svCacheDir()) }
+                obfStore.installedIds().forEach { attempt { obfStore.delete(it) } }
+                poiPackStore.installedIds().forEach { attempt { poiPackStore.delete(it) } }
+                placesStore.installedIds().forEach { attempt { placesStore.delete(it) } }
+                basemapStore.installedIds().forEach { attempt { basemapStore.delete(it) } }
+                overlayStore.installedIds().forEach { attempt { overlayStore.delete(it) } }
                 val keep = setOf("index.json", "revs.json", "dead.json")
-                runCatching { cellStore.clearIndex() }
                 for (folder in listOf("obf", "poipacks", "places", "basemap", "overlays", "roadfeatures", "graphs", "cells", "fuelgb")) {
                     val base = if (folder in app.vela.offline.StorageLocation.FOLDERS) app.vela.offline.StorageLocation.root(appContext) else appContext.filesDir
-                    java.io.File(base, folder).listFiles()?.forEach { f ->
-                        if (f.name !in keep) runCatching { if (f.isDirectory) f.deleteRecursively() else f.delete() }
+                    val directory = java.io.File(base, folder)
+                    val entries = directory.listFiles()
+                    if (directory.exists() && entries == null) success = false
+                    entries?.forEach { file ->
+                        // User explicitly requested removal of all offline data and recovery copies.
+                        if (file.name !in keep) attempt { check(if (file.isDirectory) file.deleteRecursively() else file.delete() || !file.exists()) }
                     }
                 }
-                // The label glyph pack only serves the offline basemap, which is gone now; it comes
-                // back with the next basemap download (and heals itself if one is ever installed
-                // without it).
-                runCatching { app.vela.offline.GlyphPackStore.delete(appContext) }
+                // Only forget grouped cells once the data removal actually completed.
+                if (success) attempt { cellStore.clearIndex() }
+                attempt { app.vela.offline.GlyphPackStore.delete(appContext) }
+                success
             }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
-            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
-                app.vela.offline.OfflineMaps.deleteAll(appContext) { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-            }
-            clearMapCache(flash = false)
-            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
-                app.vela.offline.OfflineMaps.packDatabase(appContext) { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-            }
+            val nativeDeleted = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                    app.vela.offline.OfflineMaps.deleteAllResult(appContext) { if (cont.isActive) cont.resumeWith(Result.success(it)) }
+                }
+            } ?: false
+            val cacheCleared = clearMapCache(flash = false)
             _state.update {
                 it.copy(
-                    routingInstalledIds = obfStore.installedIds(), poiPackInstalledIds = poiPackStore.installedIds(), cellsInstalled = emptyList(),
+                    routingInstalledIds = obfStore.installedIds(), poiPackInstalledIds = poiPackStore.installedIds(), cellsInstalled = cellStore.installed(),
                     placesOverlays = emptyList(), basemapArchive = null, buildingOverlays = emptyList(), addressOverlays = emptyList(),
                 )
             }
             refreshPlacesOverlays()
-            flashStatus(appContext.getString(R.string.mapvm_offline_all_deleted))
+            refreshBasemapArchive()
+            flashStatus(appContext.getString(if (dataDeleted && nativeDeleted && cacheCleared) R.string.mapvm_offline_all_deleted else R.string.offline_operation_incomplete))
         }
+        job.invokeOnCompletion { removal.finishBody(); offlineEraseInProgress.set(false) }
     }
 
     /** Clear MapLibre's ambient (browsing) tile cache. Saved offline areas are untouched -
      *  clearAmbientCache only drops the cache the map filled while browsing. Packs the database
      *  after, so the cleared bytes leave the file (issue #601). */
-    suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
-        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-            runCatching {
-                org.maplibre.android.offline.OfflineManager.getInstance(appContext).clearAmbientCache(
-                    object : org.maplibre.android.offline.OfflineManager.FileSourceCallback {
-                        override fun onSuccess() { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-                        override fun onError(message: String) { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-                    },
-                )
-            }.onFailure { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-        }
-        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-            app.vela.offline.OfflineMaps.packDatabase(appContext) { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
-        }
-        if (flash) flashStatus(appContext.getString(R.string.settings_map_cache_cleared))
+    suspend fun clearMapCache(flash: Boolean = true): Boolean = kotlinx.coroutines.withContext(Dispatchers.Main) {
+        if (flash && (storageRootRemovalBusy() || app.vela.offline.OfflineMaps.nativeRemovalBusy(appContext))) return@withContext false
+        val operation = app.vela.offline.OfflineMaps.observeNativeDatabaseMove()
+        try {
+        val cleared = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                val finish = operation.beginPathSwitch()
+                fun done(ok: Boolean) { finish(); if (cont.isActive) cont.resumeWith(Result.success(ok)) }
+                runCatching {
+                    org.maplibre.android.offline.OfflineManager.getInstance(appContext).clearAmbientCache(
+                        object : org.maplibre.android.offline.OfflineManager.FileSourceCallback {
+                            override fun onSuccess() = done(true)
+                            override fun onError(message: String) = done(false)
+                        },
+                    )
+                }.onFailure { done(false) }
+            }
+        } ?: false
+        val packed = kotlinx.coroutines.withTimeoutOrNull(60_000) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                app.vela.offline.OfflineMaps.packDatabaseResult(appContext) { if (cont.isActive) cont.resumeWith(Result.success(it)) }
+            }
+        } ?: false
+        val success = cleared && packed
+        if (flash) flashStatus(appContext.getString(if (success) R.string.settings_map_cache_cleared else R.string.offline_operation_incomplete))
+        success
+        } finally { operation.finishBody() }
     }
 
     /**
@@ -9390,6 +9543,7 @@ class MapViewModel @Inject constructor(
     private val tileKbByRegion = HashMap<String, Double>()
 
     fun startAreaPick() {
+        if (storageRootRemovalBusy()) return
         _state.update { it.copy(areaPicking = true, areaPick = null) }
         refreshAreaPick()
     }
@@ -9485,6 +9639,7 @@ class MapViewModel @Inject constructor(
     /** Save the framed area ([MapUiState.areaPick]), plus the region around it when [withRegion],
      *  or only the region's grid cells the frame touches when [withCells] (SPEC 7.6). */
     fun downloadPickedArea(withRegion: Boolean, withCells: Boolean = false) {
+        if (storageRootRemovalBusy()) return
         val plan = _state.value.areaPick ?: return
         if (plan.tooLarge || _state.value.areaDownloadPct != null) return // one area at a time
         cancelAreaPick()
@@ -9603,13 +9758,13 @@ class MapViewModel @Inject constructor(
     fun deleteCellRegion(regionId: String) {
         if (storageRootRemovalBusy() || offlineCellRemovalBusy(regionId)) return
         viewModelScope.launch {
-            kotlinx.coroutines.withContext(Dispatchers.IO) { cellStore.deleteRegion(regionId) }
+            val removed = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { cellStore.deleteRegion(regionId) }.isSuccess }
             (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown()
             _state.update {
                 it.copy(routingInstalledIds = obfStore.installedIds(), poiPackInstalledIds = poiPackStore.installedIds(), cellsInstalled = cellStore.installed())
             }
             refreshPlacesOverlays()
-            showStatus(appContext.getString(R.string.mapvm_offline_routing_removed))
+            showStatus(appContext.getString(if (removed) R.string.mapvm_offline_routing_removed else R.string.offline_operation_incomplete))
         }
     }
 
@@ -10697,8 +10852,10 @@ class MapViewModel @Inject constructor(
 
     /** Reflect what's installed + fetch the obf region catalog. */
     fun refreshRoutingRegions() {
-        _state.update { it.copy(routingInstalledIds = obfStore.installedIds()) }
+        if (_state.value.routingCatalogLoading) return
+        _state.update { it.copy(routingInstalledIds = obfStore.installedIds(), routingCatalogLoading = true) }
         viewModelScope.launch {
+            try {
             val regions = regionCatalog.manifest(app.vela.core.config.VelaLinks.obfManifest())
             _state.update { it.copy(routingRegions = regions) }
             val extras = regionExtrasMb(regions)
@@ -10713,12 +10870,14 @@ class MapViewModel @Inject constructor(
                     poiPackInstalledRevs = poiPackStore.installedIds().associateWith { id -> poiPackStore.installedRev(id) },
                 )
             }
+            } finally { _state.update { it.copy(routingCatalogLoading = false) } }
         }
     }
 
     /** Download + install [region]'s obf for fully-offline routing in that area, then the
      *  region's PLACE pack (whole-region POIs + addresses) so search/geocoding covers it offline too. */
     fun downloadRoutingGraph(region: app.vela.offline.RoutingRegion) {
+        if (storageRootRemovalBusy()) return
         if (_state.value.routingDownloadingId != null) return
         val observation = observeRoutingGraph(region.id)
         val archiveTail = RegionArchiveTail()
@@ -11012,6 +11171,7 @@ class MapViewModel @Inject constructor(
 
     /** Re-pull the newer cells of [regionId] (Offline maps > Downloaded, the row's Update). */
     fun updateCells(regionId: String) {
+        if (storageRootRemovalBusy()) return
         val cells = _state.value.cellUpdates[regionId].orEmpty()
         if (cells.isNotEmpty()) downloadCells(cells)
     }
@@ -11055,6 +11215,7 @@ class MapViewModel @Inject constructor(
     }
 
     fun updateRegion(region: app.vela.offline.RoutingRegion) {
+        if (storageRootRemovalBusy()) return
         if (_state.value.poiPackDownloadingId != null || _state.value.routingDownloadingId != null || _state.value.regionUpdatingId != null) return
         regionCancel.set(false)
         _state.update { it.copy(regionUpdatingId = region.id, regionDownloadName = region.name, regionFilePct = 0) }
@@ -11074,6 +11235,7 @@ class MapViewModel @Inject constructor(
     /** The rows' Update for every region that has one, in turn under one download card (issue
      *  #801). Cancel stops after the region in hand. */
     fun updateAllRegions() {
+        if (storageRootRemovalBusy()) return
         if (_state.value.poiPackDownloadingId != null || _state.value.routingDownloadingId != null || _state.value.regionUpdatingId != null) return
         val regions = regionsWithUpdates()
         if (regions.isEmpty()) return
@@ -11233,6 +11395,7 @@ class MapViewModel @Inject constructor(
         packFor(region)?.takeIf { app.vela.offline.RegionPacks.autoWith(region, it) && it.id !in _state.value.poiPackInstalledIds }
 
     fun downloadPoiPackFor(region: app.vela.offline.RoutingRegion, update: Boolean = false) {
+        if (storageRootRemovalBusy()) return
         if (_state.value.poiPackDownloadingId != null || _state.value.routingDownloadingId != null) return
         val observation = observePackTransfer()
         regionCancel.set(false)
@@ -11291,28 +11454,29 @@ class MapViewModel @Inject constructor(
         if (regionArchiveTailRemovalBusy(id, box, packToRemove) ||
             (packToRemove != null && packTransferRemovalBusy(packToRemove))
         ) return
-        obfStore.delete(id)
-        if (packToRemove != null) poiPackStore.delete(packToRemove)
-        runCatching { cellStore.deleteRegion(id) } // and any grid cells of it (their places slices sit inside its box anyway)
+        var removed = runCatching { obfStore.delete(id) }.isSuccess
+        if (removed && packToRemove != null) removed = runCatching { poiPackStore.delete(packToRemove) }.isSuccess
+        if (removed) removed = runCatching { cellStore.deleteRegion(id) }.isSuccess // and any grid cells of it (their places slices sit inside its box anyway)
         // The open places archives that came with this region go too: any whose bbox center sits
         // inside the region's box, plus a same-id archive.
-        runCatching {
+        if (removed) removed = runCatching {
             (listOf(id) + (box?.let { placesStore.idsInside(it[0], it[1], it[2], it[3]) } ?: emptyList()))
                 .distinct().forEach { placesStore.delete(it) }
             (listOf(id) + (box?.let { basemapStore.idsInside(it[0], it[1], it[2], it[3]) } ?: emptyList()))
                 .distinct().forEach { basemapStore.delete(it) }
-        }
+        }.isSuccess
         refreshPlacesOverlays()
         (routeEngine as? app.vela.core.data.ObfRouteEngine)?.shutdown() // drop cached readers for the removed region
         _state.update {
             it.copy(routingInstalledIds = obfStore.installedIds(), poiPackInstalledIds = poiPackStore.installedIds(), cellsInstalled = cellStore.installed())
         }
-        showStatus(appContext.getString(R.string.mapvm_offline_routing_removed))
+        showStatus(appContext.getString(if (removed) R.string.mapvm_offline_routing_removed else R.string.offline_operation_incomplete))
     }
 
     /** When a map region is downloaded for offline use, also pull its POIs from
      *  OSM/Overpass into the on-device index so search works there with no signal. */
     fun downloadOfflinePois(south: Double, west: Double, north: Double, east: Double) {
+        if (storageRootRemovalBusy()) return
         val observation = observePackTransfer()
         downloadLaunch(appContext.getString(R.string.download_label_offline_places)) {
             try {

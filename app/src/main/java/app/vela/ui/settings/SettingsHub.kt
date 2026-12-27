@@ -16,9 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.vela.ui.KeypadLayout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +60,9 @@ internal fun SettingsHub(
     onBack: () -> Unit,
 ) {
     val returnFocus = remember { FocusRequester() }
+    val compact = KeypadLayout.active()
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var lastMatch by rememberSaveable { mutableStateOf<String?>(null) }
     SettingsScaffold(
         title = stringResource(R.string.settings_title),
         onBack = onBack,
@@ -64,13 +73,12 @@ internal fun SettingsHub(
         // row's measured Y, which died with the long page - a match now OPENS ITS SPOKE instead.
         // The index is static (label resource -> section); matching is a simple contains() on the
         // localized label, same as before.
-        var searchQuery by remember { mutableStateOf("") }
         // Filled search pill (no outline - the outlined field read dated, user 2026-07-23). Token
         // colors so Material You / light / dark / AMOLED all theme it; the indicator lines are
         // transparent so it reads as one soft container, like the app's own map search bar.
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = { searchQuery = it; lastMatch = null },
             singleLine = true,
             shape = androidx.compose.foundation.shape.CircleShape,
             colors = settingsFieldColors(),
@@ -97,6 +105,7 @@ internal fun SettingsHub(
         if (searchQuery.isNotBlank()) {
             val matches = SEARCH_INDEX.map { (res, section) -> stringResource(res) to section }
                 .filter { it.first.contains(searchQuery.trim(), ignoreCase = true) }
+                .distinct()
                 .take(10)
             if (matches.isEmpty()) {
                 Text(
@@ -107,14 +116,15 @@ internal fun SettingsHub(
                 )
             }
             matches.forEach { (label, section) ->
+                val restore = returnTo == section && lastMatch == label && LocalSettingsPageActive.current
                 Row(
-                    Modifier
+                    (if (restore) Modifier.restoreHubFocus(returnFocus) else Modifier)
                         .fillMaxWidth()
                         .padding(vertical = 3.dp)
                         .clip(DpadShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
                         .dpadHighlight(DpadShape(16.dp))
-                        .dpadClickable { searchQuery = ""; onOpen(section, label) }
+                        .dpadClickable { lastMatch = label; onOpen(section, label) }
                         .padding(vertical = 10.dp, horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -132,100 +142,112 @@ internal fun SettingsHub(
             return@SettingsScaffold
         }
         @Composable
-        fun rowModifier(section: SettingsSection, first: Boolean): Modifier {
+        fun rowModifier(section: SettingsSection): Modifier {
             var m: Modifier = Modifier
             if (section == returnTo && LocalSettingsPageActive.current) m = m.dpadAutoFocus(returnFocus)
             return m
         }
-        HubRow(
-            icon = SymOutlined.Palette,
-            title = stringResource(R.string.settings_appearance),
-            subtitle = stringResource(R.string.settings_hub_appearance_sub),
-            modifier = rowModifier(SettingsSection.APPEARANCE, first = true),
-            onClick = { onOpen(SettingsSection.APPEARANCE, null) },
+        val order = if (compact) listOf(
+            SettingsSection.APPEARANCE, SettingsSection.MAP, SettingsSection.NAVIGATION, SettingsSection.OFFLINE, SettingsSection.SEARCH, SettingsSection.VOICE,
+            SettingsSection.SAVED_PLACES, SettingsSection.PLACES, SettingsSection.PRIVACY, SettingsSection.PERFORMANCE, SettingsSection.DIAGNOSTICS, SettingsSection.ABOUT
+        ) else listOf(
+            SettingsSection.APPEARANCE, SettingsSection.MAP, SettingsSection.PLACES, SettingsSection.NAVIGATION, SettingsSection.VOICE, SettingsSection.SEARCH,
+            SettingsSection.SAVED_PLACES, SettingsSection.OFFLINE, SettingsSection.PRIVACY, SettingsSection.PERFORMANCE, SettingsSection.DIAGNOSTICS, SettingsSection.ABOUT
         )
-        HubRow(
-            icon = SymOutlined.Map,
-            title = stringResource(R.string.settings_map),
-            subtitle = stringResource(R.string.settings_hub_map_sub),
-            modifier = rowModifier(SettingsSection.MAP, first = false),
-            onClick = { onOpen(SettingsSection.MAP, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Storefront,
-            title = stringResource(R.string.settings_places),
-            subtitle = stringResource(R.string.settings_hub_places_sub),
-            modifier = rowModifier(SettingsSection.PLACES, first = false),
-            onClick = { onOpen(SettingsSection.PLACES, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Navigation,
-            title = stringResource(R.string.settings_navigation),
-            subtitle = stringResource(R.string.settings_hub_navigation_sub),
-            modifier = rowModifier(SettingsSection.NAVIGATION, first = false),
-            onClick = { onOpen(SettingsSection.NAVIGATION, null) },
-        )
-        HubRow(
-            icon = SymOutlined.VolumeUp,
-            title = stringResource(R.string.settings_voice),
-            // A voice download keeps its progress visible from the hub (it used to sit at the top
-            // of the Voice section precisely so a collapsed library couldn't hide it).
-            subtitle = if (state.voiceDownloadingId != null) {
-                if (state.voiceInstalling) stringResource(R.string.settings_voice_search_installing)
-                else stringResource(R.string.settings_voice_search_downloading, ((state.voiceDownloadPct ?: 0f) * 100).toInt())
-            } else stringResource(R.string.settings_hub_voice_sub),
-            modifier = rowModifier(SettingsSection.VOICE, first = false),
-            onClick = { onOpen(SettingsSection.VOICE, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Mic,
-            title = stringResource(R.string.settings_search),
-            subtitle = stringResource(R.string.settings_hub_search_sub),
-            modifier = rowModifier(SettingsSection.SEARCH, first = false),
-            onClick = { onOpen(SettingsSection.SEARCH, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Star,
-            title = stringResource(R.string.settings_saved_places),
-            subtitle = stringResource(R.string.settings_hub_saved_sub),
-            modifier = rowModifier(SettingsSection.SAVED_PLACES, first = false),
-            onClick = { onOpen(SettingsSection.SAVED_PLACES, null) },
-        )
-        HubRow(
-            icon = SymOutlined.CloudDownload,
-            title = stringResource(R.string.settings_offline),
-            subtitle = stringResource(R.string.settings_hub_offline_sub),
-            modifier = rowModifier(SettingsSection.OFFLINE, first = false),
-            onClick = { onOpen(SettingsSection.OFFLINE, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Shield,
-            title = stringResource(R.string.settings_privacy),
-            subtitle = stringResource(R.string.settings_hub_privacy_sub),
-            modifier = rowModifier(SettingsSection.PRIVACY, first = false),
-            onClick = { onOpen(SettingsSection.PRIVACY, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Speed,
-            title = stringResource(R.string.settings_performance),
-            subtitle = stringResource(R.string.settings_hub_performance_sub),
-            modifier = rowModifier(SettingsSection.PERFORMANCE, first = false),
-            onClick = { onOpen(SettingsSection.PERFORMANCE, null) },
-        )
-        HubRow(
-            icon = SymOutlined.BugReport,
-            title = stringResource(R.string.settings_diagnostics),
-            subtitle = stringResource(R.string.settings_hub_diagnostics_sub),
-            modifier = rowModifier(SettingsSection.DIAGNOSTICS, first = false),
-            onClick = { onOpen(SettingsSection.DIAGNOSTICS, null) },
-        )
-        HubRow(
-            icon = SymOutlined.Info,
-            title = stringResource(R.string.settings_about),
-            subtitle = stringResource(R.string.settings_hub_about_sub),
-            modifier = rowModifier(SettingsSection.ABOUT, first = false),
-            onClick = { onOpen(SettingsSection.ABOUT, null) },
-        )
+        order.forEach { section -> key(section) {
+            when (section) {
+                SettingsSection.APPEARANCE -> HubRow(
+                        icon = SymOutlined.Palette,
+                        title = stringResource(R.string.settings_appearance),
+                        subtitle = stringResource(R.string.settings_hub_appearance_sub),
+                        modifier = rowModifier(SettingsSection.APPEARANCE),
+                        onClick = { onOpen(SettingsSection.APPEARANCE, null) },
+                    )
+                SettingsSection.MAP -> HubRow(
+                        icon = SymOutlined.Map,
+                        title = stringResource(R.string.settings_map),
+                        subtitle = stringResource(R.string.settings_hub_map_sub),
+                        modifier = rowModifier(SettingsSection.MAP),
+                        onClick = { onOpen(SettingsSection.MAP, null) },
+                    )
+                SettingsSection.PLACES -> HubRow(
+                        icon = SymOutlined.Storefront,
+                        title = stringResource(R.string.settings_places),
+                        subtitle = stringResource(R.string.settings_hub_places_sub),
+                        modifier = rowModifier(SettingsSection.PLACES),
+                        onClick = { onOpen(SettingsSection.PLACES, null) },
+                    )
+                SettingsSection.NAVIGATION -> HubRow(
+                        icon = SymOutlined.Navigation,
+                        title = stringResource(R.string.settings_navigation),
+                        subtitle = stringResource(R.string.settings_hub_navigation_sub),
+                        modifier = rowModifier(SettingsSection.NAVIGATION),
+                        onClick = { onOpen(SettingsSection.NAVIGATION, null) },
+                    )
+                SettingsSection.VOICE -> HubRow(
+                        icon = SymOutlined.VolumeUp,
+                        title = stringResource(R.string.settings_voice),
+                        // A voice download keeps its progress visible from the hub (it used to sit at the top
+                        // of the Voice section precisely so a collapsed library couldn't hide it).
+                        subtitle = if (state.voiceDownloadingId != null) {
+                            if (state.voiceInstalling) stringResource(R.string.settings_voice_search_installing)
+                            else stringResource(R.string.settings_voice_search_downloading, ((state.voiceDownloadPct ?: 0f) * 100).toInt())
+                        } else stringResource(R.string.settings_hub_voice_sub),
+                        modifier = rowModifier(SettingsSection.VOICE),
+                        onClick = { onOpen(SettingsSection.VOICE, null) },
+                    )
+                SettingsSection.SEARCH -> HubRow(
+                        icon = SymOutlined.Mic,
+                        title = stringResource(R.string.settings_search),
+                        subtitle = stringResource(R.string.settings_hub_search_sub),
+                        modifier = rowModifier(SettingsSection.SEARCH),
+                        onClick = { onOpen(SettingsSection.SEARCH, null) },
+                    )
+                SettingsSection.SAVED_PLACES -> HubRow(
+                        icon = SymOutlined.Star,
+                        title = stringResource(R.string.settings_saved_places),
+                        subtitle = stringResource(R.string.settings_hub_saved_sub),
+                        modifier = rowModifier(SettingsSection.SAVED_PLACES),
+                        onClick = { onOpen(SettingsSection.SAVED_PLACES, null) },
+                    )
+                SettingsSection.OFFLINE -> HubRow(
+                        icon = SymOutlined.CloudDownload,
+                        title = stringResource(R.string.settings_offline),
+                        subtitle = stringResource(R.string.settings_hub_offline_sub),
+                        modifier = rowModifier(SettingsSection.OFFLINE),
+                        onClick = { onOpen(SettingsSection.OFFLINE, null) },
+                    )
+                SettingsSection.PRIVACY -> HubRow(
+                        icon = SymOutlined.Shield,
+                        title = stringResource(R.string.settings_privacy),
+                        subtitle = stringResource(R.string.settings_hub_privacy_sub),
+                        modifier = rowModifier(SettingsSection.PRIVACY),
+                        onClick = { onOpen(SettingsSection.PRIVACY, null) },
+                    )
+                SettingsSection.PERFORMANCE -> HubRow(
+                        icon = SymOutlined.Speed,
+                        title = stringResource(R.string.settings_performance),
+                        subtitle = stringResource(R.string.settings_hub_performance_sub),
+                        modifier = rowModifier(SettingsSection.PERFORMANCE),
+                        onClick = { onOpen(SettingsSection.PERFORMANCE, null) },
+                    )
+                SettingsSection.DIAGNOSTICS -> HubRow(
+                        icon = SymOutlined.BugReport,
+                        title = stringResource(R.string.settings_diagnostics),
+                        subtitle = stringResource(R.string.settings_hub_diagnostics_sub),
+                        modifier = rowModifier(SettingsSection.DIAGNOSTICS),
+                        onClick = { onOpen(SettingsSection.DIAGNOSTICS, null) },
+                    )
+                SettingsSection.ABOUT -> HubRow(
+                        icon = SymOutlined.Info,
+                        title = stringResource(R.string.settings_about),
+                        subtitle = stringResource(R.string.settings_hub_about_sub),
+                        modifier = rowModifier(SettingsSection.ABOUT),
+                        onClick = { onOpen(SettingsSection.ABOUT, null) },
+                    )
+                else -> Unit
+            }
+        } }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -238,29 +260,31 @@ private fun HubRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val compact = KeypadLayout.active()
+    val shape = DpadShape(if (compact) 10.dp else 26.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
+            .padding(vertical = if (compact) 1.dp else 3.dp)
             // Filled M3 card per category row, no outline (the bordered boxes read dated - user
             // 2026-07-23). surfaceContainer is a theme token, so Material You tints it and the
             // AMOLED scheme's stepped near-blacks keep the rows visible on true black. The focus
             // ring draws over the same rounded shape when the row is focused.
-            .clip(DpadShape(26.dp))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .dpadHighlight(DpadShape(26.dp))
+            .dpadHighlight(shape)
             .dpadClickable(onClick = onClick)
-            .padding(vertical = 16.dp, horizontal = 18.dp),
+            .padding(vertical = if (compact) 8.dp else 16.dp, horizontal = if (compact) 10.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Outlined stock-style glyph in the quiet ink (single-ink rule - never the teal primary).
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(if (compact) 10.dp else 18.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium)
             Text(
                 subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -276,6 +300,7 @@ private fun HubRow(
  */
 private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     // Appearance
+    R.string.keypad_layout_title to SettingsSection.APPEARANCE,
     R.string.settings_follow_system to SettingsSection.APPEARANCE,
     R.string.settings_theme_light to SettingsSection.APPEARANCE,
     R.string.settings_theme_dark to SettingsSection.APPEARANCE,
@@ -458,3 +483,20 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_support to SettingsSection.ABOUT,
     R.string.settings_version to SettingsSection.ABOUT,
 )
+
+
+/** A settings page entered with explicit keypad mode can restore focus even on a device reporting
+ *  a touchscreen. Wait for confirmation instead of treating a non-throwing request as a landing. */
+@Composable
+private fun Modifier.restoreHubFocus(requester: FocusRequester): Modifier {
+    val keypad = KeypadLayout.active() || app.vela.ui.rememberDpadFirstDevice()
+    val landed = remember { mutableStateOf(false) }
+    LaunchedEffect(keypad, requester) {
+        if (keypad) repeat(40) {
+            if (landed.value) return@LaunchedEffect
+            runCatching { requester.requestFocus() }
+            kotlinx.coroutines.delay(50)
+        }
+    }
+    return this.focusRequester(requester).onFocusEvent { if (it.isFocused) landed.value = true }
+}

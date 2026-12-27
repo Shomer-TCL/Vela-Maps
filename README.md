@@ -1,5 +1,7 @@
 # Shomer Maps
 
+**App layout:** Compact is the default, with simplified map, search, place, route, settings, and offline-map screens. Switch to Classic for the original interface under Settings → Appearance → App layout. Both use the same app data, maps, routes and reliability improvements.
+
 The maps and navigation app of the Shomer ROM for the TCL Flip 2 (4058G, Android 11, keypad, no
 touch screen). It is [Vela Maps](https://github.com/PimpinPumpkin/Vela) by PimpinPumpkin and
 contributors, built under the Shomer package name. The app runs fully by D-pad

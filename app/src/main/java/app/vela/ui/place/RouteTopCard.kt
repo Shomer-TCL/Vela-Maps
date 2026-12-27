@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -94,19 +95,21 @@ fun RouteTopCard(
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val keypad = app.vela.ui.KeypadLayout.active()
+    val controlSize = if (keypad) 34.dp else 40.dp
     // A trip from a link: while its places are looked up the card lists them as the link names
     // them, and nothing on it can be edited until they have all answered.
     val link = LinkTrip.view.value
     val resolving = link?.resolving == true
     Card(
-        modifier.coversMap().fillMaxWidth(),
+        modifier = modifier.coversMap().fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         // Same tone as the search bar it replaces, so the top chrome reads as one family.
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)) {
-            IconButton(onClick = onClose, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 2.dp, top = if (keypad) 3.dp else 6.dp, bottom = if (keypad) 3.dp else 6.dp)) {
+            IconButton(onClick = onClose, modifier = Modifier.size(controlSize).dpadHighlight(CircleShape)) {
                 Icon(
                     Sym.ArrowBack,
                     contentDescription = stringResource(R.string.place_close_directions),
@@ -248,7 +251,7 @@ fun RouteTopCard(
                         }
                     }
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(controlSize).dpadHighlight(CircleShape)) {
                             Icon(
                                 Sym.MoreVert,
                                 contentDescription = stringResource(R.string.exp_chooser_more),
@@ -268,7 +271,7 @@ fun RouteTopCard(
                         }
                     }
                 }
-                IconButton(onClick = onSwap, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+                IconButton(onClick = onSwap, modifier = Modifier.size(controlSize).dpadHighlight(CircleShape)) {
                     Icon(
                         Sym.SwapVert,
                         contentDescription = stringResource(R.string.place_swap_start_destination),
@@ -278,7 +281,7 @@ fun RouteTopCard(
                 // With stops in play the labeled Add-stop row is gone (the stops summary row took
                 // its slot), so adding ANOTHER stop gets this compact + under the swap.
                 if (!googleStyle && showStopControls && onAddStop != null && stops.isNotEmpty()) {
-                    IconButton(onClick = onAddStop, modifier = Modifier.size(40.dp).dpadHighlight(CircleShape)) {
+                    IconButton(onClick = onAddStop, modifier = Modifier.size(controlSize).dpadHighlight(CircleShape)) {
                         Icon(
                             Sym.Add,
                             contentDescription = stringResource(R.string.place_add_stop),
@@ -311,11 +314,12 @@ private fun EndpointRow(
     trailing: (@Composable () -> Unit)? = null,
     glyph: @Composable () -> Unit,
 ) {
+    val keypad = app.vela.ui.KeypadLayout.active()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(ENDPOINT_ROW)
+            .then(if (keypad) Modifier.heightIn(min = 30.dp).padding(vertical = 2.dp) else Modifier.height(ENDPOINT_ROW))
             .then(
                 if (onClick != null) {
                     Modifier
@@ -329,14 +333,14 @@ private fun EndpointRow(
                 } else Modifier,
             ),
     ) {
-        Box(Modifier.width(GLYPH_RAIL), contentAlignment = Alignment.Center) { glyph() }
-        Spacer(Modifier.width(8.dp))
+        Box(Modifier.width(if (keypad) 20.dp else GLYPH_RAIL), contentAlignment = Alignment.Center) { glyph() }
+        Spacer(Modifier.width(if (keypad) 4.dp else 8.dp))
         Text(
             text,
-            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            style = if (keypad) MaterialTheme.typography.bodyMedium else if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
             color = textColor,
-            maxLines = 1,
+            maxLines = if (keypad) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -471,7 +475,8 @@ private fun LinkTripDialog(link: LinkTrip.View, ask: Int) {
 /** The dots between glyphs plus a hairline under the text side — gmaps' rail connector. */
 @Composable
 private fun ConnectorRow(dim: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+        .height(if (app.vela.ui.KeypadLayout.active()) 6.dp else 10.dp)) {
         Box(Modifier.width(GLYPH_RAIL), contentAlignment = Alignment.Center) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 repeat(2) { Box(Modifier.size(2.5.dp).clip(CircleShape).background(dim.copy(alpha = 0.7f))) }

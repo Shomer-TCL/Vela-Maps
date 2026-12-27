@@ -6,6 +6,18 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import app.vela.dpad.okKeys
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +63,7 @@ fun VoiceCaptureDialog(
     onDone: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val compact = KeypadLayout.active()
     Dialog(onDismissRequest = onCancel) {
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -63,7 +71,9 @@ fun VoiceCaptureDialog(
             tonalElevation = 6.dp,
         ) {
             Column(
-                Modifier.padding(28.dp),
+                Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.9f).dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(if (compact) 10.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // A ring that swells with loudness (0..1), so you can see it's hearing you. Short
@@ -82,12 +92,12 @@ fun VoiceCaptureDialog(
                 Box(contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
-                            .size(84.dp)
+                            .size(if (compact) 46.dp else 84.dp)
                             .scale(if (listening) ring else 1f)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f), CircleShape),
                     )
                     Box(
-                        Modifier.size(60.dp).scale(if (listening) pulse else 1f).background(MaterialTheme.colorScheme.primary, CircleShape),
+                        Modifier.size(if (compact) 36.dp else 60.dp).scale(if (listening) pulse else 1f).background(MaterialTheme.colorScheme.primary, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -97,7 +107,7 @@ fun VoiceCaptureDialog(
                         )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compact) 6.dp else 20.dp))
                 Text(
                     stringResource(if (listening) R.string.voice_capture_listening else R.string.voice_capture_starting),
                     style = MaterialTheme.typography.titleMedium,
@@ -107,7 +117,7 @@ fun VoiceCaptureDialog(
                 // What the mic understands (discussion #365): the command shapes are a closed
                 // list and nobody should have to guess them, so the dialog shows them while it
                 // listens. Anything else still runs as a plain search.
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (compact) 4.dp else 14.dp))
                 Text(
                     stringResource(R.string.voice_capture_examples_title),
                     style = MaterialTheme.typography.labelLarge,
@@ -129,7 +139,7 @@ fun VoiceCaptureDialog(
                         textAlign = TextAlign.Center,
                     )
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compact) 6.dp else 20.dp))
                 DoneButton(onDone)
             }
         }
@@ -140,10 +150,13 @@ fun VoiceCaptureDialog(
 @Composable
 private fun DoneButton(onClick: () -> Unit) {
     val fr = remember { FocusRequester() }
-    val dpadFirst = rememberDpadFirstDevice()
+    val dpadFirst = rememberDpadFirstDevice() || KeypadLayout.active()
+    val landed = remember { mutableStateOf(false) }
+    val activate = rememberUpdatedState(onClick)
     LaunchedEffect(dpadFirst) {
-        if (dpadFirst) repeat(30) {
-            if (runCatching { fr.requestFocus() }.isSuccess) return@LaunchedEffect
+        if (dpadFirst) repeat(40) {
+            if (landed.value) return@LaunchedEffect
+            runCatching { fr.requestFocus() }
             kotlinx.coroutines.delay(50)
         }
     }
@@ -153,17 +166,13 @@ private fun DoneButton(onClick: () -> Unit) {
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier
             .focusRequester(fr)
+            .onFocusEvent { if (it.isFocused) landed.value = true }
             .dpadHighlight(CircleShape)
             .background(MaterialTheme.colorScheme.primary, CircleShape)
-            .onKeyEvent { ev ->
-                if ((ev.key == Key.DirectionCenter || ev.key == Key.Enter) && ev.type == KeyEventType.KeyUp) {
-                    onClick(); true
-                } else {
-                    false
-                }
-            }
+            .semantics { role = Role.Button; this.onClick { activate.value(); true } }
+            .okKeys(onClick = { activate.value() })
             .focusable()
-            .pointerInput(Unit) { detectTapGestures { onClick() } }
+            .pointerInput(Unit) { detectTapGestures { activate.value() } }
             .padding(horizontal = 28.dp, vertical = 10.dp),
     )
 }
