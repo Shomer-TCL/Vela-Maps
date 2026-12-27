@@ -15,22 +15,23 @@ package app.vela.diag
 internal object DiagScrub {
     private val coordLike = Regex("""-?\d{1,3}\.\d{3,}""")
     private val quoted = Regex("\"[^\"]*\"")
-    private val url = Regex("""https?://[^\s"'<>]+""")
+    private val url = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
     private val cid = Regex("""cid=\d+""")
     private val navStart = Regex("""^(start (?:→|->) ).*""")
 
     fun summary(s: String, redact: Boolean): String {
         val places = if (redact) 1 else 2
-        var out = coordLike.replace(s) { m ->
+        val source = if (redact) url.replace(s) { m ->
+            val parsed = runCatching { java.net.URI(m.value) }.getOrNull()
+            val host = parsed?.host
+            if (parsed == null || host.isNullOrBlank()) "[redacted URL]"
+            else "${parsed.scheme.lowercase(java.util.Locale.ROOT)}://$host/[redacted]"
+        } else s
+        var out = coordLike.replace(source) { m ->
             m.value.toDoubleOrNull()?.let { String.format(java.util.Locale.US, "%.${places}f", it) } ?: m.value
         }
         if (!redact) return out
         out = quoted.replace(out, "\"[redacted]\"")
-        out = url.replace(out) { m ->
-            val v = m.value
-            val end = v.indexOf('/', v.indexOf("//") + 2).let { if (it < 0) v.length else it }
-            v.substring(0, end) + "/[redacted]"
-        }
         out = cid.replace(out, "cid=[redacted]")
         out = navStart.replace(out) { m -> m.groupValues[1] + "[redacted]" }
         return out

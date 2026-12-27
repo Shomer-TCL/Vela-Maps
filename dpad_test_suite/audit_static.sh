@@ -44,14 +44,14 @@ FOCUSABLE = re.compile(r'\.focusable\s*\(')
 def chain_has_ring(lines, idx):
     for j in range(idx, max(idx - 26, -1), -1):
         c = code_of(lines[j])
-        if "dpadHighlight(" in c:
+        if any(ring in c for ring in ("dpadHighlight(", "navOutlineFocus(")):
             return True
         if j < idx and (CLICKISH.search(c) or FOCUSABLE.search(c)
                         or c.strip().startswith("@Composable")
                         or re.match(r'(private |internal |public |open )*fun ', c.strip())):
             return False
     for j in range(idx + 1, min(idx + 4, len(lines))):
-        if "dpadHighlight(" in code_of(lines[j]):
+        if any(ring in code_of(lines[j]) for ring in ("dpadHighlight(", "navOutlineFocus(")):
             return True
     return False
 

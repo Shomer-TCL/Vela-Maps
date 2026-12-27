@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_keypad_nearby">Download near me</string>
+    <string name="offline_keypad_nearby_unknown">Find your location to choose a nearby region, or search manually.</string>
+    <string name="offline_keypad_choose">Choose an area on map</string>
+    <string name="offline_keypad_catalog">Find a region</string>
+    <string name="offline_keypad_downloads">Installed maps</string>
+    <string name="offline_keypad_options">Download options</string>
+    <string name="offline_keypad_storage_summary">%1$s free · %2$s</string>
+    <string name="offline_keypad_area_detail">%1$s • estimated map, routing and places</string>
+    <string name="offline_keypad_confirm_download">Estimated installed size: %1$s. Available space: %2$s. Storage: %3$s. Includes routing and available map/place data; coverage varies by region.</string>
+    <string name="offline_keypad_delete_title">Remove offline download?</string>
+    <string name="offline_keypad_delete_body">Remove %1$s and its downloaded data from this app? You can download it again later.</string>
+    <string name="offline_keypad_catalog_loading">Checking downloadable regions…</string>
+    <string name="offline_keypad_catalog_retry">Region catalog unavailable. Check the connection and try again.</string>
+    <string name="offline_operation_incomplete">Offline operation incomplete. Some data may remain; check storage and retry.</string>
+    <string name="offline_keypad_storage_missing">SD card is missing; using internal storage.</string>
+    <string name="offline_keypad_details">Details and actions</string>
+    <string name="offline_keypad_progress">Download in progress: %1$d%%</string>
+</resources>

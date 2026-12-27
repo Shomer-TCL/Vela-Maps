@@ -51,6 +51,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import app.vela.ui.settings.SelectableRow
 import app.vela.ui.settings.ToggleRow
+import app.vela.ui.dpadAutoFocus
 import app.vela.ui.dpadFieldEscape // D-pad-only operation (docs/dpad.md)
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadClickable
@@ -72,9 +73,19 @@ import org.maplibre.android.offline.OfflineRegion
 internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onCloseSettings: () -> Unit, onOpenVoice: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    SettingsScaffold(stringResource(R.string.settings_offline), onBack) { topRow ->
+    val compact = app.vela.ui.KeypadLayout.active()
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("home") }
+    val back = { if (compact && page != "home") page = "home" else onBack() }
+    androidx.activity.compose.BackHandler(enabled = compact && page != "home") { page = "home" }
+    SettingsScaffold(stringResource(when {
+        !compact || page == "home" -> R.string.settings_offline
+        page == "installed" -> R.string.offline_keypad_downloads
+        page == "search" -> R.string.offline_keypad_catalog
+        page == "storage" -> R.string.settings_storage_title
+        else -> R.string.offline_keypad_options
+    }), back) { topRow ->
         Spacer(Modifier.height(4.dp))
-        PageIntro(stringResource(R.string.settings_offline_hint))
+        if (!compact) PageIntro(stringResource(R.string.settings_offline_hint))
         var regions by remember { mutableStateOf<List<OfflineRegion>>(emptyList()) }
         var regionsTick by remember { mutableStateOf(0) }
         var regionsLoaded by remember { mutableStateOf(false) }
@@ -83,7 +94,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             regionsLoaded = false
             regionsFailed = false
             val result = suspendCancellableCoroutine<Result<List<OfflineRegion>>> { pending ->
-                OfflineMaps.listResult(context) { pending.resume(it) }
+                OfflineMaps.listResult(context) { if (pending.isActive) pending.resume(it) }
             }
             result.onSuccess { regions = it; regionsLoaded = true }
                 .onFailure { regionsFailed = true }
@@ -91,10 +102,82 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         // -1 = not loaded yet; used only to decide the "saved areas predate offline addresses" nudge below.
         var offlineAddrCount by remember { mutableStateOf(-1) }
         LaunchedEffect(Unit) { vm.offlineAddressCount { offlineAddrCount = it } }
+        LaunchedEffect(Unit) { vm.refreshRoutingRegions() }
+        val installedRegions = state.routingRegions.filter { it.id in state.routingInstalledIds }
+        val location = state.myLocation
+        val primary = state.routingRegions.filter { r -> location != null && r.covers(location.lat, location.lng) }
+            .minByOrNull { (it.n - it.s) * (it.e - it.w) }
+        val storageLoc = app.vela.offline.StorageLocation
+        val storageDir = storageLoc.root(context)
+        val storageTarget = stringResource(if (storageLoc.mode.value == storageLoc.SD && !storageLoc.cardMissing(context))
+            R.string.settings_storage_sd else R.string.settings_storage_internal)
+        val free = fmtMb((storageDir.usableSpace / (1024 * 1024)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        if (compact) {
+            state.status?.let { Hint(it) }
+            if (state.storageMovePct != null) Hint(stringResource(R.string.settings_storage_moving, state.storageMovePct!!))
+            val pct = when {
+                state.routingDownloadingId != null -> state.routingDownloadPct
+                state.poiPackDownloadingId != null -> state.poiPackDownloadPct
+                state.regionUpdatingId != null -> state.regionFilePct
+                else -> state.areaDownloadPct
+            }
+            if (pct != null) {
+                Hint(stringResource(R.string.offline_keypad_progress, pct))
+                androidx.compose.material3.LinearProgressIndicator(progress = { pct.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth())
+            }
+            if (page == "home") {
+                var pendingNearby by remember { mutableStateOf<app.vela.offline.RoutingRegion?>(null) }
+                val near = primary
+                SettingsGroup {
+                    OfflineActionRow(stringResource(R.string.offline_keypad_nearby),
+                        near?.let { stringResource(R.string.offline_keypad_area_detail, it.name) }
+                            ?: stringResource(R.string.offline_keypad_nearby_unknown),
+                        modifier = topRow.dpadAutoFocus(),
+                        onClick = { if (near == null) page = "search" else if (near.id in state.routingInstalledIds) page = "installed" else pendingNearby = near })
+                    GroupDivider()
+                    OfflineActionRow(stringResource(R.string.offline_keypad_choose), onClick = {
+                        if (vm.hasViewport()) { vm.startAreaPick(); onCloseSettings() }
+                        else page = "search"
+                    })
+                    GroupDivider()
+                    OfflineActionRow(stringResource(R.string.offline_keypad_downloads), onClick = { page = "installed" })
+                    GroupDivider()
+                    OfflineActionRow(stringResource(R.string.offline_keypad_catalog), onClick = { page = "search" })
+                    GroupDivider()
+                    OfflineActionRow(stringResource(R.string.settings_storage_title),
+                        stringResource(R.string.offline_keypad_storage_summary, free, storageTarget),
+                        onClick = { page = "storage" })
+                    GroupDivider()
+                    OfflineActionRow(stringResource(R.string.offline_keypad_options), onClick = { page = "options" })
+                }
+                if (storageLoc.cardMissing(context)) Hint(stringResource(R.string.offline_keypad_storage_missing))
+                pendingNearby?.let { selected ->
+                    val size = regionInstalledMb(selected, vm.autoPackFor(selected), state.regionExtrasMb[selected.id] ?: 0)
+                    app.vela.ui.VelaDialog(
+                        onDismissRequest = { pendingNearby = null }, title = selected.name,
+                        confirmText = stringResource(R.string.settings_download),
+                        onConfirm = {
+                            pendingNearby = null
+                            if (state.routingDownloadingId == null && state.poiPackDownloadingId == null &&
+                                state.regionUpdatingId == null && state.storageMovePct == null) vm.downloadRoutingGraph(selected)
+                            else vm.flashStatus(context.getString(R.string.settings_storage_busy))
+                            page = "installed"
+                        },
+                        dismissText = stringResource(R.string.settings_cancel), onDismiss = { pendingNearby = null },
+                        text = { Text(stringResource(R.string.offline_keypad_confirm_download, fmtMb(size), free, storageTarget)) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                return@SettingsScaffold
+            }
+            // First explicit item for the D-pad Down from the scaffold Back button.
+            OfflineActionRow(stringResource(R.string.settings_back), modifier = topRow.dpadAutoFocus(), onClick = { page = "home" })
+        }
+        if (!compact || page == "options") {
         SettingsGroup(title = stringResource(R.string.settings_offline_map_area)) {
         FilledTonalButton(
             // The top focusable control: Back routes its DOWN here, UP from here goes back to Back.
-            modifier = topRow.padding(start = 16.dp, top = 4.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
+            modifier = (if (compact) Modifier else topRow).padding(start = 16.dp, top = 4.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
             onClick = {
                 // Google's shape (issue #609): back to the map with a frame over it; pan and pinch
                 // choose the area, the card under it shows the size and downloads.
@@ -182,7 +265,8 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             onCleared = { placeCacheTick++ },
         )
         }
-        if (regions.isNotEmpty() && offlineAddrCount == 0) {
+        }
+        if ((!compact || page == "installed") && regions.isNotEmpty() && offlineAddrCount == 0) {
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                 shape = RoundedCornerShape(12.dp),
@@ -209,6 +293,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         // What offline data actually costs on this phone, ABOVE the catalog since 2026-09-16 (issue
         // #518: see what you have and clear the cache before scrolling a world of downloads). (Issue #214: 8 GB arrived unannounced,
         // and 533 MB of "empty" app is mostly the browsing cache with no way to clear it).
+        if (!compact || page == "storage") {
         SubHead(stringResource(R.string.settings_storage_title))
         var storageTick by remember { mutableStateOf(0) }
         val storage by produceState<MapViewModel.OfflineStorage?>(null, storageTick, state.routingInstalledIds, state.poiPackInstalledIds) {
@@ -290,15 +375,12 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             }
         }
         Spacer(Modifier.height(8.dp))
+        }
         // WHAT IS ON THE PHONE, right under the storage figures and the delete button (issue #601):
         // the saved areas and every installed region, one list, so "what do I have" is answered in
         // one place instead of being read out of a 450-row catalog.
+        if (!compact || page == "installed") {
         SubHead(stringResource(R.string.settings_downloaded_title))
-        LaunchedEffect(Unit) { vm.refreshRoutingRegions() }
-        val installedRegions = state.routingRegions.filter { it.id in state.routingInstalledIds }
-        val loc = state.myLocation
-        val primary = state.routingRegions.filter { r -> loc != null && r.covers(loc.lat, loc.lng) }
-            .minByOrNull { (it.n - it.s) * (it.e - it.w) }
         SettingsGroup {
             val cellGroups = state.cellsInstalled.groupBy { it.regionId }.values.sortedBy { it.first().regionName }
             if (regionsFailed) {
@@ -314,6 +396,26 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             }
             regions.forEachIndexed { ri, r ->
                 if (ri > 0) GroupDivider()
+                var confirm by remember(r.id) { mutableStateOf(false) }
+                if (confirm) OfflineRemoveDialog(OfflineMaps.nameOf(r), { confirm = false }) {
+                    confirm = false
+                    if (vm.canRemoveOfflineArea(r)) {
+                        OfflineMaps.deleteResult(r) { deleted ->
+                            if (deleted) OfflineMaps.packDatabaseResult(context) { packed ->
+                                regionsTick++
+                                if (!packed) vm.flashStatus(context.getString(R.string.offline_operation_incomplete))
+                            } else {
+                                regionsTick++
+                                vm.flashStatus(context.getString(R.string.offline_operation_incomplete))
+                            }
+                        }
+                    }
+                }
+                if (compact) {
+                    OfflineActionRow(OfflineMaps.nameOf(r), stringResource(R.string.settings_downloaded_area),
+                        onClick = { confirm = true })
+                    return@forEachIndexed
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -323,9 +425,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                         Text(stringResource(R.string.settings_downloaded_area), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = {
-                        if (!OfflineMaps.nativeRemovalBusy(context, r)) {
-                            OfflineMaps.delete(r) { OfflineMaps.packDatabase(context) { regionsTick++ } }
-                        }
+                        confirm = true
                     }) {
                         Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_offline_delete_area))
                     }
@@ -340,6 +440,38 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
             cellGroups.forEachIndexed { ri, cells ->
                 if (ri > 0 || regions.isNotEmpty() || installedRegions.isNotEmpty()) GroupDivider()
                 val first = cells.first()
+                var confirmCell by remember(first.regionId) { mutableStateOf(false) }
+                if (confirmCell) OfflineRemoveDialog(first.regionName.ifBlank { first.regionId }, { confirmCell = false }) {
+                    confirmCell = false; vm.deleteCellRegion(first.regionId)
+                }
+                if (compact) {
+                    var actions by remember(first.regionId) { mutableStateOf(false) }
+                    val label = first.regionName.ifBlank { first.regionId }
+                    val summary = androidx.compose.ui.res.pluralStringResource(R.plurals.settings_downloaded_cells,
+                        cells.size, cells.size, fmtMb(Math.round(cells.sumOf { it.mb }).toInt()))
+                    OfflineActionRow(label, summary, onClick = { actions = true })
+                    if (actions) {
+                        val update = state.cellUpdates[first.regionId].orEmpty().isNotEmpty() &&
+                            state.routingDownloadingId == null && state.poiPackDownloadingId == null &&
+                            state.regionUpdatingId == null && state.storageMovePct == null
+                        app.vela.ui.VelaDialog(
+                            onDismissRequest = { actions = false }, title = label,
+                            confirmText = stringResource(if (update) R.string.settings_update_region else R.string.settings_routing_remove),
+                            onConfirm = { actions = false; if (update) vm.updateCells(first.regionId) else confirmCell = true },
+                            dismissText = stringResource(R.string.settings_back), onDismiss = { actions = false },
+                            text = {
+                                Column {
+                                    Text(summary)
+                                    if (update) androidx.compose.material3.TextButton(
+                                        onClick = { actions = false; confirmCell = true },
+                                        modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
+                                    ) { Text(stringResource(R.string.settings_routing_remove), color = MaterialTheme.colorScheme.error) }
+                                }
+                            },
+                        )
+                    }
+                    return@forEachIndexed
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -365,7 +497,7 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                             modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape),
                         ) { Text(stringResource(R.string.settings_update_region)) }
                     }
-                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = { vm.deleteCellRegion(first.regionId) }) {
+                    IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape), onClick = { confirmCell = true }) {
                         Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_offline_delete_cells))
                     }
                 }
@@ -373,10 +505,16 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
         }
         Spacer(Modifier.height(8.dp))
 
+        }
+        if (!compact || page == "search") {
         SubHead(stringResource(R.string.settings_routing_regions))
         Hint(stringResource(R.string.settings_routing_regions_hint))
         if (state.routingRegions.isEmpty()) {
-            Hint(stringResource(R.string.settings_routing_no_regions))
+            Hint(stringResource(if (state.routingCatalogLoading) R.string.offline_keypad_catalog_loading else R.string.offline_keypad_catalog_retry))
+            if (!state.routingCatalogLoading) FilledTonalButton(onClick = { vm.refreshRoutingRegions() },
+                modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
+                Text(stringResource(R.string.settings_downloaded_areas_retry))
+            }
         } else {
             // ONE ALPHABETICAL TREE (user 2026-09-22: the old page led with an "All of <country>"
             // block whose United States entry held three territories, then a flat list of 450 rows
@@ -474,8 +612,30 @@ internal fun OfflineSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onClose
                 }
             }
         }
+        }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun OfflineActionRow(label: String, subtitle: String? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxWidth()
+        .dpadHighlight(RoundedCornerShape(8.dp)).dpadClickable(onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun OfflineRemoveDialog(name: String, dismiss: () -> Unit, remove: () -> Unit) {
+    app.vela.ui.VelaDialog(
+        onDismissRequest = dismiss, title = stringResource(R.string.offline_keypad_delete_title),
+        confirmText = stringResource(R.string.settings_routing_remove), onConfirm = remove,
+        dismissText = stringResource(R.string.settings_cancel), onDismiss = dismiss,
+        text = { Text(stringResource(R.string.offline_keypad_delete_body, name)) },
+    )
 }
 
 /** One row of the lazy catalog: a node's own row ([piece] null) or one of its open pieces. */
@@ -606,6 +766,10 @@ private fun RegionRow(
     indent: Boolean,
     subtitleSuffix: String? = null,
 ) {
+    var confirmRemove by remember(region.id) { mutableStateOf(false) }
+    if (confirmRemove) OfflineRemoveDialog(region.name, { confirmRemove = false }) {
+        confirmRemove = false; vm.deleteRoutingGraph(region.id)
+    }
     val installed = region.id in state.routingInstalledIds
     val downloading = state.routingDownloadingId == region.id
     // The region's own place pack, or its parent's for a piece of a split country or state.
@@ -621,6 +785,70 @@ private fun RegionRow(
         pack.rev > (state.poiPackInstalledRevs[pack.id] ?: 0)) ||
         state.regionUpdates.containsKey(region.id)
     val here = region.id == primaryId
+    if (app.vela.ui.KeypadLayout.active()) {
+        var showActions by remember(region.id) { mutableStateOf(false) }
+        val busy = state.routingDownloadingId != null || state.poiPackDownloadingId != null ||
+            state.regionUpdatingId != null || state.storageMovePct != null
+        val active = downloading || packDownloading || updating
+        val size = regionInstalledMb(region, packRegion, state.regionExtrasMb[region.id] ?: 0)
+        val info = when {
+            downloading -> stringResource(R.string.settings_routing_downloading, state.routingDownloadPct)
+            packDownloading -> stringResource(R.string.settings_routing_places_downloading, state.poiPackDownloadPct)
+            updating -> stringResource(R.string.settings_routing_updating, state.regionFilePct)
+            updateAvailable -> stringResource(R.string.settings_routing_update_available)
+            installed && packInstalled -> stringResource(R.string.settings_routing_installed_places)
+            installed -> stringResource(R.string.settings_routing_installed)
+            else -> stringResource(R.string.settings_routing_size_installed, fmtMb(size))
+        }
+        OfflineActionRow(if (indent) pieceName(region) else region.name, info,
+            modifier = Modifier.padding(start = if (indent) 16.dp else 0.dp),
+            onClick = { showActions = true })
+        if (showActions) {
+            val context = LocalContext.current
+            val storage = app.vela.offline.StorageLocation
+            val free = fmtMb((storage.root(context).usableSpace / (1024 * 1024)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            val target = stringResource(if (storage.mode.value == storage.SD && !storage.cardMissing(context))
+                R.string.settings_storage_sd else R.string.settings_storage_internal)
+            val label = when {
+                active -> R.string.settings_cancel
+                busy -> R.string.settings_back
+                updateAvailable -> R.string.settings_update_region
+                installed && !packInstalled && pack != null -> R.string.settings_get_places
+                installed -> R.string.settings_back
+                else -> R.string.settings_download
+            }
+            app.vela.ui.VelaDialog(
+                onDismissRequest = { showActions = false }, title = region.name,
+                confirmText = stringResource(label),
+                onConfirm = {
+                    showActions = false
+                    when {
+                        active -> vm.cancelRegionDownload()
+                        busy -> Unit
+                        updateAvailable -> vm.updateRegion(region)
+                        installed && !packInstalled && pack != null -> vm.downloadPoiPackFor(region)
+                        !installed -> vm.downloadRoutingGraph(region)
+                    }
+                },
+                dismissText = stringResource(R.string.settings_back), onDismiss = { showActions = false },
+                text = {
+                    Column {
+                        Text(info)
+                        if (!installed) Text(stringResource(R.string.offline_keypad_confirm_download, fmtMb(size), free, target))
+                        else if (!packInstalled && pack != null && app.vela.offline.RegionPacks.isShared(region, pack))
+                            Text(stringResource(R.string.settings_places_shared_pack, pack.name.substringBefore(" (").trim(), fmtMb(packInstalledMb(pack))))
+                        if (installed && !busy) {
+                            androidx.compose.material3.TextButton(
+                                onClick = { showActions = false; confirmRemove = true },
+                                modifier = Modifier.dpadHighlight(RoundedCornerShape(8.dp)),
+                            ) { Text(stringResource(R.string.settings_routing_remove), color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                },
+            )
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = if (indent) 40.dp else if (subtitleSuffix != null) 0.dp else 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -674,7 +902,7 @@ private fun RegionRow(
                     enabled = state.routingDownloadingId == null && state.poiPackDownloadingId == null && state.regionUpdatingId == null,
                     modifier = Modifier.dpadFocusKept(keeper),
                 ) { Text(stringResource(R.string.settings_update_region)) }
-                IconButton(onClick = { vm.deleteRoutingGraph(region.id) }) {
+                IconButton(onClick = { confirmRemove = true }) {
                     Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_routing_remove))
                 }
             }
@@ -687,13 +915,13 @@ private fun RegionRow(
                     enabled = state.routingDownloadingId == null && state.poiPackDownloadingId == null,
                     modifier = Modifier.dpadFocusKept(keeper),
                 ) { Text(stringResource(R.string.settings_get_places)) }
-                IconButton(onClick = { vm.deleteRoutingGraph(region.id) }) {
+                IconButton(onClick = { confirmRemove = true }) {
                     Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_routing_remove))
                 }
             }
             installed -> {
                 DpadFocusHandoff(keeper)
-                IconButton(onClick = { vm.deleteRoutingGraph(region.id) }, modifier = Modifier.dpadFocusKept(keeper)) {
+                IconButton(onClick = { confirmRemove = true }, modifier = Modifier.dpadFocusKept(keeper)) {
                     Icon(Sym.Delete, contentDescription = stringResource(R.string.settings_routing_remove))
                 }
             }

@@ -13,6 +13,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import app.vela.ui.KeypadLayout
+import app.vela.ui.dpadClickable
+import app.vela.ui.dpadAutoFocus
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,25 +69,15 @@ internal fun SavedPlacesSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
             }
         }
         SettingsGroup {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            // D-pad: the root Column swallows bare LEFT/RIGHT, so this button pair drives its OWN
-            // L/R (issue #24 - Import was unreachable). Same pattern as the vibrate chips.
-            val savedFocus = remember { List(2) { FocusRequester() } }
-            FilledTonalButton(
-                // The top focusable control: Back routes its DOWN here, UP from here goes back to Back.
-                modifier = topRow.dpadRowSibling(savedFocus, 0),
-                onClick = {
+            ExportImportButtons(
+                first = topRow,
+                onExport = {
                     val intent = vm.exportSavedIntent()
                     if (intent != null) runCatching { context.startActivity(intent) }
                     else android.widget.Toast.makeText(context, context.getString(R.string.settings_no_saved_places), android.widget.Toast.LENGTH_SHORT).show()
                 },
-            ) { Text(stringResource(R.string.settings_export)) }
-            Spacer(Modifier.width(8.dp))
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(savedFocus, 1),
-                onClick = { launchImport(context) { importLauncher.launch(IMPORT_MIME) } },
-            ) { Text(stringResource(R.string.settings_import)) }
-        }
+                onImport = { launchImport(context) { importLauncher.launch(IMPORT_MIME) } },
+            )
         }
 
         // Lists export / import (issue #1) - same JSON-file flow as saved places.
@@ -97,29 +92,46 @@ internal fun SavedPlacesSettingsScreen(vm: MapViewModel, onBack: () -> Unit, onC
         }
         SettingsGroup(title = stringResource(R.string.mapscreen_section_lists)) {
         app.vela.ui.settings.Hint(stringResource(R.string.settings_lists_export_hint))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            // Same L/R sibling wiring as the saved-places pair above (issue #24).
-            val listsFocus = remember { List(2) { FocusRequester() } }
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(listsFocus, 0),
-                onClick = {
-                    val intent = vm.exportListsIntent()
-                    if (intent != null) runCatching { context.startActivity(intent) }
-                    else android.widget.Toast.makeText(context, context.getString(R.string.settings_no_lists), android.widget.Toast.LENGTH_SHORT).show()
-                },
-            ) { Text(stringResource(R.string.settings_export)) }
-            Spacer(Modifier.width(8.dp))
-            FilledTonalButton(
-                modifier = Modifier.dpadRowSibling(listsFocus, 1),
-                onClick = { launchImport(context) { listImportLauncher.launch(IMPORT_MIME) } },
-            ) { Text(stringResource(R.string.settings_import)) }
-        }
+        ExportImportButtons(
+            onExport = {
+                val intent = vm.exportListsIntent()
+                if (intent != null) runCatching { context.startActivity(intent) }
+                else android.widget.Toast.makeText(context, context.getString(R.string.settings_no_lists), android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onImport = { launchImport(context) { listImportLauncher.launch(IMPORT_MIME) } },
+        )
         }
         Spacer(Modifier.height(8.dp))
         SavedRoutesGroup(vm, onOpen = { vm.openSavedRoute(it); onCloseSettings() })
         Spacer(Modifier.height(8.dp))
         ParkingHistoryGroup(vm)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Full-width keypad actions, original L/R touch buttons preserved on wider screens. */
+@Composable
+private fun ExportImportButtons(
+    first: Modifier = Modifier,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+) {
+    if (KeypadLayout.active()) Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        FilledTonalButton(onClick = onExport, modifier = first.fillMaxWidth().dpadHighlight()) {
+            Text(stringResource(R.string.settings_export))
+        }
+        FilledTonalButton(onClick = onImport, modifier = Modifier.fillMaxWidth().dpadHighlight()) {
+            Text(stringResource(R.string.settings_import))
+        }
+    } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        val focus = remember { List(2) { FocusRequester() } }
+        FilledTonalButton(onClick = onExport, modifier = first.dpadRowSibling(focus, 0)) {
+            Text(stringResource(R.string.settings_export))
+        }
+        Spacer(Modifier.width(8.dp))
+        FilledTonalButton(onClick = onImport, modifier = Modifier.dpadRowSibling(focus, 1)) {
+            Text(stringResource(R.string.settings_import))
+        }
     }
 }
 
@@ -204,41 +216,59 @@ private fun SavedRoutesGroup(vm: MapViewModel, onOpen: (app.vela.core.model.Save
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<app.vela.core.model.SavedRoute?>(null) }
+    var deleting by remember { mutableStateOf<app.vela.core.model.SavedRoute?>(null) }
+    val compact = KeypadLayout.active()
     SettingsGroup(title = stringResource(R.string.settings_saved_routes)) {
         if (state.savedRoutes.isEmpty()) Hint(stringResource(R.string.settings_saved_routes_empty))
         state.savedRoutes.forEachIndexed { i, r ->
-            if (i > 0) app.vela.ui.settings.GroupDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The row opens the route on the map (a run with its stops loaded).
-                Column(Modifier.weight(1f).dpadHighlight().clickable { onOpen(r) }) {
-                    Text(r.name, style = MaterialTheme.typography.bodyLarge)
-                    // "Hamburg to Berlin" when the start was a named place (issue #815), else the end alone.
-                    val ends = if (r.originLabel.isNotBlank() && r.destLabel.isNotBlank()) stringResource(R.string.route_save_default_from, r.originLabel, r.destLabel)
-                        else r.destLabel.takeIf { it.isNotBlank() }
-                    val sub = listOfNotNull(
-                        if (r.isRun) androidx.compose.ui.res.pluralStringResource(R.plurals.saved_route_stops, r.stops.size, r.stops.size) else null,
-                        ends,
-                    ).joinToString(" · ")
-                    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                // This list can reorder on pinning. Never carry an open menu to a different route.
-                var menu by remember(r.id) { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
-                        Icon(Sym.MoreVert, contentDescription = stringResource(R.string.exp_chooser_more))
+            key(r.id) {
+                if (i > 0) app.vela.ui.settings.GroupDivider()
+                var menu by remember { mutableStateOf(false) }
+                Row(
+                    Modifier.fillMaxWidth()
+                        .then(if (compact) Modifier.dpadHighlight().dpadClickable { menu = true } else Modifier)
+                        .padding(start = if (compact) 8.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).then(if (compact) Modifier else Modifier.dpadHighlight().clickable { onOpen(r) })) {
+                        Text(r.name, style = MaterialTheme.typography.bodyLarge)
+                        val ends = if (r.originLabel.isNotBlank() && r.destLabel.isNotBlank()) stringResource(R.string.route_save_default_from, r.originLabel, r.destLabel)
+                            else r.destLabel.takeIf { it.isNotBlank() }
+                        val sub = listOfNotNull(
+                            if (r.isRun) androidx.compose.ui.res.pluralStringResource(R.plurals.saved_route_stops, r.stops.size, r.stops.size) else null,
+                            ends,
+                        ).joinToString(" · ")
+                        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    app.vela.ui.VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        item(stringResource(R.string.settings_saved_route_edit)) { menu = false; vm.flashStatus(context.getString(R.string.settings_saved_route_edit_hint)); onOpen(r) }
-                        item(stringResource(if (r.pinned) R.string.saved_unpin else R.string.saved_pin)) { menu = false; vm.setSavedRoutePinned(r.id, !r.pinned) }
-                        item(stringResource(R.string.settings_saved_route_rename)) { menu = false; renaming = r }
-                        item(stringResource(R.string.settings_saved_route_delete)) { menu = false; vm.deleteSavedRoute(r.id) }
+                    Box {
+                        if (compact) Icon(Sym.MoreVert, contentDescription = null)
+                        else IconButton(onClick = { menu = true }, modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape)) {
+                            Icon(Sym.MoreVert, contentDescription = stringResource(R.string.exp_chooser_more))
+                        }
+                        app.vela.ui.VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (compact) item(stringResource(R.string.debug_saved_route_open)) { menu = false; onOpen(r) }
+                            item(stringResource(R.string.settings_saved_route_edit)) { menu = false; vm.flashStatus(context.getString(R.string.settings_saved_route_edit_hint)); onOpen(r) }
+                            item(stringResource(if (r.pinned) R.string.saved_unpin else R.string.saved_pin)) { menu = false; vm.setSavedRoutePinned(r.id, !r.pinned) }
+                            item(stringResource(R.string.settings_saved_route_rename)) { menu = false; renaming = r }
+                            item(stringResource(R.string.settings_saved_route_delete)) { menu = false; deleting = r }
+                        }
                     }
                 }
             }
         }
+    }
+    deleting?.let { r ->
+        app.vela.ui.VelaDialog(
+            onDismissRequest = { deleting = null },
+            title = stringResource(R.string.list_delete_title, r.name),
+            confirmText = stringResource(R.string.list_delete),
+            onConfirm = {
+                if (state.savedRoutes.any { it.id == r.id }) vm.deleteSavedRoute(r.id)
+                deleting = null
+            },
+            dismissText = stringResource(R.string.list_cancel),
+            onDismiss = { deleting = null },
+        ) { Text(stringResource(R.string.debug_saved_route_delete_confirm)) }
     }
     renaming?.let { r ->
         var draft by remember(r.id) { mutableStateOf(r.name) }

@@ -113,6 +113,8 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.focus.onFocusEvent
+import app.vela.ui.MapKeyPress
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import app.vela.ui.dpadFieldEscape
@@ -172,6 +174,7 @@ fun ManeuverBanner(
     onPreviewPrev: () -> Unit = {},
     onExitPreview: () -> Unit = {},
     modifier: Modifier = Modifier,
+    fixStatus: NavFixStatus = NavFixStatus.LIVE,
 ) {
     // Swiping the banner left/right walks the upcoming steps (Google-style): the
     // card grays out, shows that step, and the map's preview marker + camera move
@@ -207,7 +210,9 @@ fun ManeuverBanner(
     // The "Then" tab hangs off the card's lower left: the card's corner is square where they meet.
     // Off the route the old route's next step and lanes are stale: neither shows while it asks
     // for a new one, nor with no signal to ask with.
-    val offLine = (offRoute || backToRoute != null) && !previewing
+    val keypad = app.vela.ui.KeypadLayout.active()
+    val noFix = keypad && fixStatus != NavFixStatus.LIVE && !previewing
+    val offLine = (offRoute || backToRoute != null || noFix) && !previewing
     // A swiped-ahead step shows no "Then" tab, as Google's does not.
     val thenShown = nextText != null && nextType != null && isCompoundNext(nextDistanceMeters) &&
         !previewing && distanceMeters <= laneShowM && !offLine
@@ -223,10 +228,13 @@ fun ManeuverBanner(
     // rememberUpdatedState keeps the captured refs pointing at the latest lambdas.
     val latestNext by rememberUpdatedState(onPreviewNext)
     val latestPrev by rememberUpdatedState(onPreviewPrev)
+    // A direction key must begin and end on the same banner; a canceled/released key from
+    // another surface cannot preview a different maneuver.
+    val previewPress = remember { arrayOfNulls<MapKeyPress>(1) }
     // COMPACT mode on very short screens (ported from alltechdev/vela-dpad, credit ars18):
     // the 54dp glyph + full paddings buried the map on sub-500dp-tall displays, so the banner
     // shrinks its chrome there. Ordinary phones and tall head units never trip the gate.
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
+    val compact = keypad || androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
     // LARGE TEXT: in portrait the card and its "Then" tab stay within BANNER_MAX_FRACTION of the
     // screen. Past it the card's text steps down, never below the default size, and tries one step
     // back up at each new maneuver (never within one, so it cannot flip between two sizes).
@@ -286,15 +294,28 @@ fun ManeuverBanner(
             // (via the clickable below while previewing). Placed BEFORE the clickable so key
             // events bubbling up from its focus target reach this handler; the extra
             // focusable() only exists when the clickable isn't there (one focus stop always).
-            .dpadHighlight(RoundedCornerShape(12.dp), surfaceColor = container)
+            .navOutlineFocus(RoundedCornerShape(12.dp))
+            .onFocusEvent { if (!it.hasFocus) previewPress[0] = null }
             .onKeyEvent { ev ->
                 val previewKey = ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight
-                when {
-                    !previewKey -> false
-                    ev.type != KeyEventType.KeyUp -> true // consume the DOWN so focus doesn't move
-                    ev.key == Key.DirectionRight -> { latestNext(); true }
-                    else -> { latestPrev(); true }
+                val n = ev.nativeKeyEvent
+                if (!previewKey) {
+                    if (ev.type == KeyEventType.KeyDown) previewPress[0] = null
+                    return@onKeyEvent false
                 }
+                val press = MapKeyPress(n)
+                when (ev.type) {
+                    KeyEventType.KeyDown -> if (n.repeatCount == 0) previewPress[0] = press
+                    KeyEventType.KeyUp -> {
+                        val matches = previewPress[0] == press
+                        previewPress[0] = null
+                        if (matches && !n.isCanceled) {
+                            if (ev.key == Key.DirectionRight) latestNext() else latestPrev()
+                        }
+                    }
+                    else -> Unit
+                }
+                true
             }
             .then(
                 // The gray says it is a preview, as on Google's card; a screen reader hears it.
@@ -305,7 +326,7 @@ fun ManeuverBanner(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         val noSignal = backToRoute != null && !previewing
-        val rerouting = (offRoute || noSignal) && !previewing
+        val rerouting = (offRoute || noSignal || noFix) && !previewing
         val full = text.ifEmpty { stringResource(R.string.nav_maneuver_continue) }
         val strings = app.vela.core.i18n.NavStringsRegistry.current()
         // Sentence layout: headline = the SPOKEN form of the instruction (primary sign destination
@@ -333,6 +354,7 @@ fun ManeuverBanner(
                 c.isNotBlank() && !app.vela.core.nav.isHistoricRef(c) && signs.none { routeKey(it.label) == routeKey(c) }
             }
         val padV = when {
+            keypad -> 5.dp
             compact -> 8.dp
             glance -> 12.dp
             else -> 16.dp
@@ -344,6 +366,7 @@ fun ManeuverBanner(
         // At a glance the arrow is as large as Google's and sits nearer the card's edge, so the
         // text starts where Google's does.
         val padStart = when {
+            keypad -> 6.dp
             compact -> 12.dp
             glance -> 6.dp
             else -> 18.dp
@@ -352,9 +375,9 @@ fun ManeuverBanner(
         Column(
             Modifier.padding(
                 start = padStart,
-                end = if (compact) 12.dp else 18.dp,
+                end = if (keypad) 6.dp else if (compact) 12.dp else 18.dp,
                 top = padV,
-                bottom = if (laneOn) 8.dp else padV,
+                bottom = if (laneOn && !keypad) 8.dp else padV,
             ),
         ) {
             Row(verticalAlignment = if (glance) Alignment.Top else Alignment.CenterVertically) {
@@ -363,7 +386,7 @@ fun ManeuverBanner(
                     // slow fetch read as frozen). The angle is read in graphicsLayer - a draw-phase
                     // read, so the infinite transition never recomposes the banner; it only exists
                     // while rerouting is showing at all.
-                    if (noSignal) {
+                    if (noFix || noSignal) {
                         Icon(Sym.PublicOff, contentDescription = null, modifier = Modifier.size(if (compact) 36.dp else 54.dp))
                     } else if (rerouting) {
                         val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reroute")
@@ -388,6 +411,7 @@ fun ManeuverBanner(
                         contentDescription = if (glance) full else null,
                         modifier = Modifier.size(
                             when {
+                                keypad -> 40.dp
                                 compact -> 36.dp
                                 glance -> 72.dp // Google's arrow, beside two lines of text
                                 else -> 54.dp
@@ -395,13 +419,14 @@ fun ManeuverBanner(
                         ),
                     )
                 }
-                Spacer(Modifier.width(if (compact) 10.dp else if (glance) 6.dp else 16.dp))
+                Spacer(Modifier.width(if (keypad) 5.dp else if (compact) 10.dp else if (glance) 6.dp else 16.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // One line that shrinks to fit beside the shield: wrapped at large text it
                         // took two headline lines. Reset only when its length changes, not on
                         // every distance tick.
                         val distText = when {
+                            noFix -> stringResource(if (fixStatus == NavFixStatus.WAITING) R.string.keypad_nav_waiting_gps else R.string.keypad_nav_gps_status)
                             noSignal -> stringResource(R.string.nav_no_signal)
                             rerouting -> stringResource(R.string.nav_rerouting)
                             else -> formatDistance(distanceMeters)
@@ -409,6 +434,7 @@ fun ManeuverBanner(
                         // At a glance the distance sits above the road, a size under it and in
                         // the regular weight, as on Google's card.
                         val distStyle = when {
+                            keypad -> if (noFix || rerouting) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
                             glance && compact -> MaterialTheme.typography.titleMedium
                             glance -> MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp)
                             compact -> MaterialTheme.typography.titleLarge
@@ -416,7 +442,7 @@ fun ManeuverBanner(
                         }
                         FitText(
                             distText,
-                            style = distStyle.copy(fontWeight = if (glance) FontWeight.Normal else FontWeight.Bold),
+                            style = distStyle.copy(fontWeight = if (glance && !keypad) FontWeight.Normal else FontWeight.Bold),
                             color = LocalContentColor.current,
                             modifier = Modifier.weight(1f),
                             resetKey = distText.length,
@@ -445,7 +471,7 @@ fun ManeuverBanner(
                             )
                         }
                     }
-                    if (noSignal && backToRoute != null) {
+                    if (!noFix && noSignal && backToRoute != null) {
                         val far = formatDistance(backToRoute.meters)
                         Text(
                             stringResource(
@@ -505,7 +531,7 @@ fun ManeuverBanner(
                             headline,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
-                            maxLines = BANNER_HEADLINE_LINES,
+                            maxLines = if (keypad) 2 else BANNER_HEADLINE_LINES,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (rest.isNotBlank()) Text(
@@ -520,7 +546,7 @@ fun ManeuverBanner(
                     // The arrive step names WHERE you're arriving (Google-style): the business or
                     // label, and its address when that adds anything. Skip a line that would just
                     // repeat the instruction text.
-                    if (type == ManeuverType.ARRIVE) {
+                    if (type == ManeuverType.ARRIVE && !rerouting) {
                         val name = destName?.trim().orEmpty()
                         val addr = destAddress?.trim()?.takeIf { it.isNotEmpty() && !it.equals(name, ignoreCase = true) }
                         if (name.isNotEmpty() && !text.contains(name, ignoreCase = true)) {
@@ -532,7 +558,8 @@ fun ManeuverBanner(
                             )
                         }
                         addr?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.85f))
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.85f),
+                                maxLines = if (keypad) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -569,7 +596,8 @@ fun ManeuverBanner(
                 colors = CardDefaults.cardColors(containerColor = thenContainer, contentColor = content),
             ) {
                 Row(
-                    Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 8.dp),
+                    Modifier.padding(start = if (keypad) 7.dp else 18.dp, end = if (keypad) 7.dp else 18.dp,
+                        top = if (keypad) 3.dp else 6.dp, bottom = if (keypad) 3.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.nav_compound_then).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
@@ -582,7 +610,8 @@ fun ManeuverBanner(
                     Spacer(Modifier.width(8.dp))
                     // Vela says what the next step is; Google's tab shows the arrow alone. Two lines,
                     // so a long street name wraps instead of running off the tab (issue #799).
-                    Text(nextText, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(nextText, style = if (keypad) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        maxLines = if (keypad) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1265,6 +1294,7 @@ fun NavControls(
     // Pause in the bar's right slot; null leaves the slot as it was.
     onPause: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    fixStatus: NavFixStatus = NavFixStatus.LIVE,
 ) {
     val dark = isAppInDarkTheme()
     val amoled = isAppInAmoled()
@@ -1343,6 +1373,7 @@ fun NavControls(
             handleUp = true,
             roadName = roadName,
             onPause = onPause,
+            fixStatus = fixStatus,
         )
         // The well the drag opens under the figures: exactly the lift tall, clipped, holding the
         // step rows at the sheet's own list padding so they do not move at the handover. Read in
@@ -1371,7 +1402,7 @@ fun NavControls(
 fun NavBarButton(onClick: () -> Unit, filled: Boolean = false, end: Boolean = false, content: @Composable () -> Unit) {
     androidx.compose.material3.OutlinedIconButton(
         onClick = onClick,
-        modifier = Modifier.size(60.dp).dpadHighlight(androidx.compose.foundation.shape.CircleShape),
+        modifier = Modifier.size(60.dp).navOutlineFocus(androidx.compose.foundation.shape.CircleShape),
         border = BorderStroke(1.5.dp, navBarLook().ink.copy(alpha = if (filled) 0f else 0.5f)),
         colors = androidx.compose.material3.IconButtonDefaults.outlinedIconButtonColors(
             containerColor = if (filled) MaterialTheme.colorScheme.primary else Color.Transparent,
@@ -1455,7 +1486,15 @@ fun NavBarTop(
     // touch phone had there: a 54 dp spacer holding the figures centered against End. The list
     // button still wins the slot when it is asked for.
     onPause: (() -> Unit)? = null,
+    fixStatus: NavFixStatus = NavFixStatus.LIVE,
 ) {
+    if (app.vela.ui.KeypadLayout.active()) {
+        KeypadNavBar(
+            remainingDistanceMeters, remainingSeconds, offRoute, paused, fixStatus,
+            roadName, handleUp, onStop, onSteps, onPause,
+        )
+        return
+    }
     val dark = isAppInDarkTheme()
     // The bar surface is OLED black (see NavControls), so the handle chevron and
     // the in-bar road name always use the dark inks - never the light sheet ink.
@@ -1483,7 +1522,7 @@ fun NavBarTop(
                 // A fixed 20 dp cut the road name's descenders (issue #617): the row grows to the
                 // text when a name is shown.
                 .then(if (roadName.isNullOrBlank()) Modifier.height(20.dp) else Modifier.heightIn(min = 20.dp))
-                .dpadHighlight(RoundedCornerShape(10.dp))
+                .navOutlineFocus(RoundedCornerShape(10.dp))
                 .clickable(onClick = onSteps),
             contentAlignment = Alignment.Center,
         ) {

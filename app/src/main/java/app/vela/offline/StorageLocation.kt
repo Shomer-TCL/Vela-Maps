@@ -52,7 +52,7 @@ object StorageLocation {
         if (target == SD) sdDir(context) else context.filesDir
 
     internal fun set(context: Context, target: String) {
-        prefs(context).edit().putString(KEY, target).apply()
+        check(prefs(context).edit().putString(KEY, target).commit()) { "storage preference not saved" }
         mode.value = target
         app.vela.core.data.OfflineRoot.dir = root(context)
     }
@@ -61,45 +61,28 @@ object StorageLocation {
     fun sizeOf(from: File): Long =
         FOLDERS.sumOf { f -> File(from, f).walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
 
-    /**
-     * Copy every folder from [from] to [to], checking each file's length, then delete the source.
-     * Nothing is deleted unless every file copied; a failed copy removes the partial destination
-     * and leaves the source as it was. [onProgress] gets 0..100.
-     */
-    fun move(from: File, to: File, active: () -> Boolean, onProgress: (Int) -> Unit): Boolean {
+    /** Prepare a verified destination but retain the source until database activation succeeds. */
+    internal fun prepareMove(from: File, to: File, active: () -> Boolean, onProgress: (Int) -> Unit): OfflineFileTransaction.PreparedMove? {
         val total = sizeOf(from).coerceAtLeast(1)
         var done = 0L
-        val copied = mutableListOf<File>()
-        val ok = runCatching {
+        val move = OfflineFileTransaction.PreparedMove(from, to)
+        return try {
             for (folder in FOLDERS) {
                 val src = File(from, folder)
                 if (!src.exists()) continue
                 src.walkTopDown().filter { it.isFile }.forEach { f ->
-                    if (!active()) error("canceled")
-                    val dst = File(to, f.relativeTo(from).path)
-                    dst.parentFile?.mkdirs()
-                    f.inputStream().use { input ->
-                        dst.outputStream().use { out ->
-                            val buf = ByteArray(1 shl 16)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
-                                onProgress((done * 100 / total).toInt())
-                            }
-                        }
+                    move.stage(f, File(to, f.relativeTo(from).path), active) { n ->
+                        done += n
+                        onProgress((done * 95 / total).toInt().coerceIn(0, 95))
                     }
-                    copied += dst
-                    if (dst.length() != f.length()) error("short copy of ${f.name}")
                 }
             }
-        }.isSuccess
-        if (!ok) {
-            copied.forEach { it.delete() }
-            return false
+            move.verifyAll(active)
+            check(active())
+            move
+        } catch (_: Exception) {
+            move.rollback()
+            null
         }
-        FOLDERS.forEach { File(from, it).deleteRecursively() }
-        return true
     }
 }

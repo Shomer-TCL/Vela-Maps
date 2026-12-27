@@ -398,7 +398,8 @@ abstract class PmtilesRegionStore(
                     }
                 }
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
-                check(tmp.renameTo(file)) { "rename failed" }
+                check(active()) { "canceled" }
+                OfflineFileTransaction.replace(tmp, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (region.id to doubleArrayOf(region.s, region.w, region.n, region.e)))
                     writeRev(region.id, region.rev)
@@ -514,20 +515,20 @@ abstract class PmtilesRegionStore(
                 root.mkdirs()
                 check(tmp.length() > 127 && tmp.inputStream().use { s -> ByteArray(7).let { s.read(it); String(it) } } == "PMTiles") { "not a PMTiles archive" }
                 val file = fileFor(id)
-                file.delete()
-                if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                OfflineFileTransaction.replace(tmp, file)
                 synchronized(indexLock) {
                     writeIndex(readIndex() + (id to box))
                     writeRev(id, rev)
                     writeDead(id, 0)
                 }
                 true
-            }.getOrElse { tmp.delete(); false }
+            }.getOrElse { false }
         }
     }
 
     fun delete(id: String) {
-        fileFor(id).delete()
+        val file = fileFor(id)
+        check(!file.exists() || file.delete()) { "cannot remove places archive" }
         synchronized(indexLock) { writeIndex(readIndex() - id); writeRev(id, 0); writeDead(id, 0) }
     }
 

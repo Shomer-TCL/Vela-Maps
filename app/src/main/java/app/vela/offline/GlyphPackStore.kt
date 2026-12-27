@@ -126,6 +126,7 @@ object GlyphPackStore {
     }
 
     fun delete(context: Context) {
-        glyphRoot(context).deleteRecursively()
+        val folder = glyphRoot(context)
+        check(!folder.exists() || folder.deleteRecursively()) { "cannot remove glyph data" }
     }
 }

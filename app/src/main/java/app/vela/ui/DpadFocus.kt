@@ -66,7 +66,10 @@ import app.vela.dpad.okKeys
 @Composable
 fun rememberDpadFirstDevice(): Boolean {
     val context = LocalContext.current
-    return remember { detectDpadFirst(context) }
+    val hardware = remember(context) { detectDpadFirst(context) }
+    // The separate Debug trial also supports an explicit compact keypad layout.
+    // KeypadLayout uses the context-only hardware detector, so this is not recursive.
+    return hardware || KeypadLayout.active()
 }
 
 /** D-pad-FIRST detection - deliberately CONSERVATIVE (fixed 2026-07-08). "D-pad-first" means

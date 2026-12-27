@@ -133,6 +133,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.i18n.DelayText.formatter = { min ->
             if (min > 0) getString(R.string.transit_min_late, min) else getString(R.string.transit_min_early, -min)
         }
+        app.vela.ui.KeypadLayout.init(this)
         AppTheme.init(this)
         DynamicColor.init(this)
         AppLocale.init(this) // resolve the app language (system default) → drives the nav-text locale

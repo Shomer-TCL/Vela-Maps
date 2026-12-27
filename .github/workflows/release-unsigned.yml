@@ -79,6 +79,31 @@ jobs:
       - name: Build the release APKs, one per chip
         run: |
           ./gradlew :app:assembleRelease -PabiSplits --no-daemon
+      - name: Allow runner group to use KVM
+        run: |
+          sudo chown root:"$(id -gn)" /dev/kvm
+          sudo chmod 0660 /dev/kvm
+      - name: Free runner disk for emulator
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"; df -h /
+      - name: Offline optimized APK trial on Android 11 at 240x320
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          VELA_RELEASE_TRIAL: "1"
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 scripts/android-e2e.py
+      - name: Keep trial failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vela-emulator-diagnostics
+          path: smoke-out/
+          retention-days: 5
+          if-no-files-found: ignore
       - name: Attach the APK to a draft release
         shell: bash
         env:

@@ -1,0 +1,22 @@
+<resources>
+    <string name="keypad_route_from">From</string>
+    <string name="keypad_route_to">To</string>
+    <string name="keypad_route_mode">Travel mode</string>
+    <string name="keypad_route_route">Route</string>
+    <string name="keypad_route_figures">%1$s · %2$s</string>
+    <string name="keypad_route_selected">Selected: %1$s</string>
+    <string name="keypad_route_avoid_warning">Avoidances may not be honored</string>
+    <string name="keypad_route_offline_short">Offline</string>
+    <string name="keypad_route_waiting_for_location">Waiting for your location. Choose a starting point if you want to plan from somewhere else.</string>
+    <string name="keypad_route_unavailable">No route yet</string>
+    <string name="keypad_route_map">Map</string>
+    <string name="keypad_route_preview">Preview</string>
+    <string name="keypad_route_more">More</string>
+    <plurals name="keypad_route_stops">
+        <item quantity="one">%d stop</item>
+        <item quantity="other">%d stops</item>
+    </plurals>
+    <string name="keypad_nav_last_known">Last known ETA</string>
+    <string name="keypad_nav_gps_status">GPS signal lost</string>
+    <string name="keypad_nav_waiting_gps">Waiting for GPS…</string>
+</resources>

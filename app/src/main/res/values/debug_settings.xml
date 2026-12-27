@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_welcome_optional_downloads">Choose offline areas and optional voice models later in Settings.</string>
+    <string name="debug_voice_status_checking">Checking installed speech input…</string>
+    <string name="debug_voice_status_off">Voice search is off.</string>
+    <string name="debug_voice_status_local">On-device speech ready. No speech is sent to a provider.</string>
+    <string name="debug_voice_status_permission">On-device model installed; microphone permission is needed when testing.</string>
+    <string name="debug_voice_status_system">Speech input: %1$s. That app handles your voice and may use the internet.</string>
+    <string name="debug_voice_status_unavailable">No working speech input selected. Choose an installed provider or download an optional model below.</string>
+    <string name="debug_voice_test">Test microphone</string>
+    <string name="debug_voice_test_hint">Say a few words. This tests your selected speech input and does not run a map search.</string>
+    <string name="debug_voice_test_result">Heard: %1$s</string>
+    <string name="debug_voice_test_no_speech">No speech recognized. Try again.</string>
+    <string name="debug_voice_test_provider_error">The selected speech app could not open. Choose another provider or try again.</string>
+    <string name="debug_saved_route_prompt">What would you like to do with this route?</string>
+    <string name="debug_saved_route_open">Open route</string>
+    <string name="debug_saved_route_delete_confirm">Delete this saved route? This cannot be undone.</string>
+    <string name="debug_saved_parking_clear_confirm">Clear all saved parking history?</string>
+    <string name="debug_saved_parking_delete_confirm">Delete this parking history entry?</string>
+</resources>

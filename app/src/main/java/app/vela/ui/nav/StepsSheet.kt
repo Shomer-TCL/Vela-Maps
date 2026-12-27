@@ -81,9 +81,11 @@ import app.vela.ui.formatDuration
 import app.vela.ui.theme.isAppInDarkTheme
 import app.vela.ui.theme.isAppInAmoled
 import androidx.compose.foundation.BorderStroke
+import app.vela.ui.dpadModeAutoFocus
 import app.vela.ui.dpadHighlight // D-pad-only operation (docs/dpad.md)
 import app.vela.ui.rememberDpadAutoFocus
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusEvent
 
 /** True where step rows are drawn on the nav bar's near-black whatever the app theme. */
 val LocalStepsOnDark = staticCompositionLocalOf { false }
@@ -170,6 +172,7 @@ fun StepsSheet(
     val enterPx = remember { Animatable(1e9f) }
     var listNaturalPx by remember { mutableIntStateOf(0) }
     val navForm = header != null
+    val keypad = app.vela.ui.KeypadLayout.active()
     LaunchedEffect(Unit) {
         if (!navForm) {
             enter.animateTo(0f, animationSpec = tween(if (motion) 260 else 0))
@@ -293,7 +296,8 @@ fun StepsSheet(
             // gets its margins from the host, so only the list padding applies there).
             Column(
                 if (header != null) (if (navBarFlush()) Modifier.navigationBarsPadding() else Modifier)
-                else Modifier.navigationBarsPadding().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 8.dp),
+                else Modifier.navigationBarsPadding().padding(start = if (keypad) 6.dp else 20.dp, end = 8.dp,
+                    top = if (keypad) 5.dp else 14.dp, bottom = if (keypad) 4.dp else 8.dp),
             ) {
                 if (header != null) {
                     header(dismiss)
@@ -322,7 +326,9 @@ fun StepsSheet(
                 // D-pad-first (docs/dpad.md): land focus on the landing step row when the sheet opens
                 // (the current step while navigating, the first step in the preview), so it's the
                 // active surface (OK previews that step). No-op under touch.
-                val stepsAutoFocus = rememberDpadAutoFocus()
+                val stepsAutoFocus = if (!keypad) rememberDpadAutoFocus() else null
+                val initialStep = remember { landIndex }
+                var initialKeypadFocusPending by remember { mutableStateOf(true) }
                 // The nav form's list WELL: the list at its natural height minus whatever is still
                 // closed (entering) or being pulled shut (drag / exit), clipped; read in the layout
                 // phase so the animation never recomposes the rows.
@@ -360,7 +366,7 @@ fun StepsSheet(
                                 .padding(start = 20.dp, end = 8.dp, bottom = 8.dp)
                             else Modifier,
                         )
-                        .heightIn(max = maxListHeight ?: (LocalConfiguration.current.screenHeightDp * 0.5f).dp)
+                        .heightIn(max = maxListHeight ?: (LocalConfiguration.current.screenHeightDp * if (keypad) 0.65f else 0.5f).dp)
                         .nestedScroll(dismissConn),
                     state = listState,
                 ) {
@@ -385,7 +391,9 @@ fun StepsSheet(
                             // The list drops with the pick, or it covers the map the step is
                             // shown on. The preview outlives the close (MapViewModel.closeSteps).
                             onClick = { onStep(i); dismiss() },
-                            modifier = if (i == firstAhead) Modifier.focusRequester(stepsAutoFocus) else Modifier,
+                            modifier = if (i == firstAhead && stepsAutoFocus != null) Modifier.focusRequester(stepsAutoFocus) else Modifier,
+                            initialKeypadFocus = keypad && initialKeypadFocusPending && i == initialStep,
+                            onInitialFocusLanded = { initialKeypadFocusPending = false },
                         )
                     }
                     if (cur != null) steps(0 until cur)
@@ -598,7 +606,10 @@ fun StepRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     passed: Boolean = false,
+    initialKeypadFocus: Boolean = false,
+    onInitialFocusLanded: () -> Unit = {},
 ) {
+    val keypad = app.vela.ui.KeypadLayout.active()
     val dark = isAppInDarkTheme() || LocalStepsOnDark.current
     val dim = SheetPalette.dim(dark)
     // A passed step reads in the secondary ink everywhere the row would use the primary one.
@@ -613,8 +624,13 @@ fun StepRow(
                                 if (highlighted || active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                                 else Color.Transparent,
                             )
-                            .then(if (onClick != null) Modifier.dpadHighlight(RoundedCornerShape(6.dp)).clickable(onClick = onClick) else Modifier)
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                            .then(if (onClick != null) {
+                                Modifier
+                                    .then(if (initialKeypadFocus) Modifier.dpadModeAutoFocus()
+                                        .onFocusEvent { if (it.isFocused) onInitialFocusLanded() } else Modifier)
+                                    .navOutlineFocus(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
+                            } else Modifier)
+                            .padding(vertical = if (keypad) 6.dp else 12.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -624,9 +640,9 @@ fun StepRow(
                             // size + gap must be SEPARATE modifiers: `.size(24).padding(end=16)`
                             // insets the icon INSIDE the 24 dp box, shrinking the actual glyph to
                             // ~8 dp (why the step icons looked tiny). Spacer carries the gap.
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(if (keypad) 24.dp else 30.dp),
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(if (keypad) 7.dp else 14.dp))
                         Column(Modifier.weight(1f)) {
                             val continueLabel = stringResource(R.string.steps_continue)
                             Text(

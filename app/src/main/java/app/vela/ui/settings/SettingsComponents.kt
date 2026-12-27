@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
+import app.vela.ui.KeypadLayout
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -113,8 +117,10 @@ internal fun CollapsibleSectionTitle(text: String, expanded: Boolean, modifier: 
 
 @Composable
 internal fun SelectableRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val compact = KeypadLayout.active()
     Row(
-        modifier.fillMaxWidth().settingsAnchor(label).dpadHighlight(DpadShape(10.dp)).dpadClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().settingsAnchor(label).dpadHighlight(DpadShape(10.dp)).dpadClickable(onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // onClick = null: the RadioButton is display-only so the ROW is the single focus stop. A
@@ -122,7 +128,7 @@ internal fun SelectableRow(label: String, selected: Boolean, onClick: () -> Unit
         // RIGHT) D-pad move into that nested target cleared focus with no way back (dpad audit
         // 2026-07-08) - the Material "clickable row + indicator" pattern.
         RadioButton(selected = selected, onClick = null)
-        androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.width(if (compact) 8.dp else 14.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -140,15 +146,16 @@ internal fun SettingsGroup(
     title: String? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
+    val compact = KeypadLayout.active()
     androidx.compose.foundation.layout.Column(if (title != null) Modifier.settingsAnchor(title, glow = false) else Modifier) {
     if (title != null) SubHead(title)
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = DpadShape(24.dp),
+        shape = DpadShape(if (compact) 10.dp else 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         androidx.compose.foundation.layout.Column(
-            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(vertical = if (compact) 2.dp else 6.dp),
             content = content,
         )
     }
@@ -224,8 +231,13 @@ internal fun ToggleRow(
     /** A marker the row stands for, drawn before the label: the map badge a camera setting turns on. */
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val compact = KeypadLayout.active()
     Row(
-        Modifier.fillMaxWidth().settingsAnchor(label).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().settingsAnchor(label)
+            .then(if (compact) switchModifier.dpadHighlight(DpadShape(10.dp))
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            else Modifier)
+            .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -242,7 +254,8 @@ internal fun ToggleRow(
                 )
             }
         }
-        VelaSwitch(
+        if (compact) Switch(checked = checked, onCheckedChange = null)
+        else VelaSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = switchModifier,

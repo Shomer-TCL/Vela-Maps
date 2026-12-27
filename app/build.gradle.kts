@@ -29,15 +29,15 @@ android {
         // experiment (2026-09-22, ROADMAP "A Google Play listing") sideloads Vela under the id of
         // an app the account once installed from Play, to learn whether Android Auto's check is
         // Play's library record alone or also the signing certificate. Never a shipped path.
-        // Shomer (2026): the default id is com.shomer.maps. The source namespace stays app.vela.
-        applicationId = (project.findProperty("appId") as String?)?.takeIf { it.isNotBlank() } ?: "com.shomer.maps"
+        // Isolated UX trial: .debug package can coexist with regular Maps; namespace stays app.vela.
+        applicationId = (project.findProperty("appId") as String?)?.takeIf { it.isNotBlank() } ?: "com.shomer.maps.debug"
         minSdk = 26
         targetSdk = 35
         // Overridable from CI: -PappVersionCode / -PappVersionName (ci.yml derives them from the
         // run number: 0.5.<run> / (2000+run)*10 since 2026-09-23 (0.4.<run> until 2026-10-08), the last digit being the chip
         // type in a per-chip build, see `splits` below). Defaults are local/dev only.
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
-        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.2"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.2.0-debug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -310,7 +310,7 @@ androidComponents {
                 .firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }
                 ?.identifier ?: return@forEach
             val digit = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").indexOf(abi) + 1
-            val base = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
+            val base = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
             output.versionCode.set(base + digit)
         }
     }

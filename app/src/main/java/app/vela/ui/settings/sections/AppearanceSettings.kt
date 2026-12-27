@@ -42,13 +42,29 @@ internal fun AppearanceSettingsScreen(vm: MapViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     SettingsScaffold(stringResource(R.string.settings_appearance), onBack) { topRow ->
         Spacer(Modifier.height(4.dp))
+        SettingsGroup(title = stringResource(R.string.keypad_layout_title)) {
+            val modes = listOf(
+                app.vela.ui.KeypadLayout.Mode.AUTO to R.string.keypad_layout_auto,
+                app.vela.ui.KeypadLayout.Mode.KEYPAD to R.string.keypad_layout_keypad,
+                app.vela.ui.KeypadLayout.Mode.TOUCH to R.string.keypad_layout_touch,
+            )
+            modes.forEachIndexed { i, (mode, label) ->
+                if (i > 0) GroupDivider()
+                SelectableRow(
+                    label = stringResource(label),
+                    selected = app.vela.ui.KeypadLayout.mode.value == mode,
+                    onClick = { app.vela.ui.KeypadLayout.set(context, mode) },
+                    modifier = if (i == 0) topRow else Modifier,
+                )
+            }
+        }
+        Hint(stringResource(R.string.keypad_layout_summary))
+        Spacer(Modifier.height(8.dp))
         SettingsGroup {
         SelectableRow(
             label = stringResource(R.string.settings_follow_system),
             selected = AppTheme.mode.value == ThemeMode.SYSTEM,
             onClick = { AppTheme.set(context, ThemeMode.SYSTEM) },
-            // The top focusable row: Back routes its DOWN here, UP from here goes back to Back.
-            modifier = topRow,
         )
         GroupDivider()
         SelectableRow(

@@ -22,6 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import app.vela.ui.KeypadLayout
+import app.vela.ui.dpadClickable
+import app.vela.ui.item
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -336,27 +340,31 @@ internal fun DemoModesGroup(vm: app.vela.ui.map.MapViewModel) {
  *  to Saved places, 2026-09-17). */
 @Composable
 internal fun ParkingHistoryGroup(vm: app.vela.ui.map.MapViewModel) {
-        // Parking history - recent "parked here" saves, so an accidental overwrite is
-        // recoverable (also reachable by long-pressing the P button on the map).
-        // Always present (issue #426): the settings search lists "Parking history", and a group
-        // that only existed once you had parked led the match to nothing on a fresh install.
-        val state by vm.state.collectAsStateWithLifecycle()
-        run {
-            Spacer(Modifier.height(8.dp))
-            SettingsGroup(title = stringResource(R.string.settings_parking_history)) {
-            if (state.parkingHistory.isEmpty()) {
-                Hint(stringResource(R.string.settings_parking_history_empty))
-            } else {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val compact = KeypadLayout.active()
+    var clearing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<app.vela.core.model.ParkedSpot?>(null) }
+    Spacer(Modifier.height(8.dp))
+    SettingsGroup(title = stringResource(R.string.settings_parking_history)) {
+        if (state.parkingHistory.isEmpty()) {
+            Hint(stringResource(R.string.settings_parking_history_empty))
+        } else {
             Hint(stringResource(R.string.settings_parking_history_hint))
             Box(Modifier.padding(horizontal = 8.dp)) {
-                TextButton(onClick = { vm.clearParkingHistory() }) { Text(stringResource(R.string.parking_history_clear_all)) }
+                TextButton(onClick = { clearing = true }, modifier = Modifier.dpadHighlight()) {
+                    Text(stringResource(R.string.parking_history_clear_all))
+                }
             }
-            }
-            state.parkingHistory.forEachIndexed { pi, entry ->
+        }
+        state.parkingHistory.forEachIndexed { pi, entry ->
+            key(entry) {
                 if (pi > 0) GroupDivider()
                 val isCurrent = entry.savedAtMillis == state.parkedAtMillis
+                var menu by remember { mutableStateOf(false) }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth()
+                        .then(if (compact && !isCurrent) Modifier.dpadHighlight().dpadClickable { menu = true } else Modifier)
+                        .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -365,26 +373,61 @@ internal fun ParkingHistoryGroup(vm: app.vela.ui.map.MapViewModel) {
                         tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        app.vela.ui.formatDateTime(androidx.compose.ui.platform.LocalContext.current, entry.savedAtMillis),
+                        app.vela.ui.formatDateTime(LocalContext.current, entry.savedAtMillis),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (isCurrent) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
                         modifier = Modifier.weight(1f),
                     )
                     if (isCurrent) {
                         Text(stringResource(R.string.parking_history_current), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    } else if (compact) {
+                        Box {
+                            Icon(Sym.MoreVert, contentDescription = null)
+                            app.vela.ui.VelaMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                item(stringResource(R.string.parking_history_restore)) {
+                                    menu = false
+                                    if (entry in state.parkingHistory) vm.restoreParkingFromHistory(entry)
+                                }
+                                item(stringResource(R.string.parking_history_delete)) {
+                                    menu = false
+                                    deleting = entry
+                                }
+                            }
+                        }
                     } else {
-                        // D-pad: Restore/Delete sit side by side inside the L/R-swallowing Column,
-                        // so the pair drives its own LEFT/RIGHT (issue #24 pattern).
-                        val rowFocus = remember(entry.savedAtMillis) { List(2) { FocusRequester() } }
-                        TextButton(modifier = Modifier.dpadRowSibling(rowFocus, 0), onClick = { vm.restoreParkingFromHistory(entry) }) { Text(stringResource(R.string.parking_history_restore)) }
-                        IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape).dpadRowSibling(rowFocus, 1), onClick = { vm.deleteParkingHistoryEntry(entry) }) {
+                        val rowFocus = remember(entry) { List(2) { FocusRequester() } }
+                        TextButton(modifier = Modifier.dpadRowSibling(rowFocus, 0), onClick = { vm.restoreParkingFromHistory(entry) }) {
+                            Text(stringResource(R.string.parking_history_restore))
+                        }
+                        IconButton(modifier = Modifier.dpadHighlight(androidx.compose.foundation.shape.CircleShape).dpadRowSibling(rowFocus, 1), onClick = { deleting = entry }) {
                             Icon(Sym.Delete, contentDescription = stringResource(R.string.parking_history_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-            }
         }
+    }
+    if (clearing) app.vela.ui.VelaDialog(
+        onDismissRequest = { clearing = false },
+        title = stringResource(R.string.parking_history_clear_all),
+        confirmText = stringResource(R.string.parking_history_clear_all),
+        onConfirm = { vm.clearParkingHistory(); clearing = false },
+        dismissText = stringResource(R.string.list_cancel),
+        onDismiss = { clearing = false },
+    ) { Text(stringResource(R.string.debug_saved_parking_clear_confirm)) }
+    deleting?.let { entry ->
+        app.vela.ui.VelaDialog(
+            onDismissRequest = { deleting = null },
+            title = stringResource(R.string.parking_history_delete),
+            confirmText = stringResource(R.string.list_delete),
+            onConfirm = {
+                if (entry in state.parkingHistory && entry.savedAtMillis != state.parkedAtMillis) vm.deleteParkingHistoryEntry(entry)
+                deleting = null
+            },
+            dismissText = stringResource(R.string.list_cancel),
+            onDismiss = { deleting = null },
+        ) { Text(stringResource(R.string.debug_saved_parking_delete_confirm)) }
+    }
 }

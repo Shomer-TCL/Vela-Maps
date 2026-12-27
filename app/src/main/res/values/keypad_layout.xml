@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keypad_layout_title">Screen layout</string>
+    <string name="keypad_layout_auto">Automatic</string>
+    <string name="keypad_layout_keypad">Compact keypad</string>
+    <string name="keypad_layout_touch">Touch layout</string>
+    <string name="keypad_layout_summary">Compact screens and physical D-pads automatically use the keypad layout. Choose Touch to keep the full original layout.</string>
+    <string name="keypad_map_controls">Map controls</string>
+    <string name="keypad_map_hint">OK: move map</string>
+    <string name="keypad_map_hint_engaged">Arrows: move • Back: exit</string>
+    <string name="keypad_show_map">Show map</string>
+    <string name="keypad_show_results">Show results</string>
+    <string name="keypad_result_filters">Filters and sort</string>
+    <string name="keypad_search_offline_status">Offline — downloaded and saved places</string>
+    <string name="keypad_search_online_status">Online search</string>
+    <string name="keypad_search_loading_status">Searching…</string>
+    <string name="keypad_results_empty_filter">No places match these filters.</string>
+    <string name="keypad_place_actions">More actions</string>
+    <string name="keypad_place_sections">Place sections</string>
+    <string name="keypad_details">Details</string>
+    <string name="keypad_place_loading">Loading details…</string>
+    <string name="keypad_place_summary">Back to place summary</string>
+    <string name="keypad_search_submit">Search</string>
+    <string name="keypad_map_hint_controls">Controls — OK on map to move</string>
+    <string name="keypad_search_options">Search options</string>
+    <string name="keypad_saved_open">Open</string>
+</resources>

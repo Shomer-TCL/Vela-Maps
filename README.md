@@ -1,3 +1,5 @@
+> **Vela Maps Debug — separate keypad UX trial.** This branch builds the optimized, non-debuggable package `com.shomer.maps.debug` (regular Maps remains `com.shomer.maps`). It has its own app storage and launcher name and is intended to be installed beside the normal app. Choose **Settings → Appearance → Screen layout → Compact keypad** (or Automatic on a small keypad handset); Touch layout preserves the complete feature-rich interface. No normal app data is migrated into this test package. This branch is not the regular release.
+
 # Shomer Maps
 
 The maps and navigation app of the Shomer ROM for the TCL Flip 2 (4058G, Android 11, keypad, no
