@@ -2,6 +2,11 @@ name: Vela Maps emulator E2E
 
 on:
   workflow_dispatch:
+    inputs:
+      reuse_previous_debug_build:
+        description: 'Repair only the Android 9 emulator setup using exact retained run 52389602060 debug APK; no rebuild'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -13,6 +18,7 @@ permissions:
 
 jobs:
   build:
+    if: inputs.reuse_previous_debug_build != true
     name: Shared build and host checks
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -104,9 +110,46 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  repair-input:
+    if: inputs.reuse_previous_debug_build == true
+    name: Verify pinned prior debug build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check prior run and prove runtime source unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=9cdb6de860c5040f191278e14009d439840cfce3
+          test "$GITHUB_REF" = refs/heads/shulem-ci-parallel-cache-dec29
+          git fetch --no-tags --depth=1 origin "$base"
+          git diff --name-only "$base" "$GITHUB_SHA" > "$RUNNER_TEMP/repair-changes"
+          python3 - "$RUNNER_TEMP/repair-changes" <<'PYCODE'
+          import sys
+          changed = set(open(sys.argv[1]).read().splitlines())
+          assert changed == {".github/workflows/android-e2e.yml", ".github/workflows/release-unsigned.yml"}, changed
+          PYCODE
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52389602060" > "$RUNNER_TEMP/repair-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52389602060/jobs?filter=all&per_page=100" > "$RUNNER_TEMP/repair-jobs.json"
+          python3 - "$RUNNER_TEMP/repair-run.json" "$RUNNER_TEMP/repair-jobs.json" "$base" <<'PYCODE'
+          import json, sys
+          run = json.load(open(sys.argv[1]))
+          assert run["head_sha"] == sys.argv[3] and run["status"] == "completed"
+          assert run["path"] == ".github/workflows/android-e2e.yml" and run["conclusion"] == "failure"
+          jobs = {j["id"]: (j["name"], j["conclusion"]) for j in json.load(open(sys.argv[2]))["jobs"]}
+          assert jobs[162050557809] == ("Shared build and host checks", "success")
+          assert jobs[162054329904] == ("Android 9 offline onboarding and restart", "failure")
+          PYCODE
+          echo "Verified prior binary provenance; no Gradle build."
+
   native:
     name: Android 9 offline onboarding and restart
-    needs: build
+    needs: [build, repair-input]
+    if: always() && ((needs.build.result == 'success' && needs.repair-input.result == 'skipped') || (needs.build.result == 'skipped' && needs.repair-input.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -117,17 +160,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Retrieve this run's exact APKs and fixtures
+      - name: Retrieve the selected exact verified APK
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_RUN: ${{ inputs.reuse_previous_debug_build && '52389602060' || github.run_id }}
+          INPUT_COMMIT: ${{ inputs.reuse_previous_debug_build && '9cdb6de860c5040f191278e14009d439840cfce3' || github.sha }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/vela-debug-build"
           mkdir -p "$out"
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name vela-debug-build --dir "$out"
-          test "$(cat "$out/commit.txt")" = "$GITHUB_SHA"
+          gh run download "$INPUT_RUN" --repo "$GITHUB_REPOSITORY" --name vela-debug-build --dir "$out"
+          test "$(cat "$out/commit.txt")" = "$INPUT_COMMIT"
           tar -xf "$out/inputs.tar"
           sha256sum -c "$out/inputs.sha256"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*x86_64*.apk)
+          (( ${#apks[@]} == 1 ))
+          cmp "$out/inputs.sha256" <(sha256sum -- "${apks[0]}")
       - name: Free runner disk before restoring emulator image
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"; df -h /
       - name: Restore Android 9 system image
@@ -137,15 +186,6 @@ jobs:
         with:
           path: /usr/local/lib/android/sdk/system-images/android-28/default/x86_64
           key: shomer-android9-aosp-x86_64-v2-${{ runner.os }}-${{ runner.arch }}
-      - name: Verify/install emulator packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "system-images;android-28;default;x86_64"'
-      - name: Save Android 9 system image after successful install
-        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/shulem-')) && steps.shomer_image.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: /usr/local/lib/android/sdk/system-images/android-28/default/x86_64
-          key: ${{ steps.shomer_image.outputs.cache-primary-key }}
       - name: Allow runner group to use KVM
         run: |
           sudo chown root:"$(id -gn)" /dev/kvm
@@ -159,6 +199,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: python3 scripts/android-e2e.py
+      - name: Save Android 9 system image after successful emulator check
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/shulem-')) && steps.shomer_image.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-28/default/x86_64
+          key: ${{ steps.shomer_image.outputs.cache-primary-key }}
       - name: Keep failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
