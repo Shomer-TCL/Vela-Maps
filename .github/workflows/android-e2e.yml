@@ -9,9 +9,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  android:
+  build:
+    name: Shared build and host checks
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -22,16 +24,36 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore pinned Android build tools
+        id: shomer_sdk
+        continue-on-error: true
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-37.0
+            /usr/local/lib/android/sdk/build-tools/36.0.0
+          key: shomer-sdk-v2-android-37.0-bt36.0.0-${{ runner.os }}-${{ runner.arch }}
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platform-tools platforms;android-37.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - name: Save pinned Android build tools
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/shulem-')) && steps.shomer_sdk.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-37.0
+            /usr/local/lib/android/sdk/build-tools/36.0.0
+          key: ${{ steps.shomer_sdk.outputs.cache-primary-key }}
       - uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+          cache-read-only: ${{ github.event_name == 'pull_request' || (github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && !startsWith(github.ref, 'refs/heads/shulem-')) }}
           gradle-home-cache-includes: |
             caches/modules-2
+            wrapper/dists
       - name: Restore checksum-pinned Vela runtime inputs
+        continue-on-error: true
         id: vela_runtime_inputs
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
@@ -46,7 +68,8 @@ jobs:
       - name: Fetch and verify the six pinned build inputs
         run: bash scripts/fetch-e2e-runtimes.sh
       - name: Save checksum-verified Vela runtime inputs
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.vela_runtime_inputs.outputs.cache-hit != 'true'
+        continue-on-error: true
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/shulem-')) && steps.vela_runtime_inputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: |
@@ -59,15 +82,74 @@ jobs:
           key: ${{ steps.vela_runtime_inputs.outputs.cache-primary-key }}
 
       - name: Build the stock debug APK once
-        run: ./gradlew :app:assembleDebug -PabiSplits --no-daemon
+        run: bash .github/scripts/gradle-retry.sh :app:assembleDebug -PabiSplits --no-daemon
+      - name: Share exact build outputs and commit fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(app/build/outputs/apk/debug/*x86_64*.apk)
+          test "${#files[@]}" -eq 1
+          out="$RUNNER_TEMP/vela-debug-build"
+          mkdir -p "$out"
+          printf '%s\n' "$GITHUB_SHA" > "$out/commit.txt"
+          sha256sum -- "${files[@]}" > "$out/inputs.sha256"
+          tar -cf "$out/inputs.tar" -- "${files[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vela-debug-build
+          path: ${{ runner.temp }}/vela-debug-build
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+  native:
+    name: Android 9 offline onboarding and restart
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve this run's exact APKs and fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/vela-debug-build"
+          mkdir -p "$out"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name vela-debug-build --dir "$out"
+          test "$(cat "$out/commit.txt")" = "$GITHUB_SHA"
+          tar -xf "$out/inputs.tar"
+          sha256sum -c "$out/inputs.sha256"
+      - name: Free runner disk before restoring emulator image
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"; df -h /
+      - name: Restore Android 9 system image
+        id: shomer_image
+        continue-on-error: true
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-28/default/x86_64
+          key: shomer-android9-aosp-x86_64-v2-${{ runner.os }}-${{ runner.arch }}
+      - name: Verify/install emulator packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "system-images;android-28;default;x86_64"'
+      - name: Save Android 9 system image after successful install
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/shulem-')) && steps.shomer_image.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-28/default/x86_64
+          key: ${{ steps.shomer_image.outputs.cache-primary-key }}
       - name: Allow runner group to use KVM
         run: |
           sudo chown root:"$(id -gn)" /dev/kvm
           sudo chmod 0660 /dev/kvm
-      - name: Free runner disk for the emulator
-        # The emulator needs about 7.4 GB for its default data partition; runners now
-        # have 4-7 GB free. Drop preinstalled toolchains this job never uses.
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"; df -h /
       - name: Install, choose No Google and check privacy settings survive a restart
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -81,7 +163,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vela-emulator-diagnostics
+          name: vela-emulator-diagnostics-${{ github.run_attempt }}
           path: smoke-out/
           retention-days: 5
           if-no-files-found: ignore
